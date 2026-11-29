@@ -1,6 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { extractRecipeData, helloFreshStepImages, linkFilename, pagePhotos, pageImage, pageText, recipeSourceText } from '../_shared/recipeLink.ts'
 import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
+import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -324,7 +325,7 @@ Deno.serve(async (req) => {
     .update({ status: 'processing', processing_started_at: new Date().toISOString() })
     .eq('id', recipeId)
     .eq('status', 'pending')
-    .select('id, storage_path, source_url, uploaded_by, retry_count')
+    .select('id, storage_path, source_url, page_photos, cookbook_title, cookbook_page, uploaded_by, retry_count')
     .maybeSingle()
 
   if (claimError) console.log(`[${executionId}] claim error: ${claimError.message}`)
@@ -332,7 +333,8 @@ Deno.serve(async (req) => {
     console.log(`[${executionId}] claim failed — already processing or not pending`)
     return new Response('Already processing or not pending', { status: 200 })
   }
-  console.log(`[${executionId}] claimed recipe ${claimed.storage_path ? `storage_path=${claimed.storage_path}` : `link=${linkFilename(claimed.source_url ?? '')}`}`)
+  const pagePhotoPaths: string[] = (claimed.page_photos ?? []).slice(0, MAX_COOKBOOK_PHOTOS)
+  console.log(`[${executionId}] claimed recipe ${claimed.storage_path ? `storage_path=${claimed.storage_path}` : pagePhotoPaths.length ? `cookbook photos=${pagePhotoPaths.length}` : `link=${linkFilename(claimed.source_url ?? '')}`}`)
 
   async function setFailed(reason: string, incrementRetry = true) {
     console.log(`[${executionId}] setFailed reason=${reason}`)
@@ -369,6 +371,8 @@ Deno.serve(async (req) => {
     // or else the photos in the post, shown as "Photos from the page".
     let stepPhotoUrls: (string | null)[] | null = null
     let pagePhotoUrls: string[] = []
+    // Cookbook photos (docs/adr/0013): the pages are read as images, in order.
+    const isCookbook = !claimed.storage_path && pagePhotoPaths.length > 0
 
     if (claimed.storage_path) {
       console.log(`[${executionId}] downloading PDF from storage`)
@@ -397,6 +401,23 @@ Deno.serve(async (req) => {
         return new Response('OK', { status: 200 })
       }
       sourceParts = [{ inline_data: { mime_type: 'application/pdf', data: uint8ToBase64(pdfBytes) } }]
+    } else if (isCookbook) {
+      log(`downloading ${pagePhotoPaths.length} cookbook photos`)
+      for (const path of pagePhotoPaths) {
+        const { data: blob, error } = await supabase.storage.from('recipe-pdfs').download(path)
+        if (error || !blob) {
+          log(`cookbook photo download failed: ${error?.message}`)
+          await setFailed('storage_download_failed')
+          return new Response('OK', { status: 200 })
+        }
+        const bytes = new Uint8Array(await blob.arrayBuffer())
+        if (bytes.length > 5 * 1024 * 1024 || !isJpeg(bytes)) {
+          await setFailed('invalid_file', false)
+          return new Response('OK', { status: 200 })
+        }
+        sourceParts.push({ inline_data: { mime_type: 'image/jpeg', data: uint8ToBase64(bytes) } })
+      }
+      promptPrefix = cookbookPromptPrefix(pagePhotoPaths.length)
     } else if (claimed.source_url) {
       const { data: linkDupe } = await supabase
         .from('recipes')
@@ -648,6 +669,8 @@ Deno.serve(async (req) => {
       log(`link photos stored: ${linkPhotos.stepRows.length} step, ${pagePaths.length} page`)
     }
 
+    // Cookbook photos: the book and page Gemini read, unless the uploader already set them.
+    const cookbook = isCookbook ? cleanCookbookSource(parsed) : null
     console.log(`[${executionId}] updating recipe to ready`)
     const { error: updateError } = await supabase.from('recipes').update({
       name: parsed.name,
@@ -665,6 +688,7 @@ Deno.serve(async (req) => {
       ingredient_fingerprint: fingerprint,
       ...(coverPath ? { cover_path: coverPath } : {}),
       ...(linkPhotos ? { page_images: linkPhotos.pagePaths } : {}),
+      ...(cookbook ? { cookbook_title: claimed.cookbook_title ?? cookbook.title, cookbook_page: claimed.cookbook_page ?? cookbook.page } : {}),
       status: 'ready',
       processing_completed_at: new Date().toISOString(),
     }).eq('id', recipeId)

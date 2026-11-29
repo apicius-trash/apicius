@@ -1,6 +1,6 @@
 # 0013. Cookbook photos: add a recipe from photos of cookbook pages
 
-- Status: Proposed
+- Status: Accepted (Chris and David, 29 Nov 2026)
 - Date: 2026-11-29
 - Deciders: Chris, David
 - Related: ADR 0009 (link import), ADR 0012 (food photos: shrinking in the browser), `supabase/functions/parse-recipe`
