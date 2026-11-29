@@ -94,6 +94,11 @@ export default function PrivacyPolicy() {
               photos shared with that group become visible only to you.
             </p>
             <p className="mt-2">
+              After you add a photo, its small copy is sent to Google&apos;s Gemini API to suggest up to 3 dishes it
+              could be (only the food is asked about; nothing about you or the place is sent). Only you see the
+              suggestions. Others see a dish only after you pick one or type your own, and you can change or remove it.
+            </p>
+            <p className="mt-2">
               The place is the nearest city unless you choose an exact spot (for example a restaurant). To find the
               city, your browser sends our server the photo&apos;s location rounded to about 10 km; our server asks
               Geoapify, a place search service with data centres in the EU, for the city there. The exact location
@@ -192,7 +197,7 @@ export default function PrivacyPolicy() {
               </a>
               , a hosted PostgreSQL database provider. Data is stored in the EU (West EU, Ireland).
               The app itself is hosted on Vercel, and uploaded recipe PDFs are read by Google's
-              Gemini API. Place names for food photos are looked up with Geoapify, in the EU.
+              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU.
             </p>
           </section>
         </CardContent>
