@@ -3,6 +3,7 @@ import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share
 import SharePanel from '@/components/SharePanel'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
+import { CookbookPagesView, CookbookSourceLine } from '@/components/CookbookSource'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { applySwap, swapModesFor } from '@/lib/proteinSwap'
 import { supabase } from '@/lib/supabase'
@@ -537,7 +538,13 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
                 Original PDF
               </button>
             )}
+            {recipe.page_photos?.length > 0 && (
+              <button role="tab" type="button" aria-selected={tab === 'pages'} className={segment(tab === 'pages')} onClick={() => setTab('pages')}>
+                Cookbook pages
+              </button>
+            )}
           </div>
+          {recipe.page_photos?.length > 0 && <CookbookSourceLine recipe={recipe} />}
           {recipe.source_url && (
             <a
               href={recipe.source_url}
@@ -548,7 +555,9 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
               Original page on {sourceHost} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           )}
-          {tab === 'pdf' && recipe.storage_path ? <PdfView recipe={recipe} /> : <InstructionsView recipe={recipe} swap={activeSwap} />}
+          {tab === 'pdf' && recipe.storage_path ? <PdfView recipe={recipe} />
+            : tab === 'pages' && recipe.page_photos?.length > 0 ? <CookbookPagesView paths={recipe.page_photos} />
+              : <InstructionsView recipe={recipe} swap={activeSwap} />}
           <RecipeComments recipe={recipe} />
         </section>
       </div>
