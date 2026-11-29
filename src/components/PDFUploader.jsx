@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ChevronDown, FileUp, Link2, Loader2, Plus, X } from 'lucide-react'
+import { BookOpen, ChevronDown, FileUp, Link2, Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { checkRecipeUrl, linkFilename } from '../../supabase/functions/_shared/recipeLink.ts'
 import UploadQueue from '@/components/UploadQueue'
+import CookbookPhotosForm from '@/components/CookbookPhotosForm'
 
 // "Paste a link" (docs/adr/0009): checks the link, then saves a recipe row with source_url
 // and no PDF. The webhook runs parse-recipe, which reads the page; the gallery shows it as
@@ -77,10 +78,11 @@ function LinkForm({ onClose, onAdded }) {
   )
 }
 
-// "Add recipe" in the header: PDF files (as before) or a link to a recipe page.
+// "Add recipe" in the header: PDF files (as before), a link to a recipe page, or photos of cookbook pages (ADR 0013).
 export default function PDFUploader({ onUploadComplete }) {
   const inputRef = useRef(null)
   const [linkOpen, setLinkOpen] = useState(false)
+  const [cookbookOpen, setCookbookOpen] = useState(false)
   const { queue, isRunning, summary, submit, clearQueue } = useUploadQueue({ onUploadComplete })
 
   function handleFileChange(e) {
@@ -105,7 +107,7 @@ export default function PDFUploader({ onUploadComplete }) {
           <Button
             disabled={isRunning}
             variant="outline"
-            aria-label={isRunning ? 'Uploading recipes' : 'Add a recipe: PDF files or a link'}
+            aria-label={isRunning ? 'Uploading recipes' : 'Add a recipe: PDF files, a link or cookbook photos'}
             className="h-11 shrink-0 rounded-full px-3 sm:px-[18px] font-semibold"
           >
             {isRunning ? (
@@ -129,9 +131,13 @@ export default function PDFUploader({ onUploadComplete }) {
           <DropdownMenuItem onSelect={() => setLinkOpen(true)} className="gap-2 py-2.5">
             <Link2 className="h-4 w-4" /> Paste a link
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setCookbookOpen(true)} className="gap-2 py-2.5">
+            <BookOpen className="h-4 w-4" /> Cookbook photos
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {linkOpen && <LinkForm onClose={() => setLinkOpen(false)} onAdded={onUploadComplete} />}
+      {cookbookOpen && <CookbookPhotosForm onClose={() => setCookbookOpen(false)} onAdded={onUploadComplete} />}
       <UploadQueue
         queue={queue}
         summary={summary}

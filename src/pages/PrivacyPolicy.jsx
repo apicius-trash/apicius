@@ -46,6 +46,12 @@ export default function PrivacyPolicy() {
               its recipe or text is sent to Gemini to read it; the recipe site sees our server, not you. The page's main
               photo is stored as the recipe's cover, and the recipe links back to the original page.
             </p>
+            <p className="mt-2">
+              You can also add a recipe from up to 4 photos of cookbook pages. Your browser shrinks them and removes
+              everything stored inside the files (such as where and when they were taken) before uploading. The photos
+              are stored with the recipe and, like PDFs, the other members of the app can see them; they are sent to
+              Google&apos;s Gemini API to read the recipe and, if printed, the book&apos;s title and page.
+            </p>
           </section>
 
           <section>

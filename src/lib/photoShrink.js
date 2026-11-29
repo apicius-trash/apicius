@@ -49,6 +49,29 @@ async function encode(bitmap, longest) {
   return blob
 }
 
+/** One JPEG Blob, longest side at most `longest` px, without metadata (cookbook page photos, ADR 0013). */
+export async function shrinkTo(bytes, longest) {
+  const bitmap = await decode(bytes)
+  try {
+    return await encode(bitmap, longest)
+  } finally {
+    bitmap.close?.()
+  }
+}
+
+/** A box of a photo ({ x, y, width, height } in its own pixels) as a JPEG Blob of `size`, without metadata (a cover). */
+export async function cropToJpeg(bytes, crop, size) {
+  const bitmap = await decode(bytes)
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = size.width; canvas.height = size.height
+    canvas.getContext('2d').drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, 0, 0, size.width, size.height)
+    return await new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('encode_failed'))), 'image/jpeg', QUALITY))
+  } finally {
+    bitmap.close?.()
+  }
+}
+
 /** → { full, thumb } JPEG Blobs without any metadata. Throws 'unsupported' for a format the browser can't open. */
 export async function shrinkPhoto(bytes) {
   const bitmap = await decode(bytes)
