@@ -9,6 +9,7 @@ import { readPhotoBatch, shrinkPhoto } from '@/lib/photoShrink'
 import { addPhotoArgs, cellKey, foodPhotoErrorMessage, foodPhotoPaths, lookupCells, visibilityLabel } from '@/lib/foodPhotoUpload'
 import { addFoodPhoto, getFoodPhotoDefault, placeSearch, useFoodPhotos } from '@/hooks/useFoodPhotos'
 import FoodPhotoEditSheet from '@/components/FoodPhotoEditSheet'
+import BulkUploadHelp from '@/components/BulkUploadHelp'
 import PlacePicker, { Attribution } from '@/components/PlacePicker'
 
 // Food photos on the Social tab (docs/adr/0012, F1d). Add photos or a Google Photos ZIP; the
@@ -235,6 +236,7 @@ export default function FoodPhotosCard({ groups = [] }) {
         <input ref={inputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.zip,application/zip" className="hidden" onChange={choose} />
       </CardHeader>
       <CardContent className="space-y-4">
+        {step === 'idle' && photos.length > 0 && <BulkUploadHelp />}
         {(step === 'reading' || step === 'finding' || step === 'adding') && (
           <p className="flex items-center gap-2 rounded-[14px] bg-muted px-3 py-3 text-sm" role="status">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,7 +305,8 @@ export default function FoodPhotosCard({ groups = [] }) {
           step === 'idle' && (
             <div className="rounded-[14px] border border-dashed border-input px-4 py-6 text-center text-sm text-muted-foreground">
               <p>Add photos of food you&apos;ve eaten. Your friends see them unless you choose otherwise in Settings.</p>
-              <p className="mt-2">From Google Photos: put them in an album, choose <span className="font-medium">Download all</span>, then add the ZIP here.</p>
+              <p className="mt-2">Lots of photos in Google Photos, on a Mac or on your phone?</p>
+              <BulkUploadHelp className="mt-1" />
             </div>
           )
         ) : (
