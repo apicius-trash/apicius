@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   MAX_COOKBOOK_PHOTOS, cookbookPhotoPaths, cookbookPromptPrefix, cleanCookbookSource, isJpeg, cookbookSourceLabel,
+  checkCookbookSourceEdit,
 } from '../../supabase/functions/_shared/cookbook.ts'
 
 const user = '00000000-0000-0000-0000-00000000000a'
@@ -76,5 +77,30 @@ describe('cookbookSourceLabel', () => {
     expect(cookbookSourceLabel('The Food Lab', null)).toBe('From: The Food Lab')
     expect(cookbookSourceLabel(null, '189')).toBe('From a cookbook, p. 189')
     expect(cookbookSourceLabel(null, null)).toBeNull()
+  })
+})
+
+// C3: the uploader corrects the book and page.
+describe('checkCookbookSourceEdit', () => {
+  it('tidies what was typed', () => {
+    expect(checkCookbookSourceEdit('  Salt  Fat Acid Heat ', ' 212 ')).toEqual({ ok: true, title: 'Salt Fat Acid Heat', page: '212' })
+  })
+  it('lets either be left empty to clear it', () => {
+    expect(checkCookbookSourceEdit('', '')).toEqual({ ok: true, title: null, page: null })
+    expect(checkCookbookSourceEdit('Jerusalem', '  ')).toEqual({ ok: true, title: 'Jerusalem', page: null })
+  })
+  it('explains a title that is too long', () => {
+    const r = checkCookbookSourceEdit('x'.repeat(121), '1')
+    expect(r.ok).toBe(false)
+    expect(r.message).toMatch(/120/)
+  })
+  it('explains a page that is not a page number', () => {
+    for (const page of ['page twelve', '12345678901', '12,13']) {
+      const r = checkCookbookSourceEdit('Jerusalem', page)
+      expect([page, r.ok]).toEqual([page, false])
+      expect(r.message).toMatch(/page/i)
+    }
+    expect(checkCookbookSourceEdit('Jerusalem', '42-43').ok).toBe(true)
+    expect(checkCookbookSourceEdit('Jerusalem', 'xii').ok).toBe(true)
   })
 })

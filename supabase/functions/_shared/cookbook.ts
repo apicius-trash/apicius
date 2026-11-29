@@ -54,3 +54,16 @@ export function cookbookSourceLabel(title: string | null, page: string | null): 
   const p = page ? `, p. ${page}` : ''
   return title ? `From: ${title}${p}` : `From a cookbook${p}`
 }
+
+/**
+ * The book and page the uploader typed (C3), tidied: { ok: true, title, page } with empty
+ * values as null (clearing them), or { ok: false, message }. The database checks the same.
+ */
+export function checkCookbookSourceEdit(title: unknown, page: unknown):
+  { ok: true; title: string | null; page: string | null } | { ok: false; message: string } {
+  const t = tidy(title)
+  const p = tidy(page)
+  if (t.length > 120) return { ok: false, message: 'Keep the book title under 120 characters.' }
+  if (p && (p.length > 10 || !PAGE.test(p))) return { ok: false, message: 'Use a page number, like 189 or 42–43.' }
+  return { ok: true, title: t || null, page: p || null }
+}
