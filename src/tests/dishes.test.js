@@ -1,0 +1,75 @@
+// @vitest-environment node
+// Food map, phase F3 (docs/adr/0012 point 6): Gemini suggests the dish in a food photo.
+import { describe, it, expect } from 'vitest'
+import {
+  DISH_PROMPT, MAX_DISH_SUGGESTIONS, checkDishSuggestions, checkDishChoice, tasteAtlasLink,
+} from '../../supabase/functions/_shared/dishes.ts'
+
+describe('DISH_PROMPT', () => {
+  it('asks for the 3 most likely dishes about the food only, as JSON', () => {
+    expect(MAX_DISH_SUGGESTIONS).toBe(3)
+    expect(DISH_PROMPT).toMatch(/3/)
+    expect(DISH_PROMPT).toMatch(/"dishes"/)
+    expect(DISH_PROMPT).toMatch(/"name"/)
+    expect(DISH_PROMPT).toMatch(/"cuisine"/)
+    expect(DISH_PROMPT).toMatch(/"country"/)
+    expect(DISH_PROMPT).toMatch(/"confidence"/)
+  })
+  it('tells Gemini to describe only the food, never people', () => {
+    expect(DISH_PROMPT).toMatch(/only the food/i)
+    expect(DISH_PROMPT).toMatch(/people/i)
+  })
+})
+
+describe('checkDishSuggestions', () => {
+  const pad = { name: 'Pad Thai', cuisine: 'Thai', country: 'Thailand', confidence: 0.82 }
+  it('keeps up to 3 tidy suggestions, most likely first', () => {
+    const reply = { dishes: [
+      { name: ' Pad  See Ew ', cuisine: 'Thai', country: 'Thailand', confidence: 0.1 },
+      pad,
+      { name: 'Drunken Noodles', cuisine: 'Thai', country: 'Thailand', confidence: 0.3 },
+      { name: 'Lo Mein', cuisine: 'Chinese', country: 'China', confidence: 0.05 },
+    ] }
+    expect(checkDishSuggestions(reply)).toEqual([
+      pad,
+      { name: 'Drunken Noodles', cuisine: 'Thai', country: 'Thailand', confidence: 0.3 },
+      { name: 'Pad See Ew', cuisine: 'Thai', country: 'Thailand', confidence: 0.1 },
+    ])
+  })
+  it('drops repeats, nameless entries and over-long names; cuisine and country may be missing', () => {
+    const reply = { dishes: [pad, { ...pad, name: 'pad thai' }, { cuisine: 'Thai' }, { name: 'x'.repeat(81) }, { name: 'Curry', confidence: 'high' }] }
+    expect(checkDishSuggestions(reply)).toEqual([pad, { name: 'Curry', cuisine: null, country: null, confidence: null }])
+  })
+  it('keeps confidence between 0 and 1, rounded', () => {
+    expect(checkDishSuggestions({ dishes: [{ name: 'A', confidence: 1.7 }] })[0].confidence).toBe(1)
+    expect(checkDishSuggestions({ dishes: [{ name: 'A', confidence: 0.12345 }] })[0].confidence).toBe(0.12)
+    expect(checkDishSuggestions({ dishes: [{ name: 'A', confidence: -1 }] })[0].confidence).toBe(0)
+  })
+  it('gives nothing when there is no food or the reply is broken', () => {
+    expect(checkDishSuggestions({ not_food: true, dishes: [pad] })).toEqual([])
+    expect(checkDishSuggestions({ dishes: 'pad thai' })).toEqual([])
+    expect(checkDishSuggestions(null)).toEqual([])
+  })
+})
+
+describe('checkDishChoice', () => {
+  it('tidies a picked or typed dish', () => {
+    expect(checkDishChoice({ name: '  Bitterballen ', cuisine: ' Dutch', country: 'Netherlands ' }))
+      .toEqual({ ok: true, name: 'Bitterballen', cuisine: 'Dutch', country: 'Netherlands' })
+    expect(checkDishChoice({ name: 'Stroopwafel' })).toEqual({ ok: true, name: 'Stroopwafel', cuisine: null, country: null })
+  })
+  it('explains a missing or too-long name, cuisine or country', () => {
+    expect(checkDishChoice({ name: '  ' })).toMatchObject({ ok: false })
+    expect(checkDishChoice({ name: 'x'.repeat(81) }).message).toMatch(/80/)
+    expect(checkDishChoice({ name: 'A', cuisine: 'x'.repeat(41) }).message).toMatch(/40/)
+    expect(checkDishChoice({ name: 'A', country: 'x'.repeat(61) }).message).toMatch(/60/)
+  })
+})
+
+describe('tasteAtlasLink', () => {
+  it('searches TasteAtlas for the dish (through Google)', () => {
+    const u = new URL(tasteAtlasLink('Pad Thai'))
+    expect(u.origin + u.pathname).toBe('https://www.google.com/search')
+    expect(u.searchParams.get('q')).toBe('site:tasteatlas.com Pad Thai')
+  })
+})
