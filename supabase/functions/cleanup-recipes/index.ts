@@ -20,13 +20,13 @@ Deno.serve(async (req) => {
   const cutoff48h = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString()
   const { data: failedRecipes } = await supabase
     .from('recipes')
-    .select('id, storage_path, cover_path')
+    .select('id, storage_path, cover_path, page_images, page_photos')
     .eq('status', 'failed')
     .lt('processing_completed_at', cutoff48h)
 
   let cleaned = 0
   for (const recipe of failedRecipes ?? []) {
-    const paths = [recipe.storage_path, recipe.cover_path].filter(Boolean)
+    const paths = [recipe.storage_path, recipe.cover_path, ...(recipe.page_images ?? []), ...(recipe.page_photos ?? [])].filter(Boolean)
     if (paths.length > 0) {
       await supabase.storage.from('recipe-pdfs').remove(paths)
     }

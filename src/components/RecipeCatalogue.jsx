@@ -363,6 +363,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
         recipe.cover_path,
         ...(stepImages ?? []).map(row => row.storage_path),
         ...(recipe.page_images ?? []),
+        ...(recipe.page_photos ?? []),
       ].filter(Boolean)
       if (pathsToDelete.length > 0) {
         const { error: storageError } = await supabase.storage
