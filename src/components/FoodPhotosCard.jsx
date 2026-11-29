@@ -39,13 +39,19 @@ function Preview({ url, className = 'h-14 w-14' }) {
 
 // One photo without a place in the review list. The preview is 96 px; while a place is being
 // added it shows full width (up to 320 px tall) so you can see which photo you're pinning.
-function NoPlaceRow({ item, onSetPlace }) {
+function NoPlaceRow({ item, onSetPlace, onRemove }) {
   const [picking, setPicking] = useState(false)
-  const open = picking && !item.place
+  const [big, setBig] = useState(false)
+  // The photo shows full width while it is opened (tap the thumbnail) or getting a place.
+  const open = (picking && !item.place) || big
   return (
     <li className="space-y-2 py-2">
       <div className="flex items-center gap-3">
-        {!open && <Preview url={item.previewUrl} className="h-24 w-24" />}
+        {!open && (
+          <button type="button" onClick={() => setBig(true)} aria-label={`Show ${item.name} larger`} className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring">
+            <Preview url={item.previewUrl} className="h-24 w-24" />
+          </button>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{item.name}</p>
           <p className="text-[12px] text-muted-foreground">
@@ -53,18 +59,26 @@ function NoPlaceRow({ item, onSetPlace }) {
             {item.exif?.takenOn ? ` · ${item.exif.takenOn}` : ''}
           </p>
         </div>
-        {item.place ? (
-          <button type="button" onClick={() => onSetPlace(null)} className="text-[13px] font-semibold text-primary-text underline underline-offset-2">Remove place</button>
-        ) : !picking && (
-          <button type="button" onClick={() => setPicking(true)} className="text-[13px] font-semibold text-primary-text underline underline-offset-2">Add a place</button>
-        )}
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {item.place ? (
+            <button type="button" onClick={() => onSetPlace(null)} className="text-[13px] font-semibold text-primary-text underline underline-offset-2">Remove place</button>
+          ) : !picking && (
+            <button type="button" onClick={() => setPicking(true)} className="text-[13px] font-semibold text-primary-text underline underline-offset-2">Add a place</button>
+          )}
+          <button type="button" onClick={onRemove} className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-destructive">
+            <X className="h-3.5 w-3.5" aria-hidden="true" /> Don&apos;t add
+          </button>
+        </div>
       </div>
       {open && (
-        <>
-          <LargePreview url={item.previewUrl} />
-          <PlacePicker onPick={(p) => { onSetPlace(p); setPicking(false) }} onCancel={() => setPicking(false)} />
-        </>
+        <div className="space-y-1">
+          <button type="button" onClick={() => setBig(false)} aria-label="Show smaller" className="block w-full">
+            <LargePreview url={item.previewUrl} />
+          </button>
+          {big && !picking && <p className="text-center text-[12px] text-muted-foreground">Tap the photo to make it small again.</p>}
+        </div>
       )}
+      {picking && !item.place && <PlacePicker onPick={(p) => { onSetPlace(p); setPicking(false); setBig(false) }} onCancel={() => { setPicking(false); setBig(false) }} />}
     </li>
   )
 }
@@ -176,6 +190,12 @@ export default function FoodPhotosCard({ groups = [] }) {
   function setPlace(id, place) {
     setBatch(b => ({ ...b, items: b.items.map(i => (i.id === id ? { ...i, place } : i)) }))
   }
+  // Leaves one photo out of this batch; cancels the batch when none are left.
+  function removeFromBatch(id) {
+    const left = batch.items.filter(i => i.id !== id)
+    if (!left.length) { cancel(); return }
+    setBatch(b => ({ ...b, items: b.items.filter(i => i.id !== id) }))
+  }
   function placeForAllWithout(place) {
     setBatch(b => ({ ...b, items: b.items.map(i => (!i.fromPhoto && !i.place ? { ...i, place } : i)) }))
   }
@@ -283,7 +303,7 @@ export default function FoodPhotosCard({ groups = [] }) {
                   </details>
                 )}
                 <ul className="divide-y divide-border">
-                  {withoutPlace.map(item => <NoPlaceRow key={item.id} item={item} onSetPlace={(p) => setPlace(item.id, p)} />)}
+                  {withoutPlace.map(item => <NoPlaceRow key={item.id} item={item} onSetPlace={(p) => setPlace(item.id, p)} onRemove={() => removeFromBatch(item.id)} />)}
                 </ul>
               </div>
             )}
