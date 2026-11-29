@@ -4,13 +4,14 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import PlacePicker from '@/components/PlacePicker'
+import DishSection from '@/components/DishSection'
 import { choiceFor, parseVisibilityChoice, visibilityChoices } from '@/lib/foodPhotoUpload'
 import { foodPhotoUrl } from '@/hooks/useFoodPhotos'
 
-// Changing one food photo (docs/adr/0012, F1e): its place (a city, an exact spot such as a
+// Changing one food photo (docs/adr/0012, F1e; dish F3b, saved straight away): its place (a city, an exact spot such as a
 // restaurant, or none) and who can see it (friends, one of my groups, or only me).
 // Nothing is saved until Save.
-export default function FoodPhotoEditSheet({ photo, groups = [], onClose, onSave }) {
+export default function FoodPhotoEditSheet({ photo, groups = [], onClose, onSave, onDishChanged }) {
   const [url, setUrl] = useState(null)
   const [place, setPlace] = useState(undefined)   // undefined: unchanged; null: removed
   const [choice, setChoice] = useState(null)
@@ -25,7 +26,9 @@ export default function FoodPhotoEditSheet({ photo, groups = [], onClose, onSave
     let live = true
     foodPhotoUrl(photo.photo_path).then(u => { if (live) setUrl(u) })
     return () => { live = false }
-  }, [photo])
+    // Only a different photo resets the sheet; the same photo reloaded (a dish saved) keeps it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo?.id])
 
   if (!photo) return null
   const shown = place === undefined
@@ -55,6 +58,8 @@ export default function FoodPhotoEditSheet({ photo, groups = [], onClose, onSave
           {url
             ? <img src={url} alt="" className="max-h-[50vh] w-full rounded-[14px] object-contain bg-muted" />
             : <div className="flex h-48 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+
+          <DishSection photo={photo} onChanged={onDishChanged} />
 
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Place</h3>

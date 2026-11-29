@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { foodPhotoErrorMessage, updatePhotoArgs } from '@/lib/foodPhotoUpload'
+import { clearDishArgs, dishErrorMessage, setDishArgs } from '@/lib/foodDishes'
 
 const BUCKET = 'food-photos'
 
@@ -18,7 +19,7 @@ export function useFoodPhotos() {
   const load = useCallback(async () => {
     if (!me) return
     const { data, error: e } = await supabase.from('food_photos')
-      .select('id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at')
+      .select('id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from')
       .eq('owner_id', me).order('created_at', { ascending: false })
     if (e) { setError(e.message); setLoading(false); return }
     const rows = data ?? []
@@ -90,4 +91,56 @@ export async function addFoodPhoto({ paths, full, thumb, args }) {
   const { data, error } = await supabase.rpc('add_food_photo', args)
   if (error) { await bucket.remove([paths.photo, paths.thumb]); return { message: foodPhotoErrorMessage(error.message), code: error.message } }
   return { id: data }
+}
+
+// Dishes (docs/adr/0012, F3b). Suggestions are read only by the owner (RLS).
+
+/** The photo's saved suggestions ([] when there are none). */
+export async function savedDishSuggestions(photoId) {
+  const { data } = await supabase.from('food_photo_dish_suggestions').select('suggestions').eq('photo_id', photoId).maybeSingle()
+  return Array.isArray(data?.suggestions) ? data.suggestions : []
+}
+
+/** Asks suggest-dish (again: new ones even if some are saved) → { suggestions } or { message, code }. */
+export async function suggestDish(photoId, again = false) {
+  const { data, error } = await supabase.functions.invoke('suggest-dish', { body: { photoId, again } })
+  if (!error) return { suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [] }
+  let code = ''
+  try { code = (await error.context?.json?.())?.error ?? '' } catch { /* not JSON */ }
+  return { message: dishErrorMessage(code), code }
+}
+
+/** Ids of my photos that have saved suggestions. */
+export async function photoIdsWithSuggestions() {
+  const { data } = await supabase.from('food_photo_dish_suggestions').select('photo_id')
+  return new Set((data ?? []).map(r => r.photo_id))
+}
+
+/**
+ * Suggestions for several photos, two at a time, without a message per failure.
+ * onProgress(done, total) after each; resolves to { done, failed, limitHit }.
+ */
+export async function suggestDishesInBackground(photoIds, onProgress) {
+  const queue = [...photoIds]
+  let done = 0, failed = 0, limitHit = false
+  async function worker() {
+    while (queue.length && !limitHit) {
+      const { code } = await suggestDish(queue.shift())
+      if (code === 'daily_limit') limitHit = true
+      else if (code) { failed++; console.warn('dish suggestion failed', code) }
+      onProgress?.(++done, photoIds.length)
+    }
+  }
+  await Promise.all([worker(), worker()])
+  return { done, failed, limitHit }
+}
+
+export async function setFoodPhotoDish(photoId, dish, from) {
+  const { error } = await supabase.rpc('set_food_photo_dish', setDishArgs(photoId, dish, from))
+  return error ? { message: dishErrorMessage(error.message) } : {}
+}
+
+export async function clearFoodPhotoDish(photoId) {
+  const { error } = await supabase.rpc('set_food_photo_dish', clearDishArgs(photoId))
+  return error ? { message: dishErrorMessage(error.message) } : {}
 }

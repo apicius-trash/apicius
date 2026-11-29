@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, Check, ImageOff, Loader2, Lock, Map as MapIcon, MapPin, Trash2, Users, X } from 'lucide-react'
+import { Camera, Check, ImageOff, Sparkles, Loader2, Lock, Map as MapIcon, MapPin, Trash2, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { FOOD_PHOTO_LIMIT, photoPlan } from '@/lib/foodPhotos'
 import { readPhotoBatch, shrinkPhoto } from '@/lib/photoShrink'
 import { addPhotoArgs, cellKey, foodPhotoErrorMessage, foodPhotoPaths, lookupCells, visibilityLabel } from '@/lib/foodPhotoUpload'
-import { addFoodPhoto, getFoodPhotoDefault, placeSearch, useFoodPhotos } from '@/hooks/useFoodPhotos'
+import { addFoodPhoto, getFoodPhotoDefault, photoIdsWithSuggestions, placeSearch, suggestDishesInBackground, useFoodPhotos } from '@/hooks/useFoodPhotos'
+import { photosNeedingDishes } from '@/lib/foodDishes'
 import FoodPhotoEditSheet from '@/components/FoodPhotoEditSheet'
 import BulkUploadHelp from '@/components/BulkUploadHelp'
 import PlacePicker, { Attribution } from '@/components/PlacePicker'
@@ -114,7 +115,8 @@ function PhotoTile({ photo, groupName, onOpen, onDelete }) {
           </button>
         )}
       </div>
-      <p className="truncate text-[12px] font-medium">{photo.place_name ?? 'No place'}</p>
+      {photo.dish_name && <p className="truncate text-[12px] font-semibold">{photo.dish_name}</p>}
+      <p className={photo.dish_name ? 'truncate text-[11px] text-muted-foreground' : 'truncate text-[12px] font-medium'}>{photo.place_name ?? 'No place'}</p>
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
         <Icon className="h-3 w-3" aria-hidden="true" />{visibilityLabel(photo.visibility, groupName)}{photo.taken_on ? ` · ${photo.taken_on}` : ''}
       </p>
@@ -129,6 +131,9 @@ export default function FoodPhotosCard({ groups = [] }) {
   const [step, setStep] = useState('idle') // idle | reading | finding | review | adding
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [batch, setBatch] = useState(null) // { items, unreadable, overLimit, visibility }
+  // Dish suggestions for photos added before F3 (or whose suggestion failed): ids still to do.
+  const [suggested, setSuggested] = useState(null) // Set of photo ids with saved suggestions
+  const [dishProgress, setDishProgress] = useState(null) // { done, total } while suggesting
 
   const groupNames = useMemo(() => Object.fromEntries(groups.map(g => [g.id, g.name])), [groups])
   const room = Math.max(0, FOOD_PHOTO_LIMIT - photos.length)
@@ -137,6 +142,19 @@ export default function FoodPhotosCard({ groups = [] }) {
   const previews = useRef([])
   const freePreviews = () => { previews.current.forEach(u => URL.revokeObjectURL(u)); previews.current = [] }
   useEffect(() => freePreviews, [])
+  useEffect(() => { if (me && !dishProgress) photoIdsWithSuggestions().then(setSuggested) }, [me, photos, dishProgress])
+  const needDishes = suggested ? photosNeedingDishes(photos, suggested) : []
+
+  async function suggestForExisting() {
+    const ids = needDishes
+    setDishProgress({ done: 0, total: ids.length })
+    const { failed, limitHit } = await suggestDishesInBackground(ids, (done, total) => setDishProgress({ done, total }))
+    setDishProgress(null)
+    await reload()
+    if (limitHit) toast.error('Stopped: you have asked for many dish suggestions today. Try the rest tomorrow.')
+    else if (failed) toast.error(`${plural(failed, 'photo')} got no suggestions. Try again later.`)
+    else toast.success('Dish suggestions are ready. Open a photo to pick its dish.')
+  }
 
   async function choose(e) {
     const files = [...(e.target.files ?? [])]
@@ -206,6 +224,7 @@ export default function FoodPhotosCard({ groups = [] }) {
     const items = batch.items
     setStep('adding'); setProgress({ done: 0, total: items.length })
     let next = 0, done = 0, added = 0
+    const addedIds = []
     const failures = {}
     let limitHit = false
     async function worker() {
@@ -218,6 +237,7 @@ export default function FoodPhotosCard({ groups = [] }) {
           const args = addPhotoArgs({ paths, place: item.place, takenOn: item.exif.takenOn, visibility: batch.visibility })
           const result = await addFoodPhoto({ paths, full, thumb, args })
           message = result.message
+          if (result.id) addedIds.push(result.id)
           if (result.code && /photo_limit/.test(result.code)) limitHit = true
         } catch (err) {
           message = foodPhotoErrorMessage(err?.message)
@@ -232,6 +252,8 @@ export default function FoodPhotosCard({ groups = [] }) {
     await reload()
     if (added) toast.success(`Added ${plural(added, 'photo')}.`)
     for (const [message, n] of Object.entries(failures)) toast.error(`${plural(n, 'photo')} not added: ${message}`)
+    // Dish suggestions (F3b): in the background; the owner picks one when they open a photo.
+    if (addedIds.length) suggestDishesInBackground(addedIds)
   }
 
   const withPlace = batch?.items.filter(i => i.fromPhoto) ?? []
@@ -257,6 +279,18 @@ export default function FoodPhotosCard({ groups = [] }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {step === 'idle' && photos.length > 0 && <BulkUploadHelp />}
+        {step === 'idle' && (dishProgress ? (
+          <p className="flex items-center gap-2 rounded-[14px] bg-muted px-3 py-3 text-sm" role="status">
+            <Loader2 className="h-4 w-4 animate-spin" /> Suggesting dishes… {dishProgress.done} of {dishProgress.total}
+          </p>
+        ) : needDishes.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-muted px-3 py-3">
+            <p className="text-sm">{plural(needDishes.length, 'photo')} {needDishes.length === 1 ? 'has' : 'have'} no dish yet. Gemini can suggest some; only you see them until you pick one.</p>
+            <Button type="button" size="sm" variant="outline" onClick={suggestForExisting} className="rounded-full">
+              <Sparkles className="h-3.5 w-3.5" /> Suggest dishes
+            </Button>
+          </div>
+        ))}
         {(step === 'reading' || step === 'finding' || step === 'adding') && (
           <p className="flex items-center gap-2 rounded-[14px] bg-muted px-3 py-3 text-sm" role="status">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -341,8 +375,9 @@ export default function FoodPhotosCard({ groups = [] }) {
           </ul>
         )}
         <FoodPhotoEditSheet
-          photo={editing}
+          photo={editing && (photos.find(p => p.id === editing.id) ?? editing)}
           groups={groups}
+          onDishChanged={reload}
           onClose={() => setEditing(null)}
           onSave={async (photo, changes) => {
             const { message } = await update(photo, changes)
