@@ -12,6 +12,7 @@ const Recipes = lazyPage(() => import('./pages/Recipes'))
 const Shopping = lazyPage(() => import('./pages/Shopping'))
 const Ordering = lazyPage(() => import('./pages/Ordering'))
 const Social = lazyPage(() => import('./pages/Social'))
+const FoodMap = lazyPage(() => import('./pages/FoodMap'))
 const PrivacyPolicy = lazyPage(() => import('./pages/PrivacyPolicy'))
 const Settings = lazyPage(() => import('./pages/Settings'))
 
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="/shopping" element={<Shopping />} />
               <Route path="/ordering" element={<Ordering />} />
               <Route path="/social" element={<Social />} />
+              <Route path="/social/map" element={<FoodMap />} />
               <Route path="/settings" element={<Settings />} />
             </Route>
             {/* Old address of the Recipes page (bookmarks, the installed app). */}

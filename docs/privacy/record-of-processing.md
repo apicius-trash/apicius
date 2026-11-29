@@ -45,6 +45,7 @@ Shopping data can reveal sensitive traits by inference (diet, religion, health, 
 | Apple, Google, Mozilla push services | Deliver push messages (**planned**) | Encrypted push payload with no item names | Global |
 | Geoapify | Processor: place search for food photos, through our server (since 28 Nov 2026; replaced OpenStreetMap's Nominatim, which blocked Supabase's servers) | A location rounded to 1 decimal (~11 km), or the place-search text typed; our server's IP. No user ID, photo or exact location | EU data centres |
 | Albert Heijn | Recipient at the user's request | Shopping list lines written to the user's own AH account | Netherlands |
+| Protomaps (api.protomaps.com) | Third party the browser contacts directly: map tiles for the food map | Request metadata (IP address, user agent) and which map areas are viewed; no photos, places or user IDs. Key restricted to our sites | Global CDN |
 | Albert Heijn image server (static.ah.nl) | Third party the browser contacts directly | Request metadata (IP address, user agent) when a product photo is shown; no referrer, no app data | Netherlands / AH's CDN |
 
 **To check:** transfer mechanisms (EU-US Data Privacy Framework or Standard Contractual Clauses) for Vercel, Google and the push services. Geoapify: accept its data processing agreement (DPA) for the account. (The OpenStreetMap Foundation is no longer used; the EU adequacy decision for the UK was confirmed in force on 27 Nov 2026.)

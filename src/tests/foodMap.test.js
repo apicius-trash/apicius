@@ -1,0 +1,76 @@
+// Food map, phase F2 (docs/adr/0012): which photos show, and how they become map points.
+import { describe, it, expect } from 'vitest'
+import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey } from '@/lib/foodMap'
+
+const me = 'u-me'
+const photo = (id, owner, lat, lon, extra = {}) => ({ id, owner_id: owner, lat, lon, place_name: `P${lat},${lon}`, visibility: 'friends', group_id: null, created_at: `2026-11-${10 + Number(id.slice(1))}T00:00:00Z`, ...extra })
+const photos = [
+  photo('p1', me, 52.38121, 4.63684),
+  photo('p2', 'u-ann', 52.38121, 4.63684),
+  photo('p3', 'u-ann', 13.75, 100.49, { visibility: 'group', group_id: 'g1' }),
+  photo('p4', me, 48.85, 2.35, { visibility: 'group', group_id: 'g1' }),
+  photo('p5', 'u-bob', null, null),
+]
+
+describe('mapFilterOptions', () => {
+  it('offers everyone, mine, friends, then my groups by name', () => {
+    expect(mapFilterOptions([{ id: 'g2', name: 'Work' }, { id: 'g1', name: 'Family' }])).toEqual([
+      { value: 'all', label: 'Everyone' },
+      { value: 'mine', label: 'Mine' },
+      { value: 'friends', label: 'Friends' },
+      { value: 'group:g1', label: 'Family' },
+      { value: 'group:g2', label: 'Work' },
+    ])
+    expect(mapFilterOptions()).toHaveLength(3)
+  })
+})
+
+describe('filterMapPhotos', () => {
+  const ids = (list) => list.map(p => p.id)
+  it('leaves out photos without a place', () => {
+    expect(ids(filterMapPhotos(photos, 'all', me))).toEqual(['p1', 'p2', 'p3', 'p4'])
+  })
+  it('mine: only my photos; friends: only other people’s', () => {
+    expect(ids(filterMapPhotos(photos, 'mine', me))).toEqual(['p1', 'p4'])
+    expect(ids(filterMapPhotos(photos, 'friends', me))).toEqual(['p2', 'p3'])
+  })
+  it('a group: photos shared with that group, mine included', () => {
+    expect(ids(filterMapPhotos(photos, 'group:g1', me))).toEqual(['p3', 'p4'])
+    expect(filterMapPhotos(photos, 'group:nope', me)).toEqual([])
+  })
+  it('treats an unknown filter as everyone', () => {
+    expect(filterMapPhotos(photos, undefined, me)).toHaveLength(4)
+    expect(filterMapPhotos(undefined, 'all', me)).toEqual([])
+  })
+})
+
+describe('placePoints', () => {
+  it('makes one point per place, with how many photos are there', () => {
+    const fc = placePoints(filterMapPhotos(photos, 'all', me))
+    expect(fc.type).toBe('FeatureCollection')
+    expect(fc.features).toHaveLength(3)
+    const haarlem = fc.features.find(f => f.properties.count === 2)
+    expect(haarlem.geometry).toEqual({ type: 'Point', coordinates: [4.63684, 52.38121] })
+    expect(haarlem.properties).toEqual({ key: placeKey(photos[0]), count: 2, label: 'P52.38121,4.63684' })
+  })
+  it('gives an empty collection for no photos', () => {
+    expect(placePoints([])).toEqual({ type: 'FeatureCollection', features: [] })
+  })
+})
+
+describe('photosAt', () => {
+  it('lists the photos at one place, newest first', () => {
+    expect(photosAt(photos, placeKey(photos[0])).map(p => p.id)).toEqual(['p2', 'p1'])
+    expect(photosAt(photos, 'nowhere')).toEqual([])
+  })
+})
+
+describe('mapBounds', () => {
+  it('fits all the photos ([west, south], [east, north])', () => {
+    expect(mapBounds(filterMapPhotos(photos, 'all', me))).toEqual([[2.35, 13.75], [100.49, 52.38121]])
+  })
+  it('gives nothing for no photos, and a small box around a single place', () => {
+    expect(mapBounds([])).toBeNull()
+    expect(mapBounds([photos[0]])).toEqual([[4.13684, 51.88121], [5.13684, 52.88121]])
+  })
+})

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, Check, ImageOff, Loader2, Lock, MapPin, Trash2, Users, X } from 'lucide-react'
+import { Camera, Check, ImageOff, Loader2, Lock, Map as MapIcon, MapPin, Trash2, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -224,9 +224,14 @@ export default function FoodPhotosCard({ groups = [] }) {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="text-[28px]">Food photos{photos.length ? ` · ${photos.length}` : ''}</CardTitle>
         {step === 'idle' && (
-          <Button type="button" onClick={() => inputRef.current?.click()} className="h-10 rounded-full px-4 font-semibold">
-            <Camera className="h-4 w-4" /> Add photos
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" className="h-10 rounded-full px-4 font-semibold">
+              <Link to="/social/map"><MapIcon className="h-4 w-4" /> Open map</Link>
+            </Button>
+            <Button type="button" onClick={() => inputRef.current?.click()} className="h-10 rounded-full px-4 font-semibold">
+              <Camera className="h-4 w-4" /> Add photos
+            </Button>
+          </div>
         )}
         <input ref={inputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.zip,application/zip" className="hidden" onChange={choose} />
       </CardHeader>
