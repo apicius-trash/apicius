@@ -96,6 +96,11 @@ export default function PrivacyPolicy() {
               the cities found (without who asked) for 30 days and don&apos;t keep what you type. Place names come
               from OpenStreetMap (&copy; OpenStreetMap contributors).
             </p>
+            <p className="mt-2">
+              The food map shows the photos you may see on a world map. Your browser loads the map itself from
+              Protomaps, which sees which areas of the map you look at and your IP address, but not the photos or who
+              you are. Map fonts and icons come from our own site.
+            </p>
           </section>
 
           <section>
