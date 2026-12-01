@@ -2,7 +2,7 @@
 // Food map, phase F3 (docs/adr/0012 point 6): Gemini suggests the dish in a food photo.
 import { describe, it, expect } from 'vitest'
 import {
-  DISH_PROMPT, MAX_DISH_SUGGESTIONS, checkDishSuggestions, checkDishChoice, tasteAtlasLink,
+  DISH_PROMPT, MAX_DISH_SUGGESTIONS, checkDishSuggestions, checkDishChoice, tasteAtlasLink, dishPrompt,
 } from '../../supabase/functions/_shared/dishes.ts'
 
 describe('DISH_PROMPT', () => {
@@ -71,5 +71,26 @@ describe('tasteAtlasLink', () => {
     const u = new URL(tasteAtlasLink('Pad Thai'))
     expect(u.origin + u.pathname).toBe('https://www.google.com/search')
     expect(u.searchParams.get('q')).toBe('site:tasteatlas.com Pad Thai')
+  })
+})
+
+describe('dishPrompt (with the place, F3 auto-tag)', () => {
+  it('is the plain prompt without a place', () => {
+    expect(dishPrompt(null)).toBe(DISH_PROMPT)
+    expect(dishPrompt('   ')).toBe(DISH_PROMPT)
+  })
+  it('adds the place as a hint, after the plain prompt', () => {
+    const p = dishPrompt('Bangkok, Thailand')
+    expect(p.startsWith(DISH_PROMPT)).toBe(true)
+    expect(p).toMatch(/Bangkok, Thailand/)
+    expect(p).toMatch(/hint/i)
+  })
+  it('keeps the place to one tidy line of at most 120 characters, without quotes', () => {
+    const p = dishPrompt('Bang"kok,\n  Thailand' + 'x'.repeat(200))
+    const line = p.slice(DISH_PROMPT.length)
+    expect(line).not.toMatch(/\n.*\n.*\n/)
+    expect(line).not.toMatch(/Bang"kok/)
+    expect(line).toMatch(/Bangkok, Thailand/)
+    expect(line.length).toBeLessThan(220)
   })
 })
