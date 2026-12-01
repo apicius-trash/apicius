@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from '@/components/ui/button'
 import PlacePicker from '@/components/PlacePicker'
 import DishSection from '@/components/DishSection'
+import FindRecipesSection from '@/components/FindRecipesSection'
 import { choiceFor, parseVisibilityChoice, visibilityChoices } from '@/lib/foodPhotoUpload'
 import { foodPhotoUrl } from '@/hooks/useFoodPhotos'
 
@@ -60,6 +61,7 @@ export default function FoodPhotoEditSheet({ photo, groups = [], onClose, onSave
             : <div className="flex h-48 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}
 
           <DishSection photo={photo} onChanged={onDishChanged} />
+          <FindRecipesSection photo={photo} />
 
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Place</h3>

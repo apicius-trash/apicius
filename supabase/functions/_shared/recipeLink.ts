@@ -42,6 +42,12 @@ export function checkRecipeUrl(raw: unknown): UrlCheck {
     return { ok: false, message: BAD_LINK }
   }
 
+  // A Google search result link (find-recipes, docs/adr/0012 point 7): the app never fetches
+  // these, so the recipe page's own address is needed.
+  if (host === 'vertexaisearch.cloud.google.com') {
+    return { ok: false, message: "That's a Google search link. Open the recipe, then copy the page's own address." }
+  }
+
   url.hash = ''
   const params = new URLSearchParams(url.search)
   for (const key of [...params.keys()]) {
