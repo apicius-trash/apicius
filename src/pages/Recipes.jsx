@@ -5,6 +5,14 @@ import RecipeCatalogue from '@/components/RecipeCatalogue'
 import RecipePreviewPanel from '@/components/RecipePreviewPanel'
 import { useIngredientSuggestions, useIngredientFilter } from '@/hooks/useIngredientSearch'
 import IngredientSearchBar from '@/components/IngredientSearch'
+import WeekRecipes from '@/components/WeekRecipes'
+import { useWeekRecipes } from '@/hooks/useWeekRecipes'
+import { savedPickFor, weekRecipeLabel } from '@/lib/weekRecipes'
+
+const segment = (active) =>
+  `h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
+    active ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
+  }`
 
 // Recipes tab. The shopping list and the upload refresh counter live in
 // AppShell (shared with the Shopping tab and the header) and arrive here
@@ -25,11 +33,26 @@ export default function Recipes() {
     setSelectedIngredients(prev => prev.filter(t => t !== term))
   }
 
-  const handleClose = useCallback(() => setSelectedRecipe(null), [])
+  // A recipe opened from This week's recipes: the saved row (servings and swap to show).
+  const [weekRow, setWeekRow] = useState(null)
+  const handleClose = useCallback(() => { setSelectedRecipe(null); setWeekRow(null) }, [])
+  const openFromCatalogue = useCallback((recipe) => { setWeekRow(null); setSelectedRecipe(recipe) }, [])
+  const openFromWeek = useCallback((row) => { setWeekRow(row); setSelectedRecipe(row.recipe) }, [])
 
-  // Another tab can open a recipe here: navigate('/recipes', { state: { openRecipeId } }).
+  // Another tab can open a recipe here: navigate('/recipes', { state: { openRecipeId } }),
+  // or this week's recipes: navigate('/recipes', { state: { tab: 'week' } }).
   const location = useLocation()
   const navigate = useNavigate()
+  const [tab, setTab] = useState(location.state?.tab === 'week' ? 'week' : 'all')
+  const week = useWeekRecipes(refreshKey)
+  const askedTab = location.state?.tab
+  useEffect(() => {
+    if (askedTab !== 'week') return
+    setTab('week'); setSelectedRecipe(null); setWeekRow(null)
+    week.reload()
+    navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedTab])
   const openRecipeId = location.state?.openRecipeId
   useEffect(() => {
     if (!openRecipeId) return
@@ -57,7 +80,13 @@ export default function Recipes() {
             <h1 className="max-w-[760px] text-4xl sm:text-5xl lg:text-[56px] font-bold leading-[1.02] tracking-[-0.02em]">
               What are you cooking tonight?
             </h1>
-            <div className="max-w-[760px]">
+            <div role="tablist" aria-label="Recipes" className="flex flex-wrap gap-1 self-start rounded-full border border-border bg-card p-1">
+              <button type="button" role="tab" aria-selected={tab === 'all'} className={segment(tab === 'all')} onClick={() => setTab('all')}>All recipes</button>
+              <button type="button" role="tab" aria-selected={tab === 'week'} className={segment(tab === 'week')} onClick={() => { setTab('week'); week.reload() }}>
+                This week&apos;s recipes{week.rows.length ? ` · ${week.rows.length}` : ''}
+              </button>
+            </div>
+            <div className={`max-w-[760px] ${tab === 'week' ? 'hidden' : ''}`}>
               <IngredientSearchBar
                 query={ingredientQuery}
                 onQueryChange={setIngredientQuery}
@@ -70,9 +99,13 @@ export default function Recipes() {
             </div>
           </section>
 
+          {tab === 'week' && <WeekRecipes week={week} onOpen={openFromWeek} />}
+
+          {/* Stays mounted on the week tab (hidden), so its filters and scroll survive. */}
+          <div className={tab === 'week' ? 'hidden' : 'contents'}>
           <RecipeCatalogue
             refreshKey={refreshKey}
-            onSelect={setSelectedRecipe}
+            onSelect={openFromCatalogue}
             onDelete={handleDelete}
             selectedIds={shoppingList.selectedIds}
             swappedIds={shoppingList.recipeSelections.filter(r => r.swap_id).map(r => r.recipe_id)}
@@ -80,6 +113,7 @@ export default function Recipes() {
             ingredientMatches={ingredientMatches}
             ingredientTerms={selectedIngredients}
           />
+          </div>
 
           <section className="flex flex-wrap gap-6 rounded-[28px] border border-border bg-banner p-6 sm:p-10">
             <div className="flex flex-[999_1_420px] flex-col gap-3.5">
@@ -109,10 +143,13 @@ export default function Recipes() {
             onClose={handleClose}
             inList={shoppingList.selectedIds.includes(selectedRecipe.id)}
             onToggle={shoppingList.toggleRecipe}
-            pick={shoppingList.recipeSelections.find(r => r.recipe_id === selectedRecipe.id) ?? null}
-            onSetSwap={shoppingList.setSwap}
+            pick={weekRow ? savedPickFor(weekRow) : (shoppingList.recipeSelections.find(r => r.recipe_id === selectedRecipe.id) ?? null)}
+            // From this week's recipes the saved servings and swap are shown; changing them
+            // here doesn't change this week's list.
+            onSetSwap={weekRow ? undefined : shoppingList.setSwap}
             onAddWithSwap={shoppingList.addRecipeWithSwap}
-            onSetServings={shoppingList.setServings}
+            onSetServings={weekRow ? undefined : shoppingList.setServings}
+            note={weekRow ? `This week's recipe: ${weekRecipeLabel(weekRow, selectedRecipe)}` : null}
           />
         </div>
       )}

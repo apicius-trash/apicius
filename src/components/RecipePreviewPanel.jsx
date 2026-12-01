@@ -419,7 +419,8 @@ function useRecipeExtras(recipe) {
 // the add-to-week button on the left; Instructions (scaling, ingredients,
 // steps) or the original PDF on the right. Columns stack on narrow screens.
 // pick: this recipe's selection in this week's list (with swap_id / swap_mode), if any.
-export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings }) {
+// note: a line under the title (e.g. how this week's recipes saved it).
+export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null }) {
   const [tab, setTab] = useState('instructions')
   const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
   const pickChoice = useMemo(
@@ -508,6 +509,9 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
               </p>
             )}
           </div>
+          {note && (
+            <p className="self-start rounded-full bg-primary/15 px-3 py-1.5 text-sm font-semibold text-primary-text">{note}</p>
+          )}
           {facts.length > 0 && (
             <div className="flex flex-wrap gap-2 text-sm">
               {facts.map(f => (
