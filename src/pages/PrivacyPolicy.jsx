@@ -59,7 +59,8 @@ export default function PrivacyPolicy() {
             <p>
               Each account belongs to a household (to begin with, a household of just you). Your shopping list, the
               recipes you pick and the quantities you adjust belong to your household, so everyone in it sees the same
-              list.
+              list. The same goes for this week&apos;s recipes: the recipes, servings and swaps saved when your list is
+              sent to Albert Heijn or when someone saves them, kept until the next save.
             </p>
           </section>
 
