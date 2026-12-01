@@ -185,7 +185,7 @@ function StapleRow({ staple, onEdit, onUpdate, onRemove }) {
 
   return (
     <li className={`flex flex-wrap items-start gap-3 py-3 ${staple.active === false ? 'opacity-60' : ''}`}>
-      <ProductThumb src={staple.product?.image_url} />
+      <ProductThumb src={staple.product?.image_url} enlargeable label={staple.product?.title ?? staple.name} />
       {/* At least 10rem for the text: in a narrow column the buttons go to the next line instead of overlapping. */}
       <div className="min-w-0 flex-[1_1_10rem]">
         <p className="break-words font-medium">{staple.name}</p>

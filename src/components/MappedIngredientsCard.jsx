@@ -16,7 +16,7 @@ function MappingRow({ mapping, onRemove, onRule }) {
           <Home className="h-4 w-4" />
         </span>
       ) : (
-        <ProductThumb src={mapping.product?.image_url} />
+        <ProductThumb src={mapping.product?.image_url} enlargeable label={mapping.product?.title ?? mapping.label} />
       )}
       <div className="min-w-0 flex-[1_1_10rem]">
         <p className="break-words font-medium">{mapping.label}</p>
