@@ -10,7 +10,7 @@ import ProductThumb from '@/components/ProductThumb'
 function MappingRow({ mapping, onRemove, onRule }) {
   const [confirm, setConfirm] = useState(false)
   return (
-    <li className="flex flex-wrap items-center gap-3 py-2">
+    <li className="flex break-inside-avoid flex-wrap items-center gap-3 border-b border-border py-2">
       {mapping.pantry ? (
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground" aria-hidden="true">
           <Home className="h-4 w-4" />
@@ -18,8 +18,8 @@ function MappingRow({ mapping, onRemove, onRule }) {
       ) : (
         <ProductThumb src={mapping.product?.image_url} />
       )}
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{mapping.label}</p>
+      <div className="min-w-0 flex-[1_1_10rem]">
+        <p className="break-words font-medium">{mapping.label}</p>
         <p className="truncate text-xs text-muted-foreground">{describeMapping(mapping)}</p>
         {!mapping.pantry && onRule && (
           <select
@@ -33,7 +33,7 @@ function MappingRow({ mapping, onRemove, onRule }) {
         )}
       </div>
       {confirm ? (
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <span className="text-xs text-muted-foreground">Remove?</span>
           <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setConfirm(false)}>Cancel</Button>
           <Button
@@ -56,7 +56,8 @@ function MappingRow({ mapping, onRemove, onRule }) {
 // household buys at AH for each recipe ingredient it has mapped, and the ones it
 // always has at home. Mappings are made from the preview's recipe lines; this list is
 // for checking and removing them. Shown only when the household's ah_enabled switch is on.
-// Collapsed by default (the list gets long); open, it has a search box.
+// Collapsed by default (the list gets long); open, it spans the page in columns (3 wide,
+// 2 on a tablet, 1 on a phone) and has a search box.
 export default function MappedIngredientsCard({ ingredientMappings }) {
   const { available, mappings, error, remove, setRule } = ingredientMappings
   const [open, setOpen] = useState(false)
@@ -99,7 +100,7 @@ export default function MappedIngredientsCard({ ingredientMappings }) {
         ) : (
           <>
             {mappings.length > 8 && (
-              <div className="relative">
+              <div className="relative max-w-md">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an ingredient or product" aria-label="Find a mapped ingredient" className="pl-9" />
               </div>
@@ -107,7 +108,7 @@ export default function MappedIngredientsCard({ ingredientMappings }) {
             {shown.length === 0 ? (
               <p className="py-4 text-center text-muted-foreground">No mapped ingredient matches “{query.trim()}”.</p>
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="gap-x-8 sm:columns-2 xl:columns-3">
                 {shown.map((m) => <MappingRow key={m.ingredient_key} mapping={m} onRemove={remove} onRule={setRule} />)}
               </ul>
             )}
