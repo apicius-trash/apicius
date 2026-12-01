@@ -370,7 +370,7 @@ src/
     ├── foodDishes.test.js     # dish labels, set / clear arguments, typed-dish limits, messages, TasteAtlas link same as the server's
     ├── dishes.test.js         # dish suggestions: prompt asks for food only, suggestions checked and sorted, dish choice limits, TasteAtlas link
     ├── listServings.test.js   # recipe-screen scaling ↔ list servings, new picks with servings and swap
-    ├── ingredientMerge.test.js # shopping-list merging: real duplicate examples, plural/synonym names, mixed units, what must stay separate; ingredientKey() for mappings
+    ├── ingredientMerge.test.js # shopping-list merging: real duplicate examples, plural/synonym names, mixed units, what must stay separate; ingredientKey() for mappings, cilantro / fresh coriander, boneless skinless chicken breast, cashewnotes / cashew nuts (1 Dec)
     ├── listDiff.test.js       # merging target lines, add / increase / untick rules, hand-added items left alone, re-run gives no changes
     ├── packs.test.js          # AH pack-size parsing, recipe amounts to base units, whole-pack rounding
     ├── staples.test.js        # due-staple rules: cadence, skip next, stock cover, re-run safety, week boundaries

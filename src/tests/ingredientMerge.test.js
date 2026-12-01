@@ -234,3 +234,57 @@ describe('ingredientKey', () => {
     expect(ingredientKey(undefined)).toBe('')
   })
 })
+
+describe('mergeIngredients: name variants from the shopping list (1 Dec)', () => {
+  it('merges cilantro and fresh coriander (the same herb, US and UK names)', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('Cilantro', 14.18, 'g')] },
+      { id: 'b', ingredients: [ing('fresh coriander', 20, 'g')] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].computedQty).toBeCloseTo(34.18)
+  })
+
+  it('merges chicken breast whether or not it says boneless and skinless', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('Boneless Skinless Chicken Breast', 226.8, 'g')] },
+      { id: 'b', ingredients: [ing('Chicken breast', 250, 'g')] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].computedQty).toBeCloseTo(476.8)
+  })
+
+  it('merges cashewnuts with the Dutch-English "cashewnotes" and with "cashew nuts" / "cashews"', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('Roasted cashewnotes', 40, 'g')] },
+      { id: 'b', ingredients: [ing('roasted cashewnuts', 40, 'g')] },
+      { id: 'c', ingredients: [ing('Roasted cashew nuts', 10, 'g')] },
+      { id: 'd', ingredients: [ing('roasted cashews', 10, 'g')] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].computedQty).toBe(100)
+  })
+})
+
+describe('ingredientKey: name variants (1 Dec)', () => {
+  it('reads cilantro as coriander, and ignores "fresh"', () => {
+    expect(ingredientKey('Cilantro')).toBe(ingredientKey('fresh coriander'))
+    expect(ingredientKey('fresh cilantro')).toBe(ingredientKey('Coriander'))
+  })
+  it('ignores "fresh" only for herbs', () => {
+    expect(ingredientKey('fresh parsley')).toBe(ingredientKey('Parsley'))
+    expect(ingredientKey('fresh pasta')).not.toBe(ingredientKey('pasta'))
+  })
+  it('keeps ground coriander and coriander seeds apart from the herb', () => {
+    expect(ingredientKey('ground coriander')).not.toBe(ingredientKey('fresh coriander'))
+    expect(ingredientKey('coriander seeds')).not.toBe(ingredientKey('fresh coriander'))
+  })
+  it('ignores boneless and skinless, but keeps the cut', () => {
+    expect(ingredientKey('Boneless, Skinless Chicken Thighs')).toBe(ingredientKey('chicken thigh'))
+    expect(ingredientKey('Boneless Skinless Chicken Breast')).not.toBe(ingredientKey('chicken thighs'))
+  })
+  it('keeps roasted and plain cashews apart', () => {
+    expect(ingredientKey('roasted cashews')).not.toBe(ingredientKey('cashews'))
+    expect(ingredientKey('cashewnoten')).toBe(ingredientKey('cashew nuts'))
+  })
+})

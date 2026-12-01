@@ -7,7 +7,8 @@
 //   "Vegetable Stock Concentrate 1" + "Veggie Stock Concentrate 0.5" → 1.5
 //
 // Name matching ignores case and extra spaces, reads a plural last word as
-// singular, and maps a few known synonyms. It deliberately does NOT use
+// singular, and maps a few known synonyms ("cilantro" / "fresh coriander", "cashewnotes" /
+// "cashew nuts", "boneless skinless chicken breast" / "chicken breast"). It deliberately does NOT use
 // canonical_name: parse-recipe strips adjectives for search ("chicken breast"
 // and "chicken thighs" both become "chicken"), and those must stay separate.
 //
@@ -21,7 +22,21 @@
 import { normalizeUnit, bestUnitInSystem } from './units'
 
 // Words that mean the same thing in ingredient names. Extend as new pairs show up.
-const WORD_SYNONYMS = { veggie: 'vegetable', veggies: 'vegetables' }
+const WORD_SYNONYMS = { veggie: 'vegetable', veggies: 'vegetables', cilantro: 'coriander' }
+
+// Spellings of one ingredient, written as one or more words (1 Dec 2026: "cashewnotes" is
+// Gemini half-translating the Dutch "cashewnoten").
+const PHRASE_SYNONYMS = [
+  [/\bcashew\s?nuts?\b|\bcashewnot(?:es|en)\b|\bcashews?\b/g, 'cashew'],
+]
+
+// Words that don't change what is bought: "boneless skinless chicken breast" is chicken breast.
+const IGNORED_WORDS = new Set(['boneless', 'skinless'])
+
+// Herbs, for which "fresh" doesn't change what is bought ("fresh pasta" is not pasta, though).
+// Dried and ground forms keep their own word, so they stay separate. Not ginger: plain
+// "ginger" in a recipe is often the ground spice, so it stays apart from fresh ginger.
+const HERBS = new Set(['coriander', 'parsley', 'basil', 'mint', 'dill', 'thyme', 'rosemary', 'chive', 'oregano', 'sage', 'tarragon'])
 
 // Unit words that just mean "this many".
 const PLAIN_COUNT_UNITS = new Set(['', 'unit', 'units', 'piece', 'pieces', 'pc', 'pcs', 'whole', 'each'])
@@ -45,8 +60,11 @@ function singular(word) {
 const cleanName = (name) => (name ?? '').trim().replace(/\s+/g, ' ')
 
 function nameKey(name) {
-  const words = cleanName(name).toLowerCase().split(' ').filter(Boolean).map(w => WORD_SYNONYMS[w] ?? w)
+  let text = cleanName(name).toLowerCase().replace(/,/g, ' ')
+  for (const [pattern, replacement] of PHRASE_SYNONYMS) text = text.replace(pattern, replacement)
+  let words = text.split(' ').filter(w => w && !IGNORED_WORDS.has(w)).map(w => WORD_SYNONYMS[w] ?? w)
   if (words.length) words[words.length - 1] = singular(words[words.length - 1])
+  if (words.length > 1 && HERBS.has(words[words.length - 1])) words = words.filter(w => w !== 'fresh')
   return words.join(' ')
 }
 
