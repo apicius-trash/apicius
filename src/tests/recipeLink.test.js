@@ -342,3 +342,14 @@ describe('linkFilename', () => {
     expect(linkFilename(`https://example.com/${'a'.repeat(300)}`).length).toBeLessThanOrEqual(120)
   })
 })
+
+describe('checkRecipeUrl: Google search result links (F4)', () => {
+  it("refuses a Google grounding redirect: the app never fetches search results, so the page's own address is needed", () => {
+    const r = checkRecipeUrl('https://vertexaisearch.cloud.google.com/grounding-api-redirect/AbC123')
+    expect(r.ok).toBe(false)
+    expect(r.message).toMatch(/open the recipe/i)
+  })
+  it('still accepts ordinary recipe sites', () => {
+    expect(checkRecipeUrl('https://www.seriouseats.com/pad-thai').ok).toBe(true)
+  })
+})

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Loader2, MapPin, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, BookOpen, Loader2, MapPin, X } from 'lucide-react'
 import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -12,6 +12,7 @@ import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
 import { filterMapPhotos, mapBounds, mapFilterOptions, photosAt, placePoints } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
 import { AiBadge } from '@/components/DishSection'
+import { photoRecipes } from '@/hooks/useFoodPhotos'
 
 // The food map (docs/adr/0012, F2): food photos with a place that I may see, on a world map.
 // Map: MapLibre GL with Protomaps tiles (hosted API, key in VITE_PROTOMAPS_KEY, restricted
@@ -115,12 +116,15 @@ function PlacePanel({ photos, onOpen, onClose }) {
 }
 
 function PhotoSheet({ photo, onClose }) {
+  const navigate = useNavigate()
   const [url, setUrl] = useState(null)
+  const [recipes, setRecipes] = useState([]) // linked recipes I may see (F4)
   useEffect(() => {
-    setUrl(null)
+    setUrl(null); setRecipes([])
     if (!photo) return undefined
     let live = true
     signedUrls([photo.photo_path]).then(u => { if (live) setUrl(u[photo.photo_path] ?? null) })
+    photoRecipes(photo.id).then(rows => { if (live) setRecipes(rows.filter(r => r.recipe.status === 'ready')) })
     return () => { live = false }
   }, [photo])
   return (
@@ -143,6 +147,18 @@ function PhotoSheet({ photo, onClose }) {
                   </p>
                   <a href={tasteAtlasLink(photo.dish_name)} target="_blank" rel="noreferrer" className="text-[12px] underline">Look up on TasteAtlas</a>
                 </div>
+              )}
+              {recipes.length > 0 && (
+                <ul className="space-y-1">
+                  {recipes.map(r => (
+                    <li key={r.recipe_id}>
+                      <button type="button" onClick={() => navigate('/recipes', { state: { openRecipeId: r.recipe_id } })}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium underline underline-offset-2">
+                        <BookOpen className="h-4 w-4" aria-hidden="true" /> Recipe: {r.recipe.name ?? r.recipe.filename}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { linkFilename } from '../../supabase/functions/_shared/recipeLink.ts'
 import { foodPhotoErrorMessage, updatePhotoArgs } from '@/lib/foodPhotoUpload'
 import { clearDishArgs, dishErrorMessage, keepDishArgs, setDishArgs } from '@/lib/foodDishes'
 
@@ -149,4 +150,44 @@ export async function keepFoodPhotoDish(photo) {
 export async function clearFoodPhotoDish(photoId) {
   const { error } = await supabase.rpc('set_food_photo_dish', clearDishArgs(photoId))
   return error ? { message: dishErrorMessage(error.message) } : {}
+}
+
+// Recipes for a photo's dish (docs/adr/0012 point 7, F4).
+
+/** find-recipes → { pages, suggestionsHtml } or { message }. Nothing is stored. */
+export async function findRecipes(photoId) {
+  const { data, error } = await supabase.functions.invoke('find-recipes', { body: { photoId } })
+  if (!error) return { pages: data?.pages ?? [], suggestionsHtml: data?.suggestionsHtml ?? null }
+  let message = ''
+  try { message = (await error.context?.json?.())?.message ?? '' } catch { /* not JSON */ }
+  return { message: message || 'Couldn’t find recipes right now. Try again.' }
+}
+
+/** The recipes linked to a photo (those I may see), with their names. */
+export async function photoRecipes(photoId) {
+  const { data } = await supabase.from('food_photo_recipes')
+    .select('recipe_id, created_at, recipe:recipes(id, name, filename, status)')
+    .eq('photo_id', photoId).order('created_at')
+  return (data ?? []).filter(r => r.recipe)
+}
+
+/** The normal link import (a recipes row with source_url), then the link to the photo. */
+export async function importRecipeForPhoto(photoId, url) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { message: 'You are signed out. Sign in and try again.' }
+  const { data: recipe, error } = await supabase.from('recipes')
+    .insert({ uploaded_by: user.id, filename: linkFilename(url), source_url: url })
+    .select('id').single()
+  if (error) {
+    return { message: /rate limit/i.test(error.message) ? 'You have added 20 recipes in the last hour. Try again a bit later.' : 'Could not add the link. Try again.' }
+  }
+  const { error: linkError } = await supabase.from('food_photo_recipes')
+    .insert({ photo_id: photoId, recipe_id: recipe.id, owner_id: user.id })
+  if (linkError) console.warn('recipe added but not linked to the photo', linkError.message)
+  return {}
+}
+
+export async function unlinkPhotoRecipe(photoId, recipeId) {
+  const { error } = await supabase.from('food_photo_recipes').delete().eq('photo_id', photoId).eq('recipe_id', recipeId)
+  return error ? { message: 'Could not unlink it. Try again.' } : {}
 }
