@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { foodPhotoErrorMessage, updatePhotoArgs } from '@/lib/foodPhotoUpload'
-import { clearDishArgs, dishErrorMessage, setDishArgs } from '@/lib/foodDishes'
+import { clearDishArgs, dishErrorMessage, keepDishArgs, setDishArgs } from '@/lib/foodDishes'
 
 const BUCKET = 'food-photos'
 
@@ -137,6 +137,12 @@ export async function suggestDishesInBackground(photoIds, onProgress) {
 
 export async function setFoodPhotoDish(photoId, dish, from) {
   const { error } = await supabase.rpc('set_food_photo_dish', setDishArgs(photoId, dish, from))
+  return error ? { message: dishErrorMessage(error.message) } : {}
+}
+
+/** Keeps an AI-estimated dish as the owner's own pick (the "AI estimate" label goes). */
+export async function keepFoodPhotoDish(photo) {
+  const { error } = await supabase.rpc('set_food_photo_dish', keepDishArgs(photo))
   return error ? { message: dishErrorMessage(error.message) } : {}
 }
 

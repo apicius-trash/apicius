@@ -4,13 +4,15 @@
 //
 // Owner only. Returns the photo's saved suggestions; when there are none, or with again: true
 // ("Suggest again"), sends the photo's 400 px thumbnail (already stripped of metadata) to Gemini
-// with DISH_PROMPT, no Google Search grounding and nothing about the person, then saves up to 3
-// suggestions in public.food_photo_dish_suggestions, which only the owner can read. Friends see
-// a dish only after the owner picks one (set_food_photo_dish). Limit: 400 requests per person a
+// with DISH_PROMPT and, since 1 Dec 2026, the photo's place name as a hint (never coordinates),
+// no Google Search grounding and nothing about the person, then saves up to 3
+// suggestions in public.food_photo_dish_suggestions, which only the owner can read. The most
+// likely one is set as the photo's dish (dish_from 'ai', shown to everyone who may see the photo
+// as "AI estimate") unless the owner picked or typed one (set_food_photo_dish). Limit: 400 requests per person a
 // day (public.use_dish_suggest). Logs hold counts and timing, never the photo or the dish names.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { checkDishSuggestions, DISH_PROMPT } from '../_shared/dishes.ts'
+import { checkDishSuggestions, dishPrompt, type Dish } from '../_shared/dishes.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -50,7 +52,7 @@ function jsonPart(text: string): string {
 }
 
 // Gemini's parsed JSON reply, or null when every model failed.
-async function askGemini(imageBase64: string): Promise<unknown | null> {
+async function askGemini(imageBase64: string, prompt: string): Promise<unknown | null> {
   if (!GEMINI_API_KEY) return null
   for (const model of MODELS) {
     try {
@@ -61,7 +63,7 @@ async function askGemini(imageBase64: string): Promise<unknown | null> {
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [
             { inline_data: { mime_type: 'image/jpeg', data: imageBase64 } },
-            { text: DISH_PROMPT },
+            { text: prompt },
           ] }],
           generationConfig: { response_mime_type: 'application/json', temperature: 0.2, thinkingConfig: { thinkingLevel: model.thinkingLevel } },
         }),
@@ -84,6 +86,22 @@ async function askGemini(imageBase64: string): Promise<unknown | null> {
   return null
 }
 
+// Automatic tag (1 Dec 2026): the most likely suggestion becomes the photo's dish, as an AI
+// estimate, unless the owner already picked or typed one. A failure here only means no tag.
+async function autoTag(
+  db: ReturnType<typeof createClient>,
+  photo: { id: string; dish_name: string | null; dish_from: string | null },
+  suggestions: Dish[],
+) {
+  const top = suggestions[0]
+  if (!top?.name || (photo.dish_name && photo.dish_from !== 'ai')) return
+  const { error } = await db.from('food_photos')
+    .update({ dish_name: top.name, dish_cuisine: top.cuisine ?? null, dish_country: top.country ?? null, dish_from: 'ai' })
+    .eq('id', photo.id)
+    .or('dish_name.is.null,dish_from.eq.ai')
+  if (error) console.error(`suggest-dish: auto tag failed — ${error.message}`)
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
@@ -101,13 +119,16 @@ Deno.serve(async (req) => {
 
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
   const { data: photo } = await db.from('food_photos')
-    .select('id, owner_id, thumb_path').eq('id', photoId).maybeSingle()
+    .select('id, owner_id, thumb_path, place_name, dish_name, dish_from').eq('id', photoId).maybeSingle()
   if (!photo || photo.owner_id !== user.id) return fail(404, 'not_found', 'That photo is no longer there.')
 
   if (body.again !== true) {
     const { data: saved } = await db.from('food_photo_dish_suggestions')
       .select('suggestions').eq('photo_id', photoId).maybeSingle()
-    if (saved) return json(200, { suggestions: saved.suggestions })
+    if (saved) {
+      await autoTag(db, photo, saved.suggestions as Dish[])
+      return json(200, { suggestions: saved.suggestions })
+    }
   }
 
   const { data: allowed, error: limitError } = await db.rpc('use_dish_suggest', { p_user: user.id, p_limit: PER_USER_PER_DAY })
@@ -120,7 +141,7 @@ Deno.serve(async (req) => {
   if (bytes.length === 0 || bytes.length > MAX_THUMB_BYTES) return fail(422, 'bad_photo', "Couldn't read that photo.")
 
   const started = Date.now()
-  const reply = await askGemini(toBase64(bytes))
+  const reply = await askGemini(toBase64(bytes), dishPrompt(photo.place_name))
   if (reply === null) return fail(502, 'no_answer', "Couldn't suggest a dish right now. Try again.")
   const suggestions = checkDishSuggestions(reply)
   console.log(`suggest-dish: ${suggestions.length} suggestions in ${Date.now() - started} ms`)
@@ -131,5 +152,6 @@ Deno.serve(async (req) => {
     console.error(`suggest-dish: save failed — ${saveError.message}`)
     return fail(500, 'save_failed', AGAIN)
   }
+  await autoTag(db, photo, suggestions)
   return json(200, { suggestions })
 })

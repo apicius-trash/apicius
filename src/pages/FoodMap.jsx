@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
 import { filterMapPhotos, mapBounds, mapFilterOptions, photosAt, placePoints } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
+import { AiBadge } from '@/components/DishSection'
 
 // The food map (docs/adr/0012, F2): food photos with a place that I may see, on a world map.
 // Map: MapLibre GL with Protomaps tiles (hosted API, key in VITE_PROTOMAPS_KEY, restricted
@@ -102,7 +103,7 @@ function PlacePanel({ photos, onOpen, onClose }) {
               {urls[p.thumb_path]
                 ? <img src={urls[p.thumb_path]} alt="" className="aspect-square w-full rounded-lg object-cover" />
                 : <span className="block aspect-square w-full rounded-lg bg-muted" />}
-              {p.dish_name && <span className="mt-1 block truncate text-[12px] font-semibold">{p.dish_name}</span>}
+              {p.dish_name && <span className="mt-1 block truncate text-[12px] font-semibold">{p.dish_from === 'ai' ? '✨ ' : ''}{p.dish_name}</span>}
               <span className={p.dish_name ? 'block truncate text-[11px]' : 'mt-1 block truncate text-[12px] font-medium'}>{p.owner_name}</span>
               {p.taken_on && <span className="block text-[11px] text-muted-foreground">{p.taken_on}</span>}
             </button>
@@ -136,7 +137,10 @@ function PhotoSheet({ photo, onClose }) {
             <div className="space-y-3 px-4 pb-6">
               {photo.dish_name && (
                 <div>
-                  <p className="text-sm font-semibold">{photo.dish_name}{dishDetail(photo) && <span className="font-normal text-muted-foreground"> · {dishDetail(photo)}</span>}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                    <span>{photo.dish_name}{dishDetail(photo) && <span className="font-normal text-muted-foreground"> · {dishDetail(photo)}</span>}</span>
+                    {photo.dish_from === 'ai' && <AiBadge />}
+                  </p>
                   <a href={tasteAtlasLink(photo.dish_name)} target="_blank" rel="noreferrer" className="text-[12px] underline">Look up on TasteAtlas</a>
                 </div>
               )}
