@@ -7,6 +7,8 @@ import ProductThumb from '@/components/ProductThumb'
 import { toMappingRow } from '@/lib/ingredientMappings'
 import { pickSuggestion, unmappedLines } from '@/lib/mappingSuggestions'
 
+const euro = (price) => (price == null ? null : `€${Number(price).toFixed(2)}`)
+
 // "Suggest AH products" on this week's preview: looks up every recipe ingredient that is
 // still free text (one retailer-products search each, one after the other), suggests a
 // product for each (src/lib/mappingSuggestions.js) and lets the household accept, pick
@@ -124,7 +126,7 @@ export default function SuggestMappingsPanel({ preview, ingredientMappings, onCl
                       <p className="text-[15px] font-medium">{item.name}</p>
                       <p className={`text-[13px] ${noMatch ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
                         {item.error ? `Couldn't look this up: ${item.error}`
-                          : p ? <>→ {p.title}{p.salesUnitSize ? ` · ${p.salesUnitSize}` : ''}</>
+                          : p ? <>→ {[p.title, p.salesUnitSize, euro(p.price)].filter(Boolean).join(' · ')}</>
                             : 'No AH product found — pick one, mark At home, or Skip'}
                         {item.searchedFor && item.searchedFor.toLowerCase() !== item.name.toLowerCase() && (
                           <span className="block text-xs">Searched AH for “{item.searchedFor}”</span>
