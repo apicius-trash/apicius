@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Home, Trash2 } from 'lucide-react'
+import { ChevronDown, Home, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { AMOUNT_RULE_OPTIONS, describeMapping } from '@/lib/ingredientMappings'
 import ProductThumb from '@/components/ProductThumb'
 
@@ -55,16 +56,38 @@ function MappingRow({ mapping, onRemove, onRule }) {
 // household buys at AH for each recipe ingredient it has mapped, and the ones it
 // always has at home. Mappings are made from the preview's recipe lines; this list is
 // for checking and removing them. Shown only when the household's ah_enabled switch is on.
+// Collapsed by default (the list gets long); open, it has a search box.
 export default function MappedIngredientsCard({ ingredientMappings }) {
   const { available, mappings, error, remove, setRule } = ingredientMappings
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   if (!available) return null
+
+  const atHome = mappings.filter(m => m.pantry).length
+  const q = query.trim().toLowerCase()
+  const shown = q
+    ? mappings.filter(m => `${m.label ?? ''} ${m.product?.title ?? ''}`.toLowerCase().includes(q))
+    : mappings
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-[22px]">Mapped ingredients{mappings.length > 0 ? ` · ${mappings.length}` : ''}</CardTitle>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="mapped-ingredients-body"
+          onClick={() => setOpen(o => !o)}
+          className="flex w-full items-center justify-between gap-3 text-left"
+        >
+          <CardTitle className="text-[22px]">
+            Mapped ingredients{mappings.length > 0 ? ` · ${mappings.length}` : ''}
+            {atHome > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({atHome} always at home)</span>}
+          </CardTitle>
+          <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+      {open && (
+      <CardContent id="mapped-ingredients-body" className="space-y-3 text-sm">
         <p className="text-muted-foreground">
           What your household buys for a recipe ingredient. Mapped ingredients go on the AH list as that product, in whole packs: worked out from the recipe amount, or 1 per recipe, or 1 for the week.
         </p>
@@ -74,11 +97,24 @@ export default function MappedIngredientsCard({ ingredientMappings }) {
             Nothing mapped yet. Use Map on a recipe line in this week's preview.
           </p>
         ) : (
-          <ul className="divide-y divide-border">
-            {mappings.map((m) => <MappingRow key={m.ingredient_key} mapping={m} onRemove={remove} onRule={setRule} />)}
-          </ul>
+          <>
+            {mappings.length > 8 && (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an ingredient or product" aria-label="Find a mapped ingredient" className="pl-9" />
+              </div>
+            )}
+            {shown.length === 0 ? (
+              <p className="py-4 text-center text-muted-foreground">No mapped ingredient matches “{query.trim()}”.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {shown.map((m) => <MappingRow key={m.ingredient_key} mapping={m} onRemove={remove} onRule={setRule} />)}
+              </ul>
+            )}
+          </>
         )}
       </CardContent>
+      )}
     </Card>
   )
 }
