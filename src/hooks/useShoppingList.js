@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { toast } from 'sonner'
 import { toListState, diffListState, mergeRemote } from '@/lib/householdList'
+import { newPick } from '@/lib/listServings'
 
 const initialState = { recipeSelections: [], adjustedItems: [] }
 
@@ -18,12 +19,7 @@ function reducer(state, action) {
       if (state.recipeSelections.some(r => r.recipe_id === action.recipe.id)) return state
       return {
         ...state,
-        recipeSelections: [
-          ...state.recipeSelections,
-          action.swap?.swap_id
-            ? { recipe_id: action.recipe.id, servings: action.recipe.servings ?? 2, swap_id: action.swap.swap_id, swap_mode: action.swap.swap_mode }
-            : { recipe_id: action.recipe.id, servings: action.recipe.servings ?? 2 },
-        ],
+        recipeSelections: [...state.recipeSelections, newPick(action.recipe, action.swap, action.servings)],
       }
     }
 
@@ -193,6 +189,9 @@ export function useShoppingList() {
     }
   }, [householdId, enqueue])
 
+  // Stable, so the recipe screen can pass it to effects (src/components/RecipePreviewPanel.jsx).
+  const setServings = useCallback((recipeId, servings) => dispatch({ type: 'SET_SERVINGS', recipeId, servings }), [])
+
   const toggleRecipe = useCallback((recipe) => {
     const isSelected = state.recipeSelections.some(r => r.recipe_id === recipe.id)
     dispatch(isSelected
@@ -207,9 +206,11 @@ export function useShoppingList() {
     selectedIds: state.recipeSelections.map(r => r.recipe_id),
     toggleRecipe,
     removeRecipe: (recipeId) => dispatch({ type: 'REMOVE_RECIPE', recipeId }),
-    setServings: (recipeId, servings) => dispatch({ type: 'SET_SERVINGS', recipeId, servings }),
+    setServings,
     setSwap: (recipeId, swapId, mode) => dispatch({ type: 'SET_SWAP', recipeId, swapId, mode }),
-    addRecipeWithSwap: (recipe, swapId, mode) => dispatch({ type: 'ADD_RECIPE', recipe, swap: swapId ? { swap_id: swapId, swap_mode: mode } : null }),
+    // From the recipe screen: with its protein swap (if any) and the servings set there (if any).
+    addRecipeWithSwap: (recipe, swapId, mode, servings = null) =>
+      dispatch({ type: 'ADD_RECIPE', recipe, servings, swap: swapId ? { swap_id: swapId, swap_mode: mode } : null }),
     setAdjustedQty: (key, buyQty, computedQty) =>
       dispatch({ type: 'SET_ADJUSTED_QTY', key, buyQty, computedQty }),
     clearChecked: () => dispatch({ type: 'CLEAR_CHECKED' }),

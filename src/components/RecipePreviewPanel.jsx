@@ -13,6 +13,7 @@ import { useAuth } from '@/context/AuthContext'
 import { convertIngredientUnit, formatTemperatureText, unitOptionsFor, unitOptionValueFor } from '@/lib/units'
 import { computeScaleFactorFromServings, computeScaleFactorFromIngredient, scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { RECIPE_TABLE_COLUMNS, formatRecipeCell } from '@/lib/recipeSort'
+import { initialScaleState, servingsFromScale } from '@/lib/listServings'
 
 // Amount ("2 tbsp") and name ("butter, softened") shown in two columns.
 function ingredientParts(ingredient, unitPrefs) {
@@ -192,7 +193,9 @@ function PagePhotos({ paths }) {
 }
 
 // swap: { row, mode } when a protein swap is chosen — applied before any scaling.
-function InstructionsView({ recipe, swap = null }) {
+// pick: this recipe's row in this week's list (scaling starts at its servings);
+// onServings(servings) whenever the scale gives a serving count (the panel keeps it for the list).
+function InstructionsView({ recipe, swap = null, pick = null, onServings, inList = false }) {
   const { unitPrefs } = useAuth()
   const { ingredients: originalIngredients, loading } = useRecipeIngredients(recipe.id)
   const originalSteps = recipe.steps ?? []
@@ -206,14 +209,14 @@ function InstructionsView({ recipe, swap = null }) {
   const steps = swapped.steps ?? []
   // The step photos belong to the original steps; keep them only if the steps still line up.
   const showStepImages = steps === originalSteps || steps.length === originalSteps.length
-  const initialScale = () => (recipe.servings ? { mode: 'servings', targetServings: recipe.servings } : { mode: null })
-  const [scaleState, setScaleStateRaw] = useState(initialScale)
+  const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, pick))
 
   // Reset any active scaling when the viewer switches to a different
   // recipe — a scale chosen for one recipe shouldn't silently carry over
   // and misrepresent another.
   useEffect(() => {
-    setScaleStateRaw(recipe.servings ? { mode: 'servings', targetServings: recipe.servings } : { mode: null })
+    setScaleStateRaw(initialScaleState(recipe, pick))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe.id, recipe.servings])
 
   function setScaleState(patch) {
@@ -229,6 +232,8 @@ function InstructionsView({ recipe, swap = null }) {
   }
   const scaleFailed = scaleState.mode != null && scaleFactor == null
   const displayIngredients = scaleFactor != null ? scaleIngredients(ingredients, scaleFactor) : ingredients
+  const listServings = servingsFromScale(recipe, scaleFactor)
+  useEffect(() => { if (listServings != null) onServings?.(listServings) }, [listServings, onServings])
 
   return (
     <div className="flex flex-col gap-8">
@@ -240,6 +245,11 @@ function InstructionsView({ recipe, swap = null }) {
           setScaleState={setScaleState}
           scaleFailed={scaleFailed}
         />
+      )}
+      {!loading && ingredients.length > 0 && recipe.servings != null && (
+        <p className="-mt-5 text-[13px] text-muted-foreground">
+          {inList ? "This is the amount in this week's list, for everyone in your household." : 'Add to this week uses this amount.'}
+        </p>
       )}
 
       <section className="flex flex-col gap-3">
@@ -409,7 +419,7 @@ function useRecipeExtras(recipe) {
 // the add-to-week button on the left; Instructions (scaling, ingredients,
 // steps) or the original PDF on the right. Columns stack on narrow screens.
 // pick: this recipe's selection in this week's list (with swap_id / swap_mode), if any.
-export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap }) {
+export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings }) {
   const [tab, setTab] = useState('instructions')
   const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
   const pickChoice = useMemo(
@@ -432,8 +442,16 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
     else if (next.swapId) onSetSwap(recipe.id, next.swapId, next.mode)
   }, [inList, onSetSwap, recipe.id])
 
+  // Servings from "Scale recipe": saved to the list for a recipe in it, used when adding otherwise.
+  const [servings, setServings] = useState(pick?.servings ?? null)
+  const pickServings = pick?.servings
+  const handleServings = useCallback((next) => {
+    setServings(next)
+    if (inList && onSetServings && next !== pickServings) onSetServings(recipe.id, next)
+  }, [inList, onSetServings, pickServings, recipe.id])
+
   function handleToggle() {
-    if (!inList && activeSwap && onAddWithSwap) onAddWithSwap(recipe, swapRow.id, choice.mode)
+    if (!inList && onAddWithSwap) onAddWithSwap(recipe, activeSwap ? swapRow.id : null, choice.mode, servings)
     else onToggle(recipe)
   }
   const [sharing, setSharing] = useState(false)
@@ -557,7 +575,7 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
           )}
           {tab === 'pdf' && recipe.storage_path ? <PdfView recipe={recipe} />
             : tab === 'pages' && recipe.page_photos?.length > 0 ? <CookbookPagesView paths={recipe.page_photos} />
-              : <InstructionsView recipe={recipe} swap={activeSwap} />}
+              : <InstructionsView recipe={recipe} swap={activeSwap} pick={pick} onServings={handleServings} inList={inList} />}
           <RecipeComments recipe={recipe} />
         </section>
       </div>
