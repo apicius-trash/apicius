@@ -112,6 +112,7 @@ export default function Recipes() {
             pick={shoppingList.recipeSelections.find(r => r.recipe_id === selectedRecipe.id) ?? null}
             onSetSwap={shoppingList.setSwap}
             onAddWithSwap={shoppingList.addRecipeWithSwap}
+            onSetServings={shoppingList.setServings}
           />
         </div>
       )}
