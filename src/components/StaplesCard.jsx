@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, Pause, Pencil, Play, Plus, Search, SkipForward, Trash2, X } from 'lucide-react'
+import { ChevronDown, Loader2, Pause, Pencil, Play, Plus, Search, SkipForward, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -186,19 +186,20 @@ function StapleRow({ staple, onEdit, onUpdate, onRemove }) {
   return (
     <li className={`flex flex-wrap items-start gap-3 py-3 ${staple.active === false ? 'opacity-60' : ''}`}>
       <ProductThumb src={staple.product?.image_url} />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{staple.name}</p>
+      {/* At least 10rem for the text: in a narrow column the buttons go to the next line instead of overlapping. */}
+      <div className="min-w-0 flex-[1_1_10rem]">
+        <p className="break-words font-medium">{staple.name}</p>
         <p className="truncate text-xs text-muted-foreground">{product}</p>
         <p className="mt-0.5 text-xs">{describeStaple(staple)}</p>
       </div>
       {confirmRemove ? (
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <span className="text-xs text-muted-foreground">Remove?</span>
           <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setConfirmRemove(false)}>Cancel</Button>
           <Button size="sm" variant="destructive" className="h-7 px-2 text-xs" onClick={async () => { const m = await onRemove(staple.id); if (m) toast.error(m) }}>Remove</Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => toggle({ skip_next: !staple.skip_next }, staple.skip_next ? null : `${staple.name} will be skipped next order`)} disabled={staple.active === false}>
             <SkipForward className="h-3.5 w-3.5" /> {staple.skip_next ? 'Undo skip' : 'Skip next'}
           </Button>
@@ -218,9 +219,12 @@ function StapleRow({ staple, onEdit, onUpdate, onRemove }) {
 }
 
 // Staples card on the Automated ordering tab (rollout phase 4).
+// Collapsed by default; open, the aisle groups spread across the page in columns
+// (3 wide, 2 on a tablet, 1 on a phone; a group never splits).
 export default function StaplesCard() {
   const { ahEnabled, householdId, staples, loading, error, add, update, remove, searchProducts } = useStaples()
   const [editing, setEditing] = useState(null) // null | 'new' | staple id
+  const [open, setOpen] = useState(false)
 
   const available = ahEnabled && householdId
   const active = staples.filter((s) => s.active !== false).length
@@ -229,13 +233,23 @@ export default function StaplesCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <CardTitle className="text-[22px]">Staples{staples.length > 0 ? ` · ${active} active` : ''}</CardTitle>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="staples-body"
+            onClick={() => setOpen(o => !o)}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            <CardTitle className="text-[22px]">Staples{staples.length > 0 ? ` · ${active} active` : ''}</CardTitle>
+            <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
           {available && editing === null && (
-            <Button size="sm" onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Add staple</Button>
+            <Button size="sm" onClick={() => { setOpen(true); setEditing('new') }}><Plus className="h-4 w-4" /> Add staple</Button>
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+      {open && (
+      <CardContent id="staples-body" className="space-y-3 text-sm">
         {loading ? (
           <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading staples…</p>
         ) : error ? (
@@ -246,18 +260,21 @@ export default function StaplesCard() {
           <>
             <p className="text-muted-foreground">Things you buy regularly. Each week the app adds the ones that are due to your AH list, alongside this week's recipes.</p>
             {editing === 'new' && (
+              <div className="max-w-xl">
               <StapleForm
                 initial={EMPTY_FORM}
                 searchProducts={searchProducts}
                 onCancel={() => setEditing(null)}
                 onSave={async (row) => { const m = await add(row); if (!m) { setEditing(null); toast.success(`${row.name} added`) } return m }}
               />
+              </div>
             )}
             {staples.length === 0 && editing !== 'new' && (
               <p className="rounded-md border border-dashed border-border py-6 text-center text-muted-foreground">No staples yet. Add the first one.</p>
             )}
+            <div className="gap-x-8 sm:columns-2 xl:columns-3">
             {groupByAisle(staples).map(({ aisle, items }) => (
-              <div key={aisle}>
+              <div key={aisle} className="break-inside-avoid">
                 <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{aisle}</h3>
                 <ul className="divide-y divide-border">
                   {items.map((s) => (editing === s.id ? (
@@ -275,9 +292,11 @@ export default function StaplesCard() {
                 </ul>
               </div>
             ))}
+            </div>
           </>
         )}
       </CardContent>
+      )}
     </Card>
   )
 }

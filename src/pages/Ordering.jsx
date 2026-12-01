@@ -29,14 +29,17 @@ export default function Ordering() {
           then pick a time slot and pay in the AH app.
         </p>
       </div>
+      {/* Lists the household manages: full width, collapsed until opened. */}
+      <div className="flex flex-col gap-4">
+        <StaplesCard />
+        <MappedIngredientsCard ingredientMappings={ingredientMappings} />
+      </div>
       <div className="flex flex-wrap items-start gap-7">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-7 empty:hidden">
           <WeekPreviewCard shoppingList={shoppingList} ingredientMappings={ingredientMappings} />
         </div>
         <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-7">
           <AlbertHeijnCard />
-          <StaplesCard />
-          <MappedIngredientsCard ingredientMappings={ingredientMappings} />
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
