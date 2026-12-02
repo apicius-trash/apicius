@@ -43,11 +43,17 @@ function SheetOverlay({
   );
 }
 
+// A click on a toast (sonner, e.g. the new-version notice's Reload) is not a click outside the
+// sheet: the sheet stays open and the toast's button works.
+const onToast = (e) => e.target instanceof Element && e.target.closest("[data-sonner-toaster]")
+
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
+  onInteractOutside,
+  onPointerDownOutside,
   ...props
 }) {
   return (
@@ -67,6 +73,8 @@ function SheetContent({
             "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className
         )}
+        onPointerDownOutside={(e) => { if (onToast(e.detail?.originalEvent ?? e)) e.preventDefault(); else onPointerDownOutside?.(e) }}
+        onInteractOutside={(e) => { if (onToast(e.detail?.originalEvent ?? e)) e.preventDefault(); else onInteractOutside?.(e) }}
         {...props}>
         {children}
         {showCloseButton && (

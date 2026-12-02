@@ -117,3 +117,10 @@
     font-family: var(--font-display);
   }
 }
+
+/* Toasts stay clickable over a modal sheet or dialog, which turns off pointer events on the
+   rest of the page (the new-version notice's Reload must always work). */
+[data-sonner-toaster] {
+  pointer-events: auto !important;
+  z-index: 2147483647 !important;
+}
