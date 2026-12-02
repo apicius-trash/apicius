@@ -11,7 +11,8 @@ import { useTheme } from '@/hooks/useTheme'
 import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
 import { filterMapPhotos, mapBounds, mapFilterOptions, photosAt, placePoints } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
-import { AiBadge } from '@/components/DishSection'
+import DishSection, { AiBadge } from '@/components/DishSection'
+import FindRecipesSection from '@/components/FindRecipesSection'
 import { photoRecipes } from '@/hooks/useFoodPhotos'
 
 // The food map (docs/adr/0012, F2): food photos with a place that I may see, on a world map.
@@ -115,7 +116,9 @@ function PlacePanel({ photos, onOpen, onClose }) {
   )
 }
 
-function PhotoSheet({ photo, onClose }) {
+// mine: the photo is the viewer's own; then the sheet has the same Dish (Keep / Replace) and
+// Recipes sections as the photo sheet on the Social tab, and onChanged reloads the map.
+function PhotoSheet({ photo, onClose, mine = false, onChanged }) {
   const navigate = useNavigate()
   const [url, setUrl] = useState(null)
   const [recipes, setRecipes] = useState([]) // linked recipes I may see (F4)
@@ -126,7 +129,9 @@ function PhotoSheet({ photo, onClose }) {
     signedUrls([photo.photo_path]).then(u => { if (live) setUrl(u[photo.photo_path] ?? null) })
     photoRecipes(photo.id).then(rows => { if (live) setRecipes(rows.filter(r => r.recipe.status === 'ready')) })
     return () => { live = false }
-  }, [photo])
+    // Only a different photo reloads; the same photo refreshed (a dish saved) keeps its picture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo?.id])
   return (
     <Sheet open={Boolean(photo)} onOpenChange={(open) => { if (!open) onClose() }}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
@@ -139,6 +144,13 @@ function PhotoSheet({ photo, onClose }) {
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-3 px-4 pb-6">
+              {mine ? (
+                <div className="space-y-5 pb-2">
+                  <DishSection photo={photo} onChanged={onChanged} />
+                  <FindRecipesSection photo={photo} />
+                </div>
+              ) : (
+              <>
               {photo.dish_name && (
                 <div>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
@@ -160,6 +172,8 @@ function PhotoSheet({ photo, onClose }) {
                   ))}
                 </ul>
               )}
+              </>
+              )}
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />
                 : <div className="flex h-64 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}
@@ -172,7 +186,7 @@ function PhotoSheet({ photo, onClose }) {
 }
 
 export default function FoodMap() {
-  const { me, photos, loading, error } = useFoodMap()
+  const { me, photos, loading, error, reload } = useFoodMap()
   const { groups } = useGroups()
   const { theme } = useTheme()
   const [filter, setFilter] = useState('all')
@@ -252,7 +266,12 @@ export default function FoodMap() {
           <PlacePanel photos={atPlace} onOpen={setOpen} onClose={() => setSelected(null)} />
         </>
       )}
-      <PhotoSheet photo={open} onClose={() => setOpen(null)} />
+      <PhotoSheet
+        photo={open && (photos.find(p => p.id === open.id) ?? open)}
+        mine={open?.owner_id === me}
+        onChanged={reload}
+        onClose={() => setOpen(null)}
+      />
     </div>
   )
 }
