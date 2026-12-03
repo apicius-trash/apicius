@@ -13,7 +13,9 @@ export default function PrivacyPolicy() {
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">Privacy Policy</CardTitle>
-          <p className="text-sm text-muted-foreground">Last updated: November 2026</p>
+          <p className="text-sm text-muted-foreground">
+            Last updated: November 2026 · See also the <Link to="/terms" className="underline">Terms of use</Link>
+          </p>
         </CardHeader>
         <CardContent className="space-y-6 text-sm text-foreground leading-relaxed">
           <section>

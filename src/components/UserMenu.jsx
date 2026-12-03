@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon } from 'lucide-react'
+import { FileText, ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import {
   DropdownMenu,
@@ -93,6 +93,14 @@ export default function UserMenu() {
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => navigate('/settings')}>
           <SettingsIcon className="h-4 w-4 text-muted-foreground" />
           <span>Settings</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => navigate('/terms')}>
+          <FileText className="h-4 w-4 text-muted-foreground" />
+          <span>Terms of use</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => navigate('/privacy')}>
+          <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+          <span>Privacy Policy</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={signOut}>
