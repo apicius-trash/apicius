@@ -8,7 +8,7 @@ export const AH_LOGIN_URL = 'https://login.ah.nl/login?client_id=appie-ios&respo
 const VIEWS = {
   unavailable: {
     title: 'Not available yet',
-    description: "Linking Albert Heijn isn't switched on for your household yet.",
+    description: "Albert Heijn isn't switched on for your household yet.",
   },
   not_linked: {
     title: 'Not linked',

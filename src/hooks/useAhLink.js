@@ -20,6 +20,7 @@ export function useAhLink() {
   const { session } = useAuth()
   const userId = session?.user?.id
   const [ahEnabled, setAhEnabled] = useState(false)
+  const [role, setRole] = useState(null) // 'owner' | 'member' | null
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -32,11 +33,12 @@ export function useAhLink() {
     try {
       const { data: membership, error: householdError } = await supabase
         .from('household_members')
-        .select('households(ah_enabled)')
+        .select('role, households(ah_enabled)')
         .eq('user_id', userId)
         .maybeSingle()
       if (householdError) throw new Error(householdError.message)
       setAhEnabled(membership?.households?.ah_enabled === true)
+      setRole(membership?.role ?? null)
       setStatus(await callLinkAccount({ action: 'status' }))
     } catch (err) {
       setError(err.message)
@@ -61,8 +63,24 @@ export function useAhLink() {
     }
   }, [])
 
+  // Self opt-in (3 Dec 2026): the household owner switches AH on (after confirming) or off.
+  // The page reloads afterwards so every AH card on it sees the new switch.
+  const setSwitch = useCallback(async (on, confirmed = false) => {
+    setBusy(true)
+    setError(null)
+    const { error: e } = await supabase.rpc('set_ah_enabled', { p_on: on, p_confirmed: confirmed })
+    setBusy(false)
+    if (e) {
+      setError(/not_owner/.test(e.message) ? 'Only the household owner can change this.'
+        : /confirm_needed/.test(e.message) ? 'Tick the box first.' : 'Something went wrong. Nothing was changed.')
+      return false
+    }
+    window.location.reload()
+    return true
+  }, [])
+
   return {
-    ahEnabled, status, loading, busy, error, refresh,
+    ahEnabled, role, status, loading, busy, error, refresh, setSwitch,
     link: (pasted) => run({ action: 'link', pasted }),
     unlink: () => run({ action: 'unlink' }),
   }

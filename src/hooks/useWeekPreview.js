@@ -55,7 +55,7 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
     let cancelled = false
     supabase
       .from('household_members')
-      .select('household_id, role, households(ah_enabled, send_enabled, time_zone)')
+      .select('household_id, role, households(ah_enabled, send_enabled, time_zone, first_preview_at)')
       .eq('user_id', userId)
       .maybeSingle()
       .then(({ data }) => {
@@ -66,6 +66,7 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
           sendEnabled: data.households?.send_enabled === true,
           role: data.role,
           timeZone: data.households?.time_zone ?? 'Europe/Amsterdam',
+          firstPreviewAt: data.households?.first_preview_at ?? null,
         })
       })
     return () => { cancelled = true }
@@ -97,6 +98,8 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
       const recipesMap = Object.fromEntries((recipes.data ?? []).map(r => [r.id, r]))
       const swapsById = Object.fromEntries((swaps.data ?? []).map(s => [s.id, s]))
 
+      // retailer-week stamps the household's first preview (self opt-in: sending can then be turned on).
+      setHousehold(h => (h && !h.firstPreviewAt ? { ...h, firstPreviewAt: new Date().toISOString() } : h))
       setInputs({
         runDate: todayIn(household.timeZone),
         staples: staples.data ?? [],
@@ -140,7 +143,19 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
     }
   }, [sendPlan])
 
+  // Self opt-in (3 Dec 2026): the owner turns sending on (after a first preview) or off.
+  const setSendSwitch = useCallback(async (on) => {
+    const { error: e } = await supabase.rpc('set_send_enabled', { p_on: on })
+    if (e) {
+      return /preview_first/.test(e.message) ? 'Open the preview once first.'
+        : /not_owner/.test(e.message) ? 'Only the household owner can change this.' : 'Something went wrong. Nothing was changed.'
+    }
+    setHousehold(h => (h ? { ...h, sendEnabled: on } : h))
+    return null
+  }, [])
+
   return {
+    household, setSendSwitch,
     available: household?.ahEnabled === true,
     preview, loading, error, run,
     // Sending (phase 6)
