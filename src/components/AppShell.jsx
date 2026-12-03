@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BookOpen, Loader2, Moon, RefreshCw, ShoppingBasket, Sun, Users } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
 import ErrorBoundary from '@/components/ErrorBoundary'
+import TermsGate from '@/components/TermsGate'
 import PDFUploader from '@/components/PDFUploader'
 import { useShoppingList } from '@/hooks/useShoppingList'
 import { useTheme } from '@/hooks/useTheme'
@@ -108,7 +109,10 @@ export default function AppShell() {
               </div>
             }
           >
-            <Outlet context={{ shoppingList, refreshKey }} />
+            {/* Asks once for the current terms of use before the app can be used. */}
+            <TermsGate>
+              <Outlet context={{ shoppingList, refreshKey }} />
+            </TermsGate>
           </Suspense>
         </ErrorBoundary>
       </main>

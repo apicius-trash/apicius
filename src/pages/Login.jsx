@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { TERMS_SUMMARY } from '@/components/TermsGate'
 
 export default function Login() {
   const { session, authError } = useAuth()
@@ -26,6 +27,12 @@ export default function Login() {
           <h1 className="text-3xl font-bold text-foreground">Hello Fresh Trash</h1>
           <p className="text-muted-foreground mt-1">Your personal recipe catalogue</p>
         </div>
+        <section aria-label="What this app does" className="rounded-xl border border-border bg-card p-4 text-sm text-card-foreground">
+          <h2 className="mb-2 font-semibold">What this app does</h2>
+          <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
+            {TERMS_SUMMARY.map(line => <li key={line}>{line}</li>)}
+          </ul>
+        </section>
         <Card>
           <CardHeader>
             <CardTitle>Sign in</CardTitle>
@@ -41,9 +48,9 @@ export default function Login() {
               Sign in with Google
             </Button>
             <p className="text-xs text-muted-foreground text-center">
-              By signing in, you agree that we store your name and email from Google
-              to attribute your uploads.{' '}
-              <Link to="/privacy" className="underline">Privacy Policy</Link>.
+              By signing in, you agree to the <Link to="/terms" className="underline">Terms of use</Link> and
+              that we store your name and email from Google to attribute your uploads (
+              <Link to="/privacy" className="underline">Privacy Policy</Link>).
             </p>
           </CardFooter>
         </Card>
