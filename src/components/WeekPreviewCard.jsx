@@ -8,6 +8,7 @@ import SendToAhPanel from '@/components/SendToAhPanel'
 import SuggestMappingsPanel from '@/components/SuggestMappingsPanel'
 import { unmappedLines } from '@/lib/mappingSuggestions'
 import { useWeekPreview } from '@/hooks/useWeekPreview'
+import { sendSwitchView } from '@/lib/ahOptIn'
 import { AISLES } from '@/lib/aisles'
 import ProductThumb from '@/components/ProductThumb'
 
@@ -161,6 +162,32 @@ function ChangeRow({ change, mapping, onMap, onUndo, children }) {
   )
 }
 
+// Sending to the AH list, for the household owner (self opt-in, 3 Dec 2026): turned on after a
+// first preview, and off again any time.
+function SendSwitch({ weekPreview }) {
+  const [busy, setBusy] = useState(false)
+  const view = sendSwitchView(weekPreview.household)
+  if (view === 'none') return null
+  async function change(on) {
+    setBusy(true)
+    const message = await weekPreview.setSendSwitch(on)
+    setBusy(false)
+    if (message) toast.error(message)
+    else toast.success(on ? 'Sending to AH is on. Nothing is sent until you press Send.' : 'Sending to AH is off.')
+  }
+  if (view === 'preview_first') {
+    return <p className="rounded-[14px] bg-muted px-3 py-2 text-[13px]">Press <strong>Preview</strong> once to check what would change. After that you can turn on sending to your AH list.</p>
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-muted px-3 py-2 text-[13px]">
+      <span className="flex-1">{view === 'can_turn_on' ? 'Sending to your AH list is off.' : 'Sending to your AH list is on.'}</span>
+      <Button type="button" size="sm" variant={view === 'can_turn_on' ? 'default' : 'ghost'} disabled={busy} onClick={() => change(view === 'can_turn_on')}>
+        {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {view === 'can_turn_on' ? 'Turn on sending' : 'Turn off sending'}
+      </Button>
+    </div>
+  )
+}
+
 // "This week's preview" on the Automated ordering tab (rollout phase 5): a dry run of
 // what the weekly shop would change on the household's AH list. Never sends anything.
 // Hidden unless the household's ah_enabled switch is on.
@@ -222,6 +249,8 @@ export default function WeekPreviewCard({ shoppingList, ingredientMappings }) {
         </p>
 
         {error && <p className="text-destructive">{error}</p>}
+
+        <SendSwitch weekPreview={weekPreview} />
 
         {preview && (
           <>

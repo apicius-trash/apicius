@@ -115,6 +115,15 @@ Deno.serve(async (req) => {
       now: () => new Date().toISOString(),
       onCacheError: (err) => console.error(`retailer-week: product cache not updated — ${(err as Error)?.message}`),
     }, { userId: user.id, retailer: RETAILER })
+    // Self opt-in (3 Dec 2026): the household's first preview lets the owner turn on sending.
+    try {
+      await sql`
+        UPDATE public.households SET first_preview_at = now()
+        WHERE first_preview_at IS NULL
+          AND id = (SELECT household_id FROM public.household_members WHERE user_id = ${user.id})`
+    } catch (err) {
+      console.error(`retailer-week: first preview not stamped — ${(err as Error)?.message}`)
+    }
     console.log(`retailer-week: ${snapshot.list.length} list items, ${Object.keys(snapshot.products).length} live products, ${snapshot.skippedLookups} lookups skipped`)
     return json(200, snapshot)
   } catch (err) {
