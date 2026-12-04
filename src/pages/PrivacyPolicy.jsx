@@ -57,6 +57,19 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
+            <h2 className="font-semibold text-base mb-2">Recipes you cook</h2>
+            <p>
+              When a recipe page stays open on your screen the way it does while cooking (for example with Keep screen
+              on, or for about 15 minutes with taps or scrolls now and then), the app notes that you may have cooked it.
+              It only measures this on the recipe page itself, and it does not keep a history of what you looked at: it
+              stores the recipe, the date, how it was noticed and a few numbers behind it (minutes on screen, phone or
+              computer). Later we ask you to confirm, with an optional rating and comment; a No removes it. Recipes show
+              how often they were cooked and their average rating as totals only, and your household sees how often
+              you cooked them. This is kept until you or the recipe are deleted.
+            </p>
+          </section>
+
+          <section>
             <h2 className="font-semibold text-base mb-2">Households</h2>
             <p>
               Each account belongs to a household (to begin with, a household of just you). Your shopping list, the

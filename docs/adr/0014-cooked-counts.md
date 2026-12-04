@@ -1,6 +1,6 @@
 # 0014. Cooked counts and ratings: notice when a recipe was cooked, then ask
 
-- Status: Proposed (Chris, 4 Dec 2026; David to review)
+- Status: Accepted (Chris and David, 4 Dec 2026)
 - Date: 2026-12-04
 - Deciders: Chris, David
 - Related: ADR 0008 (shared catalogue), ADR 0011 (comments), "Keep screen on" (src/lib/wakeLock.js), This week's recipes (migration 20261201000001)
