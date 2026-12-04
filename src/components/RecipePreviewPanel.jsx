@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
+import { useCookDetection } from '@/hooks/useCookDetection'
 import FriendButton from '@/components/FriendButton'
 import SharePanel from '@/components/SharePanel'
 import SwapProteinSection from '@/components/SwapProteinSection'
@@ -419,8 +420,8 @@ function useRecipeExtras(recipe) {
 
 // "Keep screen on" while cooking (4 Dec 2026): the browser's Screen Wake Lock, off by default,
 // released when you leave the recipe. Hidden where the browser can't do it.
-function KeepScreenOn() {
-  const { supported, on, setOn } = useWakeLock()
+function KeepScreenOn({ wakeLock }) {
+  const { supported, on, setOn } = wakeLock
   if (!supported) return null
   return (
     <button
@@ -478,6 +479,10 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
     else onToggle(recipe)
   }
   const [sharing, setSharing] = useState(false)
+  // Keep screen on (owned here so cook detection can see it), and silent cook detection
+  // (ADR 0014): records a possible cook when the page is used for cooking; nothing is shown.
+  const wakeLock = useWakeLock()
+  useCookDetection(recipe.id, { wakeLockOn: wakeLock.on, inThisWeek: inList, enabled: recipe.status === 'ready' })
   const { coverUrl, uploader } = useRecipeExtras(recipe)
   const name = recipe.name ?? recipe.filename
   // Link recipes (docs/adr/0009): the site they came from, e.g. "budgetbytes.com".
@@ -593,7 +598,7 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
               </button>
             )}
           </div>
-          <KeepScreenOn />
+          <KeepScreenOn wakeLock={wakeLock} />
           </div>
           {recipe.page_photos?.length > 0 && <CookbookSourceLine recipe={recipe} />}
           {recipe.source_url && (

@@ -1,0 +1,40 @@
+// Cooked counts (ADR 0014, step 1): decide in the browser whether a recipe page was used for
+// cooking. Pure; src/hooks/useCookDetection.js measures the page and calls these.
+//   wake_lock  "Keep screen on" on, and the page visible, for at least 5 minutes
+//   long_view  at least 15 visible minutes, with a tap or scroll in 3 separate 5-minute windows
+// The measuring restarts after 3 hours; the server keeps one possible cook per person per
+// recipe per 12 hours. Change the numbers here only (they are tuned from Yes/No answers).
+
+export const COOK_RULES = {
+  wakeLockMinutes: 5, visibleMinutes: 15, windowMinutes: 5, minWindows: 3, spanHours: 3, cooldownHours: 12,
+}
+
+const MIN = 60_000
+
+/** How many separate windows (5 minutes from the start) had at least one tap or scroll. */
+export function interactionWindows(times, start, rules = COOK_RULES) {
+  const size = rules.windowMinutes * MIN
+  return new Set((times ?? []).map(t => Math.floor((t - start) / size))).size
+}
+
+/** 'wake_lock' | 'long_view' | null for a session { visibleMs, wakeLockMs, windows }. */
+export function cookMethod(session, rules = COOK_RULES) {
+  if (!session) return null
+  const { visibleMs = 0, wakeLockMs = 0, windows = 0 } = session
+  if (wakeLockMs >= rules.wakeLockMinutes * MIN && visibleMs >= rules.wakeLockMinutes * MIN) return 'wake_lock'
+  if (visibleMs >= rules.visibleMinutes * MIN && windows >= rules.minWindows) return 'long_view'
+  return null
+}
+
+const minutes = (ms) => Math.round(((ms ?? 0) / MIN) * 10) / 10
+
+/** The few numbers stored with a possible cook, for tuning (ADR 0014 point 2). */
+export function cookFeatures(session, { inThisWeek = false, phone = false } = {}) {
+  return {
+    visible_minutes: minutes(session?.visibleMs),
+    wake_lock_minutes: minutes(session?.wakeLockMs),
+    interaction_windows: session?.windows ?? 0,
+    in_this_week: Boolean(inThisWeek),
+    device: phone ? 'phone' : 'computer',
+  }
+}
