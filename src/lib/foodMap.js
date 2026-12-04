@@ -3,23 +3,41 @@
 
 const round5 = (n) => Math.round(n * 1e5) / 1e5 + 0
 
-/** Filter choices: everyone, mine, friends' photos, then each of my groups by name. */
-export function mapFilterOptions(groups = []) {
+/**
+ * Filter choices: everyone, mine, friends' photos, each of my groups by name, then each person
+ * with photos on the map ("Photos by Ann", 4 Dec 2026; people from mapPeople()).
+ */
+export function mapFilterOptions(groups = [], people = []) {
   return [
     { value: 'all', label: 'Everyone' },
     { value: 'mine', label: 'Mine' },
     { value: 'friends', label: 'Friends' },
     ...[...groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => ({ value: `group:${g.id}`, label: g.name })),
+    ...people.map(p => ({ value: `person:${p.id}`, label: `Photos by ${p.name}` })),
   ]
 }
 
 const hasPlace = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)
 
-/** Photos with a place, for one filter: 'all' | 'mine' | 'friends' | 'group:<id>'. */
+/** The other people with photos on the map (only photos with a place), by name, once each. */
+export function mapPeople(photos, me) {
+  const byId = new Map()
+  for (const p of photos ?? []) {
+    if (!hasPlace(p) || p.owner_id === me || byId.has(p.owner_id)) continue
+    byId.set(p.owner_id, { id: p.owner_id, name: p.owner_name || 'A friend' })
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Photos with a place, for one filter: 'all' | 'mine' | 'friends' | 'group:<id>' | 'person:<id>'. */
 export function filterMapPhotos(photos, filter, me) {
   const list = (photos ?? []).filter(hasPlace)
   if (filter === 'mine') return list.filter(p => p.owner_id === me)
   if (filter === 'friends') return list.filter(p => p.owner_id !== me)
+  if (typeof filter === 'string' && filter.startsWith('person:')) {
+    const id = filter.slice(7)
+    return list.filter(p => p.owner_id === id)
+  }
   if (typeof filter === 'string' && filter.startsWith('group:')) {
     const id = filter.slice(6)
     return list.filter(p => p.visibility === 'group' && p.group_id === id)

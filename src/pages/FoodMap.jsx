@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useGroups } from '@/hooks/useGroups'
 import { useTheme } from '@/hooks/useTheme'
 import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
-import { filterMapPhotos, mapBounds, mapFilterOptions, photosAt, placePoints } from '@/lib/foodMap'
+import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
 import DishSection, { AiBadge } from '@/components/DishSection'
 import FindRecipesSection from '@/components/FindRecipesSection'
@@ -195,7 +195,8 @@ export default function FoodMap() {
   const box = useRef(null)
   const mapRef = useRef(null)
 
-  const options = useMemo(() => mapFilterOptions(groups), [groups])
+  const people = useMemo(() => mapPeople(photos, me), [photos, me])
+  const options = useMemo(() => mapFilterOptions(groups, people), [groups, people])
   const shown = useMemo(() => filterMapPhotos(photos, filter, me), [photos, filter, me])
   const points = useMemo(() => placePoints(shown), [shown])
   const atPlace = useMemo(() => (selected ? photosAt(shown, selected) : []), [shown, selected])
