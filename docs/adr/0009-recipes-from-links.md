@@ -29,3 +29,4 @@ Recipes could only be added as PDFs. Many recipes people want to cook are on web
 - **A separate import function with a refactored prompt module.** Rejected: more code and two pipelines to keep in step.
 - **Showing the photo from the recipe site** (no copy). Rejected: breaks when the site changes and makes every viewer's browser contact the site.
 - **Recipe data only, no Gemini fallback.** Rejected: too many sites would fail.
+- **2026-12-04 (bug fix, point 6).** "Photos from the page" also took site chrome on some sites (supichka.com: a Facebook share button, App Store badges, a magnifier, an ad, other recipes' thumbnails). `pagePhotos()` now skips share/social buttons, app badges, banners, ads, arrows and print/magnifier images by name, alt or class, and reads sizes written into file names with underscores (`fit_92_80.jpg`). Existing recipes keep their photos until an admin Reparse.
