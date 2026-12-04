@@ -353,3 +353,42 @@ describe('checkRecipeUrl: Google search result links (F4)', () => {
     expect(checkRecipeUrl('https://www.seriouseats.com/pad-thai').ok).toBe(true)
   })
 })
+
+describe('pagePhotos: site chrome that is not food (supichka.com lentil stew, 4 Dec)', () => {
+  const base = 'https://www.supichka.com/recipe/420/lentil-stew'
+  const html = `<html><body>
+    <img src="/assets/images/download_from_apple.png?ver=2205">
+    <img src="/assets/images/download_from_googleplay.png?ver=2205">
+    <img src="/assets/images/logo.png" alt="logo">
+    <img src="/files/images/1540/fit_1400_933.jpg">
+    <a href="/files/images/1540/lesta.jpg"><img src="/assets/images/magnifier.png" alt="Покажи в голям размер"></a>
+    <img src="/files/images/1541/fit_1400_933.jpg">
+    <img src="/files/images/1542/fit_1400_933.jpg">
+    <img src="/assets/images/arrow_dark--left.png" alt="arrow left icon">
+    <img src="/assets/images/facebook_share.png?ver=992" alt="facebook share button">
+    <img src="/assets/images/pinit_logo.jpg">
+    <img src="/assets/images/facebook.png?ver=991" alt="facebook">
+    <img src="/assets/images/pinterest_social.png?ver=991" alt="pinterest">
+    <img src="/assets/images/instant_pot_duo_350_450.jpg?ver=26" alt="aside banner">
+    <img src="/files/images/3838/fit_92_80.jpg" alt="Мраморни сладки">
+    <img src="/files/images/3832/fit_240_163.jpg" alt="Сушени чушки с боб">
+  </body></html>`
+
+  it('keeps only the recipe’s own photos', () => {
+    expect(pagePhotos(html, base)).toEqual([
+      'https://www.supichka.com/files/images/1540/fit_1400_933.jpg',
+      'https://www.supichka.com/files/images/1541/fit_1400_933.jpg',
+      'https://www.supichka.com/files/images/1542/fit_1400_933.jpg',
+    ])
+  })
+
+  it('reads a size written into the file name, so small thumbnails are skipped', () => {
+    const page = '<img src="https://example.com/a/photo_240x163.jpg"><img src="https://example.com/a/photo_1200x800.jpg">'
+    expect(pagePhotos(page, 'https://example.com/r')).toEqual(['https://example.com/a/photo_1200x800.jpg'])
+  })
+
+  it('still keeps ordinary photo names that only contain letters like "ad" inside words', () => {
+    const page = '<img src="https://example.com/salad-bread.jpg"><img src="https://example.com/ads/banner-ad.jpg">'
+    expect(pagePhotos(page, 'https://example.com/r')).toEqual(['https://example.com/salad-bread.jpg'])
+  })
+})
