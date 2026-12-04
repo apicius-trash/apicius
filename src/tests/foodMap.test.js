@@ -1,6 +1,6 @@
 // Food map, phase F2 (docs/adr/0012): which photos show, and how they become map points.
 import { describe, it, expect } from 'vitest'
-import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey } from '@/lib/foodMap'
+import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople } from '@/lib/foodMap'
 
 const me = 'u-me'
 const photo = (id, owner, lat, lon, extra = {}) => ({ id, owner_id: owner, lat, lon, place_name: `P${lat},${lon}`, visibility: 'friends', group_id: null, created_at: `2026-11-${10 + Number(id.slice(1))}T00:00:00Z`, ...extra })
@@ -72,5 +72,30 @@ describe('mapBounds', () => {
   it('gives nothing for no photos, and a small box around a single place', () => {
     expect(mapBounds([])).toBeNull()
     expect(mapBounds([photos[0]])).toEqual([[4.13684, 51.88121], [5.13684, 52.88121]])
+  })
+})
+
+describe('per-person filter (4 Dec)', () => {
+  const named = [
+    photo('p1', me, 52.38, 4.63, { owner_name: 'You' }),
+    photo('p2', 'u-bob', 52.38, 4.63, { owner_name: 'Bob' }),
+    photo('p3', 'u-ann', 13.75, 100.49, { owner_name: 'Ann' }),
+    photo('p4', 'u-ann', 48.85, 2.35, { owner_name: 'Ann' }),
+    photo('p5', 'u-cy', null, null, { owner_name: 'Cy' }),
+  ]
+  it('lists the other people with photos on the map, by name, once each', () => {
+    expect(mapPeople(named, me)).toEqual([{ id: 'u-ann', name: 'Ann' }, { id: 'u-bob', name: 'Bob' }])
+    expect(mapPeople(undefined, me)).toEqual([])
+  })
+  it('adds a "Photos by" choice per person after the groups', () => {
+    const opts = mapFilterOptions([{ id: 'g1', name: 'Family' }], [{ id: 'u-ann', name: 'Ann' }])
+    expect(opts.slice(3)).toEqual([
+      { value: 'group:g1', label: 'Family' },
+      { value: 'person:u-ann', label: 'Photos by Ann' },
+    ])
+  })
+  it('shows only that person’s photos with a place', () => {
+    expect(filterMapPhotos(named, 'person:u-ann', me).map(p => p.id)).toEqual(['p3', 'p4'])
+    expect(filterMapPhotos(named, 'person:u-cy', me)).toEqual([])
   })
 })
