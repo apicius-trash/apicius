@@ -2,6 +2,11 @@ import { useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { COOK_RULES, cookFeatures, cookMethod, interactionWindows } from '@/lib/cookDetection'
 
+// The recipe open on screen (so the check-in card doesn't ask about it while you're on it).
+export const OPEN_RECIPE_EVENT = 'hft-open-recipe'
+let openRecipe = null
+export const openRecipeId = () => openRecipe
+
 const TICK_MS = 15_000
 const INTERACTION_EVERY_MS = 30_000 // one interaction time every 30 s is plenty for 5-minute windows
 
@@ -14,6 +19,12 @@ export function useCookDetection(recipeId, { wakeLockOn = false, inThisWeek = fa
   useEffect(() => { wake.current = wakeLockOn }, [wakeLockOn])
   const week = useRef(inThisWeek)
   useEffect(() => { week.current = inThisWeek }, [inThisWeek])
+
+  useEffect(() => {
+    openRecipe = recipeId ?? null
+    window.dispatchEvent(new Event(OPEN_RECIPE_EVENT))
+    return () => { openRecipe = null; window.dispatchEvent(new Event(OPEN_RECIPE_EVENT)) }
+  }, [recipeId])
 
   useEffect(() => {
     if (!enabled || !recipeId) return undefined

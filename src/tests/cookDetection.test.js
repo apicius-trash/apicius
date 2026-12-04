@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COOK_RULES, cookMethod, interactionWindows, cookFeatures } from '@/lib/cookDetection'
+import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle } from '@/lib/cookDetection'
 
 const min = 60_000
 
@@ -52,5 +52,33 @@ describe('cookFeatures', () => {
   })
   it('says computer when not a phone', () => {
     expect(cookFeatures({ visibleMs: 0, wakeLockMs: 0, windows: 0 }, {}).device).toBe('computer')
+  })
+})
+
+describe('cooksToAsk (check-in, ADR 0014 point 3)', () => {
+  const now = Date.parse('2026-12-04T20:00:00Z')
+  const cook = (id, recipe, hoursAgo, shown = 0) => ({ id, recipe_id: recipe, recipe_name: recipe.toUpperCase(), detected_at: new Date(now - hoursAgo * 3_600_000).toISOString(), shown_count: shown })
+  const list = [cook('c1', 'stew', 3), cook('c2', 'tacos', 0.5), cook('c3', 'soup', 30, 1), cook('c4', 'pie', 24 * 8), cook('c5', 'rice', 5, 2)]
+
+  it('asks about cooks at least an hour old, from the last 7 days, shown fewer than 2 times, oldest first', () => {
+    expect(cooksToAsk(list, { now }).map(c => c.id)).toEqual(['c3', 'c1'])
+  })
+  it('waits while the person is still on that recipe', () => {
+    expect(cooksToAsk(list, { now, currentRecipeId: 'stew' }).map(c => c.id)).toEqual(['c3'])
+  })
+  it('is empty without cooks', () => {
+    expect(cooksToAsk(undefined, { now })).toEqual([])
+  })
+})
+
+describe('checkInTitle', () => {
+  it('names the recipe for one', () => {
+    expect(checkInTitle([{ recipe_name: 'Lentil stew' }])).toBe('It looks like you cooked Lentil stew. How was it?')
+  })
+  it('counts them for several', () => {
+    expect(checkInTitle([{ recipe_name: 'A' }, { recipe_name: 'B' }])).toBe('You may have cooked 2 recipes. How were they?')
+  })
+  it('falls back without a name', () => {
+    expect(checkInTitle([{ recipe_name: null }])).toBe('It looks like you cooked a recipe. How was it?')
   })
 })
