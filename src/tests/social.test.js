@@ -6,6 +6,7 @@ import {
   buildGroupFeed, GROUP_FEED,
   COMMENT_MAX, checkComment, commentPreview,
   EVERYONE, commentThreadOptions, canDeleteComment,
+  commentAlertText, alertBadgeCount,
 } from '@/lib/social'
 
 // The rules the Social tab shows before calling the database functions, which enforce
@@ -414,5 +415,28 @@ describe('canDeleteComment', () => {
   })
   it('lets nobody delete when signed out', () => {
     expect(canDeleteComment({ author: 'u2' }, { me: null, thread: EVERYONE, uploader: null })).toBe(false)
+  })
+})
+
+describe('commentAlertText (comment alerts, 4 Dec)', () => {
+  it('says who commented on which recipe, with the start of the comment', () => {
+    expect(commentAlertText({ author_name: 'Anna', recipe_name: 'Lentil stew', body: 'Made it tonight!\nSo good.', group_name: null }))
+      .toEqual({ title: 'Anna commented on Lentil stew', preview: 'Made it tonight!', where: 'Everyone' })
+  })
+  it('names the group for a group comment', () => {
+    expect(commentAlertText({ author_name: 'Anna', recipe_name: 'Lentil stew', body: 'Yum', group_name: 'Family' }).where).toBe('Family')
+  })
+  it('fills in missing names', () => {
+    expect(commentAlertText({ author_name: null, recipe_name: null, body: 'Hi' }).title).toBe('Someone commented on your recipe')
+  })
+})
+
+describe('alertBadgeCount', () => {
+  it('adds unseen shares and comment alerts', () => {
+    expect(alertBadgeCount(2, 3)).toBe(5)
+  })
+  it('treats missing counts as 0 and caps the label at 99', () => {
+    expect(alertBadgeCount(undefined, null)).toBe(0)
+    expect(alertBadgeCount(80, 40)).toBe(99)
   })
 })

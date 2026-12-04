@@ -233,3 +233,18 @@ export function canDeleteComment(comment, { me, thread, uploader = null, isAdmin
   if (thread === EVERYONE) return uploader === me || Boolean(isAdmin)
   return groupCreator === me
 }
+
+// Comment alerts (4 Dec 2026): someone commented on a recipe I added. The Social tab lists them
+// (my_comment_alerts()) and its badge counts the unseen ones with unseen shares.
+
+/** { title, preview, where } for one alert row from my_comment_alerts(). */
+export function commentAlertText(alert) {
+  const who = alert?.author_name || 'Someone'
+  const recipe = alert?.recipe_name || 'your recipe'
+  return { title: `${who} commented on ${recipe}`, preview: commentPreview(alert?.body), where: alert?.group_name || 'Everyone' }
+}
+
+/** The Social tab's badge: unseen shares + unseen comment alerts, at most 99. */
+export function alertBadgeCount(shares, comments) {
+  return Math.min(99, (Number(shares) || 0) + (Number(comments) || 0))
+}
