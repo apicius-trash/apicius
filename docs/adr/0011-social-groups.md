@@ -31,3 +31,4 @@ Social v1 (ADR 0008) has friends and one-to-one recipe shares on a shared catalo
 - **Anyone can be added, with an invitation to accept.** More flexible, but adds a new way to contact people you aren't friends with; not needed for family and friend groups.
 - **Any member can add their own friends.** Groups would grow beyond what the creator agreed to; rejected for v1.
 - **Private lists only the creator sees.** Simpler, but no feed or comments are possible without members seeing each other.
+- **2026-12-04 (Chris; David to confirm in review).** Comments are no longer group-only: each recipe also has an **Everyone** thread that every signed-in user reads and writes (`recipe_comments`, migration 20261204000001), matching the shared catalogue of ADR 0008. It is the default in the recipe page's selector; group threads stay private as before. Public comments are deleted by their author, the recipe's uploader or an admin; the 30-an-hour limit counts both kinds.
