@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share2 } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
+import { useWakeLock } from '@/hooks/useWakeLock'
 import SharePanel from '@/components/SharePanel'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
@@ -415,6 +416,26 @@ function useRecipeExtras(recipe) {
   return { coverUrl, uploader }
 }
 
+// "Keep screen on" while cooking (4 Dec 2026): the browser's Screen Wake Lock, off by default,
+// released when you leave the recipe. Hidden where the browser can't do it.
+function KeepScreenOn() {
+  const { supported, on, setOn } = useWakeLock()
+  if (!supported) return null
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => setOn(v => !v)}
+      className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+        on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'
+      }`}
+    >
+      <Sun className="h-4 w-4" aria-hidden="true" /> {on ? 'Screen stays on' : 'Keep screen on'}
+    </button>
+  )
+}
+
 // Full-page recipe view inside the Recipes tab: cover, facts, nutrition and
 // the add-to-week button on the left; Instructions (scaling, ingredients,
 // steps) or the original PDF on the right. Columns stack on narrow screens.
@@ -551,6 +572,7 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
         </section>
 
         <section className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="tablist" aria-label="Recipe" className="flex gap-1 self-start rounded-full border border-border bg-card p-1">
             <button role="tab" type="button" aria-selected={tab === 'instructions'} className={segment(tab === 'instructions')} onClick={() => setTab('instructions')}>
               Instructions
@@ -565,6 +587,8 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
                 Cookbook pages
               </button>
             )}
+          </div>
+          <KeepScreenOn />
           </div>
           {recipe.page_photos?.length > 0 && <CookbookSourceLine recipe={recipe} />}
           {recipe.source_url && (
