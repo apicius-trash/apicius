@@ -8,6 +8,7 @@ import { useSocial } from '@/hooks/useSocial'
 import { useGroups } from '@/hooks/useGroups'
 import GroupsCard from '@/components/GroupsCard'
 import FoodPhotosCard from '@/components/FoodPhotosCard'
+import CommentAlertsCard from '@/components/CommentAlertsCard'
 import { useSharedWithMe } from '@/hooks/useShares'
 import { useAuth } from '@/context/AuthContext'
 import { INVITE_DAYS, checkInviteEmail, inviteMessage, inviteStatus, invitesLeftToday } from '@/lib/social'
@@ -232,6 +233,7 @@ export default function Social() {
 
       <div className="flex flex-wrap items-start gap-7">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-7">
+          <CommentAlertsCard />
           <SharedWithYou shoppingList={shoppingList} />
           {incoming.length > 0 && (
             <Card>

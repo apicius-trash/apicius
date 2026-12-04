@@ -87,7 +87,8 @@ export default function PrivacyPolicy() {
             <p className="mt-2">
               Comments you post for <strong>Everyone</strong> on a recipe are seen by everyone who uses the app, with
               your name. You, the person who added the recipe, or an admin can delete them; they are also deleted with
-              the recipe or your account.
+              the recipe or your account. The person who added a recipe sees new comments on it as alerts on their
+              Social tab; we only store when they last looked at their alerts.
             </p>
           </section>
 
