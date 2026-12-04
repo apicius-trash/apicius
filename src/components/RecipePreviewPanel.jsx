@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
+import FriendButton from '@/components/FriendButton'
 import SharePanel from '@/components/SharePanel'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
@@ -525,9 +526,13 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
             {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{eyebrow}</p>}
             <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05] tracking-[-0.01em]">{name}</h1>
             {(uploader || sourceHost) && (
-              <p className="text-[15px] text-muted-foreground">
-                {[sourceHost ? `From ${sourceHost}` : null, uploader ? `added by ${uploader}` : null].filter(Boolean).join(' · ').replace(/^added/, 'Added')}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <p className="text-[15px] text-muted-foreground">
+                  {[sourceHost ? `From ${sourceHost}` : null, uploader ? `added by ${uploader}` : null].filter(Boolean).join(' · ').replace(/^added/, 'Added')}
+                </p>
+                {/* Friend request to whoever added it (hidden on your own recipes). */}
+                {uploader && <FriendButton userId={recipe.uploaded_by} />}
+              </div>
             )}
           </div>
           {note && (

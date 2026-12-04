@@ -7,6 +7,7 @@ import {
   COMMENT_MAX, checkComment, commentPreview,
   EVERYONE, commentThreadOptions, canDeleteComment,
   commentAlertText, alertBadgeCount,
+  friendButtonView, friendshipAfterRequest,
 } from '@/lib/social'
 
 // The rules the Social tab shows before calling the database functions, which enforce
@@ -438,5 +439,31 @@ describe('alertBadgeCount', () => {
   it('treats missing counts as 0 and caps the label at 99', () => {
     expect(alertBadgeCount(undefined, null)).toBe(0)
     expect(alertBadgeCount(80, 40)).toBe(99)
+  })
+})
+
+describe('friendButtonView (friend request from a recipe, 4 Dec)', () => {
+  it('offers Add friend to someone you are not connected with', () => {
+    expect(friendButtonView('none')).toEqual({ show: true, label: 'Add friend', action: 'request', disabled: false })
+  })
+  it('lets you accept when they asked first', () => {
+    expect(friendButtonView('incoming')).toEqual({ show: true, label: 'Accept friend request', action: 'request', disabled: false })
+  })
+  it('shows a sent request and an existing friendship without an action', () => {
+    expect(friendButtonView('requested')).toEqual({ show: true, label: 'Request sent', action: null, disabled: true })
+    expect(friendButtonView('friends')).toEqual({ show: true, label: 'Friends', action: null, disabled: true })
+  })
+  it('shows nothing for yourself, or while unknown', () => {
+    expect(friendButtonView('self').show).toBe(false)
+    expect(friendButtonView(null).show).toBe(false)
+    expect(friendButtonView('something else').show).toBe(false)
+  })
+})
+
+describe('friendshipAfterRequest', () => {
+  it('turns the answer of request_friend_user into the new state', () => {
+    expect(friendshipAfterRequest('requested')).toBe('requested')
+    expect(friendshipAfterRequest('friends')).toBe('friends')
+    expect(friendshipAfterRequest('already_friends')).toBe('friends')
   })
 })
