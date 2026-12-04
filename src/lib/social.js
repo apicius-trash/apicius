@@ -213,3 +213,23 @@ export function inviteMessage({ inviterName, email, appUrl, expiresAt }) {
   const mailto = `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   return { subject, body, text: `${subject}\n\n${body}`, mailto }
 }
+
+// Public comments (4 Dec 2026): "Everyone" is the shared thread on each recipe; each group
+// keeps its own private thread (ADR 0011).
+export const EVERYONE = 'everyone'
+
+/** The comment threads to choose from: Everyone first, then my groups. */
+export function commentThreadOptions(groups) {
+  return [{ value: EVERYONE, label: 'Everyone' }, ...(groups ?? []).map((g) => ({ value: g.id, label: g.name }))]
+}
+
+/**
+ * Whether I may delete a comment: always my own; in Everyone also as the recipe's uploader or
+ * an admin; in a group also as the group's creator. The database functions check the same.
+ */
+export function canDeleteComment(comment, { me, thread, uploader = null, isAdmin = false, groupCreator = null }) {
+  if (!me) return false
+  if (comment?.author === me) return true
+  if (thread === EVERYONE) return uploader === me || Boolean(isAdmin)
+  return groupCreator === me
+}

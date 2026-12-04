@@ -5,6 +5,7 @@ import {
   GROUP_LIMITS, checkGroupName, friendsToAdd, shareRecipients, SHARE_RECIPIENTS_MAX,
   buildGroupFeed, GROUP_FEED,
   COMMENT_MAX, checkComment, commentPreview,
+  EVERYONE, commentThreadOptions, canDeleteComment,
 } from '@/lib/social'
 
 // The rules the Social tab shows before calling the database functions, which enforce
@@ -379,5 +380,39 @@ describe('socialErrorMessage for comments', () => {
     expect(socialErrorMessage('invalid_comment')).toMatch(/500 characters/)
     expect(socialErrorMessage('comment_limit')).toMatch(/30 comments/)
     expect(socialErrorMessage('not_group_member')).toMatch(/groups you are in/)
+  })
+})
+
+describe('commentThreadOptions (public comments, 4 Dec)', () => {
+  it('puts Everyone first, then my groups', () => {
+    expect(commentThreadOptions([{ id: 'g1', name: 'Family' }, { id: 'g2', name: 'Climbing' }])).toEqual([
+      { value: EVERYONE, label: 'Everyone' },
+      { value: 'g1', label: 'Family' },
+      { value: 'g2', label: 'Climbing' },
+    ])
+  })
+  it('is only Everyone without groups', () => {
+    expect(commentThreadOptions([])).toEqual([{ value: EVERYONE, label: 'Everyone' }])
+    expect(commentThreadOptions(undefined)).toEqual([{ value: EVERYONE, label: 'Everyone' }])
+  })
+})
+
+describe('canDeleteComment', () => {
+  const me = 'u1'
+  it('lets the author delete their own comment anywhere', () => {
+    expect(canDeleteComment({ author: me }, { me, thread: EVERYONE })).toBe(true)
+    expect(canDeleteComment({ author: me }, { me, thread: 'g1', groupCreator: 'u9' })).toBe(true)
+  })
+  it("lets the recipe's uploader, or an admin, remove a public comment", () => {
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: EVERYONE, uploader: me })).toBe(true)
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: EVERYONE, isAdmin: true })).toBe(true)
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: EVERYONE, uploader: 'u3' })).toBe(false)
+  })
+  it("lets the group's creator remove a group comment, but not the uploader", () => {
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: 'g1', groupCreator: me })).toBe(true)
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: 'g1', groupCreator: 'u9', uploader: me })).toBe(false)
+  })
+  it('lets nobody delete when signed out', () => {
+    expect(canDeleteComment({ author: 'u2' }, { me: null, thread: EVERYONE, uploader: null })).toBe(false)
   })
 })

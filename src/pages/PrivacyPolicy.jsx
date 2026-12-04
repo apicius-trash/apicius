@@ -84,6 +84,11 @@ export default function PrivacyPolicy() {
               on a recipe in a group are seen only by that group&apos;s members; they stay in the group if you leave it,
               and are deleted when you or the group&apos;s creator delete them, or with the group or your account.
             </p>
+            <p className="mt-2">
+              Comments you post for <strong>Everyone</strong> on a recipe are seen by everyone who uses the app, with
+              your name. You, the person who added the recipe, or an admin can delete them; they are also deleted with
+              the recipe or your account.
+            </p>
           </section>
 
           <section>
