@@ -43,14 +43,14 @@ describe('checkPlaceRequest', () => {
 describe('Geoapify requests', () => {
   it('asks for the city in English, with only the coarse location', () => {
     const u = new URL(reverseUrl({ lat: 52.4, lon: 4.6 }, KEY))
-    expect(u.origin + u.pathname).toBe('https://api.geoapify.com/v1/geocode/reverse')
+    expect(u.origin + u.pathname).toBe('https://api-eu.geoapify.com/v1/geocode/reverse')
     expect(Object.fromEntries(u.searchParams)).toEqual({
       lat: '52.4', lon: '4.6', type: 'city', lang: 'en', format: 'json', apiKey: KEY,
     })
   })
   it('searches for at most 5 places, text encoded', () => {
     const u = new URL(searchUrl('Café de Klos, Amsterdam', KEY))
-    expect(u.origin + u.pathname).toBe('https://api.geoapify.com/v1/geocode/search')
+    expect(u.origin + u.pathname).toBe('https://api-eu.geoapify.com/v1/geocode/search')
     expect(Object.fromEntries(u.searchParams)).toEqual({
       text: 'Café de Klos, Amsterdam', limit: '5', lang: 'en', format: 'json', apiKey: KEY,
     })

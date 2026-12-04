@@ -7,7 +7,9 @@
 // credit. Reverse lookups only ever get the coarse cell (1 decimal, ~11 km); typed searches
 // run only when the person presses Search.
 
-export const GEOAPIFY = 'https://api.geoapify.com/v1/geocode'
+// The EU-only endpoint: Geoapify's DPA (revision 2024/08/15, Appendix 3) guarantees requests to
+// api-eu.geoapify.com are processed only in the EU (since 4 Dec 2026; api.geoapify.com before).
+export const GEOAPIFY = 'https://api-eu.geoapify.com/v1/geocode'
 export const ATTRIBUTION = 'Powered by Geoapify · © OpenStreetMap contributors'
 const LANGUAGE = 'en'
 const MAX_LABEL = 200
