@@ -307,6 +307,7 @@ src/
 │   └── AuthContext          # session state, allowlist check, signOut, adminMode, unitPrefs (fetched from profiles, updated via updateUnitPref)
 ├── hooks/
 │   ├── useUploadQueue.js      # upload orchestration: validation, deduplication, concurrent uploads, rate limiting
+│   ├── useWakeLock.js         # Screen Wake Lock for the recipe page's "Keep screen on" switch: off by default, taken again when the tab is visible, released on leaving
 │   ├── useWeekRecipes.js      # this week's recipes (household_week_recipes) with recipes and signed covers, remove(); saveWeekRecipes() for the Shopping tab's "Save as this week's recipes"
 │   ├── useShoppingList.js     # the household's shared shopping list: useReducer state for recipe selections (with any protein swap; setSwap(), addRecipeWithSwap()) + adjusted quantities, read from household_recipe_picks / household_list_adjustments; debounced save sends only the rows that changed (src/lib/householdList.js); fetches again when the tab gets focus so one member sees the other's changes
 │   ├── useSocial.js         # useSocial(): friends, friend requests both ways and sent invites (with names and pictures), actions through the Social database functions with readable errors (socialErrorMessage); useFriendIds() for the Friends' recipes filter
@@ -364,6 +365,7 @@ src/
     ├── foodDishes.js          # food map F3b (ADR 0012): dishLabel(), dishDetail() (cuisine · country), setDishArgs() / clearDishArgs() for set_food_photo_dish, ownDishError(), isChosen(), dishErrorMessage(), tasteAtlasLink(), photosNeedingDishes() (no dish, no saved suggestions), isAiDish() / keepDishArgs() (AI estimate, 1 Dec)
     ├── foodMap.js             # food map F2 (ADR 0012): mapFilterOptions() (Everyone / Mine / Friends / my groups), filterMapPhotos(), placeKey(), placePoints() (GeoJSON, one point per place with its photo count), photosAt(), mapBounds()
     ├── householdList.js       # the shared household list: toListState() turns table rows into list state (picks ordered by added_at); diffListState() gives the row writes between the saved list and the current one (add / set servings / set swap / remove pick, set / remove adjustment), dropping entries the database would reject; mergeRemote() combines a fresh fetch with changes not saved yet
+    ├── wakeLock.js            # keep the screen on while cooking (4 Dec): wakeLockSupported(), shouldReacquire() (after the page is visible again)
     ├── weekRecipes.js         # this week's recipes: savedPickFor() (saved row → pick for the recipe screen), weekRecipeLabel() ("4 servings · All vegetarian"), savedWhenText()
     ├── ahOptIn.js             # AH self opt-in (3 Dec): ahSwitchView() (owner: switch on with confirm / off; members: ask the owner), sendSwitchView() (turn sending on after a first preview, or off)
     ├── terms.js               # terms of use (3 Dec): TERMS_VERSION (date of the last change; change it to ask everyone again), needsTerms()
@@ -404,6 +406,7 @@ src/
     ├── foodPhotoUpload.test.js # rounded-location keys and de-duplication, safe storage paths, add_food_photo arguments (no place, group, exact), error messages, visibility labels; changing one photo (place kept, set, removed; group dropped or set) and the visibility choices
     ├── foodMap.test.js        # map filters, photos without a place left out, one point per place with counts, photos at a place newest first, map bounds
     ├── householdList.test.js  # shared list: rows to state and ordering, only changed rows are written, servings change never re-adds a removed recipe, invalid entries dropped, refetch keeps unsaved changes; picks with a protein swap
+    ├── wakeLock.test.js       # wake lock support check and when to take it again
     ├── weekRecipes.test.js    # this week's recipes: saved row → pick, servings and swap label, saved-when text
     ├── ahOptIn.test.js        # who may switch AH and sending on or off, and when
     ├── terms.test.js          # terms version format, who is asked to accept
