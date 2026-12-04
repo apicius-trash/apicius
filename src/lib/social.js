@@ -248,3 +248,24 @@ export function commentAlertText(alert) {
 export function alertBadgeCount(shares, comments) {
   return Math.min(99, (Number(shares) || 0) + (Number(comments) || 0))
 }
+
+// Friend request from a recipe (4 Dec 2026): the button next to a recipe's uploader, from
+// friendship_with(user) ('self' | 'friends' | 'requested' | 'incoming' | 'none').
+const FRIEND_BUTTON = {
+  none: { label: 'Add friend', action: 'request' },
+  incoming: { label: 'Accept friend request', action: 'request' }, // asking back accepts
+  requested: { label: 'Request sent', action: null },
+  friends: { label: 'Friends', action: null },
+}
+
+/** { show, label, action ('request' | null), disabled } for the uploader's friend button. */
+export function friendButtonView(status) {
+  const b = FRIEND_BUTTON[status]
+  if (!b) return { show: false, label: '', action: null, disabled: true }
+  return { show: true, label: b.label, action: b.action, disabled: b.action === null }
+}
+
+/** The state after request_friend_user() answered 'requested' | 'friends' | 'already_friends'. */
+export function friendshipAfterRequest(answer) {
+  return answer === 'requested' ? 'requested' : 'friends'
+}
