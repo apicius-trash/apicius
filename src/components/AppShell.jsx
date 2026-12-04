@@ -4,6 +4,7 @@ import { BookOpen, Loader2, Moon, RefreshCw, ShoppingBasket, Sun, Users } from '
 import UserMenu from '@/components/UserMenu'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import TermsGate from '@/components/TermsGate'
+import CookCheckIn from '@/components/CookCheckIn'
 import PDFUploader from '@/components/PDFUploader'
 import { useShoppingList } from '@/hooks/useShoppingList'
 import { useTheme } from '@/hooks/useTheme'
@@ -115,6 +116,8 @@ export default function AppShell() {
             {/* Asks once for the current terms of use before the app can be used. */}
             <TermsGate>
               <Outlet context={{ shoppingList, refreshKey }} />
+              {/* "It looks like you cooked X" (ADR 0014): asks about possible cooks, on every page. */}
+              <CookCheckIn />
             </TermsGate>
           </Suspense>
         </ErrorBoundary>

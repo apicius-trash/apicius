@@ -38,3 +38,23 @@ export function cookFeatures(session, { inThisWeek = false, phone = false } = {}
     device: phone ? 'phone' : 'computer',
   }
 }
+
+// Check-in (ADR 0014 point 3): which possible cooks to ask about now, and the card's title.
+const HOUR = 3_600_000
+
+/** Possible cooks to ask about: ≥ 1 hour old, ≤ 7 days old, shown < 2 times, not the open recipe; oldest first. */
+export function cooksToAsk(cooks, { now = Date.now(), currentRecipeId = null } = {}) {
+  return (cooks ?? [])
+    .filter(c => {
+      const age = now - Date.parse(c.detected_at)
+      return age >= HOUR && age <= 7 * 24 * HOUR && (c.shown_count ?? 0) < 2 && c.recipe_id !== currentRecipeId
+    })
+    .sort((a, b) => Date.parse(a.detected_at) - Date.parse(b.detected_at))
+}
+
+/** "It looks like you cooked X. How was it?" — or, for several, "You may have cooked N recipes. How were they?" */
+export function checkInTitle(cooks) {
+  const list = cooks ?? []
+  if (list.length > 1) return `You may have cooked ${list.length} recipes. How were they?`
+  return `It looks like you cooked ${list[0]?.recipe_name || 'a recipe'}. How was it?`
+}
