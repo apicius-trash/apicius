@@ -615,8 +615,8 @@ Deno.serve(async (req) => {
         else coverPath = path
       } catch (err) {
         let host = '?'
-        try { host = new URL(imageRaw, pageUrl).hostname } catch { /* keep ? */ }
-        log(`cover not stored: ${err instanceof LinkError ? err.code : (err as Error).message} (image host ${host}${readUrl ? ', address from Gemini' : ''})`)
+        try { const u = new URL(imageRaw, pageUrl); host = `${u.hostname}${u.pathname.slice(0, 120)}` } catch { /* keep ? */ }
+        log(`cover not stored: ${err instanceof LinkError ? err.code : (err as Error).message} (image ${host}${readUrl ? ', address from Gemini' : ''})`)
       }
     }
 

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, FileText, ImagePlus, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
+import { canAddCover, coverPhotoPath } from '@/lib/recipeCover'
+import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
 import SharePanel from '@/components/SharePanel'
@@ -417,7 +419,42 @@ function useRecipeExtras(recipe) {
     return () => { cancelled = true }
   }, [recipe.id, recipe.cover_path, recipe.uploaded_by])
 
-  return { coverUrl, uploader }
+  return { coverUrl, setCoverUrl, uploader }
+}
+
+// The uploader adds a cover photo when the recipe has none — e.g. a link recipe whose site
+// refused our server the photo (Serious Eats). Shrunk to 1600 px JPEG without metadata.
+function AddCoverButton({ recipe, userId, onAdded }) {
+  const [busy, setBusy] = useState(false)
+  async function onPick(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try {
+      const blob = await shrinkTo(new Uint8Array(await file.arrayBuffer()), 1600)
+      const path = coverPhotoPath(userId, crypto.randomUUID())
+      const { error: upErr } = await supabase.storage.from('recipe-pdfs').upload(path, blob, { contentType: 'image/jpeg' })
+      if (upErr) throw upErr
+      const { error: setErr } = await supabase.rpc('set_recipe_cover', { p_recipe: recipe.id, p_path: path })
+      if (setErr) throw setErr
+      const { data } = await supabase.storage.from('recipe-pdfs').createSignedUrl(path, 3600)
+      onAdded(path, data?.signedUrl ?? null)
+      toast.success('Cover photo added')
+    } catch (err) {
+      const msg = String(err?.message ?? err)
+      toast.error(/unsupported/.test(msg) ? "This browser can't open that photo. Try a JPG, or Safari for HEIC." : "Couldn't add the cover photo. Please try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-background/90 px-4 text-sm font-semibold shadow-sm hover:text-primary-text ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+      <ImagePlus className="h-4 w-4" aria-hidden="true" />
+      {busy ? 'Adding…' : 'Add cover photo'}
+      <input type="file" accept="image/*" className="sr-only" onChange={onPick} disabled={busy} />
+    </label>
+  )
 }
 
 // "Keep screen on" while cooking (4 Dec 2026): the browser's Screen Wake Lock, off by default,
@@ -485,7 +522,11 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
   // (ADR 0014): records a possible cook when the page is used for cooking; nothing is shown.
   const wakeLock = useWakeLock()
   useCookDetection(recipe.id, { wakeLockOn: wakeLock.on, inThisWeek: inList, enabled: recipe.status === 'ready' })
-  const { coverUrl, uploader } = useRecipeExtras(recipe)
+  const { coverUrl, setCoverUrl, uploader } = useRecipeExtras(recipe)
+  const { session } = useAuth()
+  const [addedCover, setAddedCover] = useState(null)
+  useEffect(() => { setAddedCover(null) }, [recipe.id])
+  const showAddCover = !addedCover && canAddCover(recipe, session?.user?.id)
   // "Cooked 14 times · by 6 people · ★ 4.3 (9 ratings)" and "You've cooked this 3 times" (ADR 0014).
   const cookStats = useCookStats([recipe.id])[recipe.id]
   const cooked = cookedLabel(cookStats)
@@ -528,8 +569,15 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
             {coverUrl ? (
               <img src={coverUrl} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
             ) : (
-              <span className="flex h-full w-full items-center justify-center">
+              <span className="flex h-full w-full flex-col items-center justify-center gap-4">
                 <FileText className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
+                {showAddCover && (
+                  <AddCoverButton
+                    recipe={recipe}
+                    userId={session.user.id}
+                    onAdded={(path, url) => { setAddedCover(path); if (url) setCoverUrl(url) }}
+                  />
+                )}
               </span>
             )}
           </div>
