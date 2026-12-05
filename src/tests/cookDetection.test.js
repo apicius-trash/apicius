@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle } from '@/lib/cookDetection'
+import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle, cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 
 const min = 60_000
 
@@ -80,5 +80,38 @@ describe('checkInTitle', () => {
   })
   it('falls back without a name', () => {
     expect(checkInTitle([{ recipe_name: null }])).toBe('It looks like you cooked a recipe. How was it?')
+  })
+})
+
+describe('cookedLabel', () => {
+  it('shows times, people and the average rating', () => {
+    expect(cookedLabel({ cooks: 14, people: 6, rating_avg: 4.27, rating_count: 9 }))
+      .toBe('Cooked 14 times · by 6 people · ★ 4.3 (9 ratings)')
+  })
+  it('uses the singular for one', () => {
+    expect(cookedLabel({ cooks: 1, people: 1, rating_avg: 5, rating_count: 1 }))
+      .toBe('Cooked 1 time · by 1 person · ★ 5.0 (1 rating)')
+  })
+  it('leaves out the rating when there is none', () => {
+    expect(cookedLabel({ cooks: 3, people: 2, rating_avg: null, rating_count: 0 })).toBe('Cooked 3 times · by 2 people')
+  })
+  it('returns null when nobody has cooked it', () => {
+    expect(cookedLabel({ cooks: 0, people: 0, rating_avg: null, rating_count: 0 })).toBeNull()
+    expect(cookedLabel(null)).toBeNull()
+  })
+  it('accepts numbers sent as strings', () => {
+    expect(cookedLabel({ cooks: '2', people: '1', rating_avg: '3.5', rating_count: '2' }))
+      .toBe('Cooked 2 times · by 1 person · ★ 3.5 (2 ratings)')
+  })
+})
+
+describe('householdCookedLabel', () => {
+  it('says once, or n times', () => {
+    expect(householdCookedLabel(1)).toBe("You've cooked this once")
+    expect(householdCookedLabel(3)).toBe("You've cooked this 3 times")
+  })
+  it('returns null for none', () => {
+    expect(householdCookedLabel(0)).toBeNull()
+    expect(householdCookedLabel(undefined)).toBeNull()
   })
 })

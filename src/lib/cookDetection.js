@@ -58,3 +58,26 @@ export function checkInTitle(cooks) {
   if (list.length > 1) return `You may have cooked ${list.length} recipes. How were they?`
   return `It looks like you cooked ${list[0]?.recipe_name || 'a recipe'}. How was it?`
 }
+
+// Counts on recipes (ADR 0014 point 7).
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+/** "Cooked 14 times · by 6 people · ★ 4.3 (9 ratings)" from recipe_cook_stats(); null when never cooked. */
+export function cookedLabel(stats) {
+  const cooks = Number(stats?.cooks) || 0
+  if (cooks < 1) return null
+  const people = Number(stats?.people) || 0
+  const ratings = Number(stats?.rating_count) || 0
+  const avg = Number(stats?.rating_avg)
+  const parts = [`Cooked ${plural(cooks, 'time', 'times')}`]
+  if (people > 0) parts.push(`by ${plural(people, 'person', 'people')}`)
+  if (ratings > 0 && Number.isFinite(avg)) parts.push(`★ ${avg.toFixed(1)} (${plural(ratings, 'rating', 'ratings')})`)
+  return parts.join(' · ')
+}
+
+/** "You've cooked this once" / "You've cooked this 3 times" for the household; null for none. */
+export function householdCookedLabel(n) {
+  const count = Number(n) || 0
+  if (count < 1) return null
+  return count === 1 ? "You've cooked this once" : `You've cooked this ${count} times`
+}

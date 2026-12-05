@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Check, ExternalLink, FileText, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useCookDetection } from '@/hooks/useCookDetection'
+import { useCookStats } from '@/hooks/useCookStats'
+import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
 import SharePanel from '@/components/SharePanel'
 import SwapProteinSection from '@/components/SwapProteinSection'
@@ -484,6 +486,10 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
   const wakeLock = useWakeLock()
   useCookDetection(recipe.id, { wakeLockOn: wakeLock.on, inThisWeek: inList, enabled: recipe.status === 'ready' })
   const { coverUrl, uploader } = useRecipeExtras(recipe)
+  // "Cooked 14 times · by 6 people · ★ 4.3 (9 ratings)" and "You've cooked this 3 times" (ADR 0014).
+  const cookStats = useCookStats([recipe.id])[recipe.id]
+  const cooked = cookedLabel(cookStats)
+  const householdCooked = householdCookedLabel(cookStats?.household_cooks)
   const name = recipe.name ?? recipe.filename
   // Link recipes (docs/adr/0009): the site they came from, e.g. "budgetbytes.com".
   let sourceHost = null
@@ -538,6 +544,11 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
                 {/* Friend request to whoever added it (hidden on your own recipes). */}
                 {uploader && <FriendButton userId={recipe.uploaded_by} />}
               </div>
+            )}
+            {(cooked || householdCooked) && (
+              <p className="text-[15px] text-muted-foreground">
+                {[cooked, householdCooked].filter(Boolean).join(' · ')}
+              </p>
             )}
           </div>
           {note && (
