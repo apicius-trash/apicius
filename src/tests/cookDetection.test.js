@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle, cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
+import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle, cookedLabel, householdCookedLabel, tuningTables, yesShareLabel } from '@/lib/cookDetection'
 
 const min = 60_000
 
@@ -113,5 +113,49 @@ describe('householdCookedLabel', () => {
   it('returns null for none', () => {
     expect(householdCookedLabel(0)).toBeNull()
     expect(householdCookedLabel(undefined)).toBeNull()
+  })
+})
+
+describe('tuningTables (admin report, ADR 0014 point 8)', () => {
+  const rows = [
+    { signal: 'device', bucket: 'phone', sort: 1, cooks: 30, yes: 18, no: 6, unanswered: 6 },
+    { signal: 'device', bucket: 'computer', sort: 2, cooks: 9, yes: 2, no: 3, unanswered: 4 },
+    { signal: 'method', bucket: 'long_view', sort: 2, cooks: 4, yes: 0, no: 0, unanswered: 4 },
+    { signal: 'method', bucket: 'wake_lock', sort: 1, cooks: 35, yes: 20, no: 9, unanswered: 6 },
+    { signal: 'visible', bucket: '15–30', sort: 2, cooks: '12', yes: '7', no: '3', unanswered: '2' },
+    { signal: 'something_new', bucket: 'x', sort: 1, cooks: 1, yes: 1, no: 0, unanswered: 0 },
+  ]
+  const tables = tuningTables(rows)
+
+  it('keeps the signals in a fixed order, with titles, and leaves out unknown ones', () => {
+    expect(tables.map(t => t.signal)).toEqual(['method', 'device', 'visible'])
+    expect(tables[0].title).toBe('How it was noticed')
+  })
+  it('sorts buckets and gives them readable labels', () => {
+    expect(tables[0].rows.map(r => r.label)).toEqual(['Screen kept on', 'Long view'])
+    expect(tables[1].rows.map(r => r.label)).toEqual(['Phone', 'Computer'])
+    expect(tables[2].rows[0].label).toBe('15–30')
+  })
+  it('works out the share of Yes among answered cooks', () => {
+    const phone = tables[1].rows[0]
+    expect(phone.answered).toBe(24)
+    expect(phone.yesShare).toBeCloseTo(0.75)
+    expect(tables[2].rows[0].yesShare).toBeCloseTo(0.7)
+  })
+  it('flags rows with fewer than 10 answers, and has no share without answers', () => {
+    expect(tables[1].rows[0].tooFew).toBe(false)
+    expect(tables[1].rows[1].tooFew).toBe(true)
+    expect(tables[0].rows[1].yesShare).toBeNull()
+  })
+  it('handles no data', () => {
+    expect(tuningTables(null)).toEqual([])
+  })
+})
+
+describe('yesShareLabel', () => {
+  it('shows a whole percentage, or a dash without answers', () => {
+    expect(yesShareLabel(0.75)).toBe('75%')
+    expect(yesShareLabel(2 / 3)).toBe('67%')
+    expect(yesShareLabel(null)).toBe('–')
   })
 })
