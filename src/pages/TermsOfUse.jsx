@@ -20,7 +20,7 @@ export default function TermsOfUse() {
         </CardHeader>
         <CardContent className="space-y-6 text-sm text-foreground leading-relaxed">
           <section>
-            <h2 className="font-semibold text-base mb-2">What Hello Fresh Trash is</h2>
+            <h2 className="font-semibold text-base mb-2">What Apicius is</h2>
             <p>
               A free, non-commercial recipe app run by two friends for friends. You can collect recipes from PDF recipe
               cards, recipe web pages and photos of cookbook pages; plan the week and get one shopping list; optionally

@@ -1,11 +1,11 @@
 {
-  "name": "Hello Fresh Trash",
-  "short_name": "HFT",
-  "description": "Your personal HelloFresh recipe catalogue",
+  "name": "Apicius",
+  "short_name": "Apicius",
+  "description": "Your recipe catalogue. Less planning. More tasting.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#EFE8DC",
-  "theme_color": "#3B5249",
+  "theme_color": "#2A1D17",
   "orientation": "portrait",
   "icons": [
     {

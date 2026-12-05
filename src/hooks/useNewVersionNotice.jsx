@@ -8,7 +8,7 @@ const CHECK_EVERY_MS = 5 * 60 * 1000
 
 /** The persistent "new version" toast (one at a time). */
 export function showNewVersionNotice() {
-  toast('A new version of Hello Fresh Trash is available.', {
+  toast('A new version of Apicius is available.', {
     id: 'new-version',
     duration: Infinity,
     action: { label: 'Reload', onClick: () => window.location.reload() },

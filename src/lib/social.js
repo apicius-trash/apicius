@@ -188,7 +188,7 @@ export function socialErrorMessage(raw) {
   return code ? ERROR_MESSAGES[code] : 'Something went wrong. Try again.'
 }
 
-const APP_NAME = 'Hello Fresh Trash'
+const APP_NAME = 'Apicius'
 
 /**
  * The invite email the inviter sends themselves (the app sends no email, docs/adr/0008).

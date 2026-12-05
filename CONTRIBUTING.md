@@ -1,4 +1,4 @@
-# Contributing to Hello Fresh Trash
+# Contributing to Apicius
 
 All changes go through pull requests. No one pushes directly to `main`. This document covers everything you need to know to get the app running locally and contribute using either GitHub Desktop or VS Code.
 

@@ -1,6 +1,6 @@
 # Record of processing
 
-Hello Fresh Trash is an invite-only app. This record lists what personal data it processes, why, where it goes and how long it is kept, in the spirit of GDPR Article 30. It is an engineering record, not legal advice.
+Apicius (formerly Hello Fresh Trash) is an invite-only app. This record lists what personal data it processes, why, where it goes and how long it is kept, in the spirit of GDPR Article 30. It is an engineering record, not legal advice.
 
 - **Controllers:** Chris and David, joint maintainers
 - **Contact:** chris@aps75.com (primary), trashmanss@gmail.com (backup)
