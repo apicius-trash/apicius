@@ -46,3 +46,4 @@ Phase order:
 
 - **One large feature branch merged at the end.** Rejected: unreviewable, and conflicts grow the longer it lives.
 - **Environment-wide feature flag instead of per household.** Rejected: cannot try the feature on one household in production without exposing it to everyone.
+- **2026-12-03, points 2 and 6 (Chris; David to confirm in review).** Households opt in themselves: the household owner switches `ah_enabled` on in the Albert Heijn card after confirming what linking does (`set_ah_enabled`, who and when recorded), and `send_enabled` on in the weekly preview once the household has opened a preview at least once (`set_send_enabled`, `first_preview_at` stamped by retailer-week). Switching AH off also switches sending off; the AH link stays until unlinked. Admins can still switch a household off, and `RETAILER_AH_ENABLED` stays the server-wide kill switch. This ends the one-household restriction of point 2 (migration 20261203000002).

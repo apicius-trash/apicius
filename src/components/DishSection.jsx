@@ -1,14 +1,24 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, Loader2, RefreshCw, UtensilsCrossed } from 'lucide-react'
+import { Check, ExternalLink, Loader2, RefreshCw, Sparkles, UtensilsCrossed } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { dishDetail, dishLabel, isChosen, ownDishError, tasteAtlasLink } from '@/lib/foodDishes'
-import { clearFoodPhotoDish, savedDishSuggestions, setFoodPhotoDish, suggestDish } from '@/hooks/useFoodPhotos'
+import { dishDetail, dishLabel, isAiDish, isChosen, ownDishError, tasteAtlasLink } from '@/lib/foodDishes'
+import { clearFoodPhotoDish, keepFoodPhotoDish, savedDishSuggestions, setFoodPhotoDish, suggestDish } from '@/hooks/useFoodPhotos'
 
 // The dish in one of my food photos (docs/adr/0012, F3b). Gemini's up to 3 suggestions (made
-// automatically when the photo was added) are shown only to me; I pick one or type my own, and
-// only then do others see a dish. Picking, typing or removing saves straight away.
+// automatically when the photo was added) are shown only to me. Since 1 Dec 2026 the most likely
+// one is the photo's dish straight away, seen by everyone as an "AI estimate" until I Keep it,
+// Replace it (another suggestion or my own) or remove it. Every change saves straight away.
+/** "AI estimate", for a dish tagged automatically and not yet kept or replaced by the owner. */
+export function AiBadge({ className = '' }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary-text ${className}`}>
+      <Sparkles className="h-3 w-3" aria-hidden="true" /> AI estimate
+    </span>
+  )
+}
+
 export default function DishSection({ photo, onChanged }) {
   const [suggestions, setSuggestions] = useState(null) // null: loading
   const [asking, setAsking] = useState(false)
@@ -54,13 +64,14 @@ export default function DishSection({ photo, onChanged }) {
           <p className="flex items-start gap-2 text-sm">
             <UtensilsCrossed className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{chosen}{dishDetail(photo) && <span className="text-muted-foreground"> · {dishDetail(photo)}</span>}</span>
+            {isAiDish(photo) && <AiBadge />}
           </p>
           <a href={tasteAtlasLink(chosen)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] underline">
             Look up on TasteAtlas <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No dish yet. Others see a dish only once you pick one.</p>
+        <p className="text-sm text-muted-foreground">No dish yet. The AI tags one when it can; you can also pick or type one.</p>
       )}
 
       {showChoices && (
@@ -115,7 +126,12 @@ export default function DishSection({ photo, onChanged }) {
 
       {chosen && !changing && (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setChanging(true)}>Change dish</Button>
+          {isAiDish(photo) && (
+            <Button type="button" size="sm" disabled={saving} onClick={() => save(() => keepFoodPhotoDish(photo))}>
+              <Check className="h-3.5 w-3.5" /> Keep
+            </Button>
+          )}
+          <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setChanging(true)}>{isAiDish(photo) ? 'Replace' : 'Change dish'}</Button>
           <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => save(() => clearFoodPhotoDish(photo.id))}>Remove dish</Button>
         </div>
       )}

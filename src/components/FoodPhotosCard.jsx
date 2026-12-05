@@ -115,7 +115,12 @@ function PhotoTile({ photo, groupName, onOpen, onDelete }) {
           </button>
         )}
       </div>
-      {photo.dish_name && <p className="truncate text-[12px] font-semibold">{photo.dish_name}</p>}
+      {photo.dish_name && (
+        <p className="flex items-center gap-1 text-[12px] font-semibold">
+          <span className="truncate">{photo.dish_name}</span>
+          {photo.dish_from === 'ai' && <Sparkles className="h-3 w-3 shrink-0 text-primary-text" aria-label="AI estimate" />}
+        </p>
+      )}
       <p className={photo.dish_name ? 'truncate text-[11px] text-muted-foreground' : 'truncate text-[12px] font-medium'}>{photo.place_name ?? 'No place'}</p>
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
         <Icon className="h-3 w-3" aria-hidden="true" />{visibilityLabel(photo.visibility, groupName)}{photo.taken_on ? ` · ${photo.taken_on}` : ''}
@@ -253,7 +258,7 @@ export default function FoodPhotosCard({ groups = [] }) {
     if (added) toast.success(`Added ${plural(added, 'photo')}.`)
     for (const [message, n] of Object.entries(failures)) toast.error(`${plural(n, 'photo')} not added: ${message}`)
     // Dish suggestions (F3b): in the background; the owner picks one when they open a photo.
-    if (addedIds.length) suggestDishesInBackground(addedIds)
+    if (addedIds.length) suggestDishesInBackground(addedIds).then(() => reload())
   }
 
   const withPlace = batch?.items.filter(i => i.fromPhoto) ?? []
@@ -285,7 +290,7 @@ export default function FoodPhotosCard({ groups = [] }) {
           </p>
         ) : needDishes.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-muted px-3 py-3">
-            <p className="text-sm">{plural(needDishes.length, 'photo')} {needDishes.length === 1 ? 'has' : 'have'} no dish yet. Gemini can suggest some; only you see them until you pick one.</p>
+            <p className="text-sm">{plural(needDishes.length, 'photo')} {needDishes.length === 1 ? 'has' : 'have'} no dish yet. Gemini can suggest some and tag each with its best guess, marked AI estimate.</p>
             <Button type="button" size="sm" variant="outline" onClick={suggestForExisting} className="rounded-full">
               <Sparkles className="h-3.5 w-3.5" /> Suggest dishes
             </Button>

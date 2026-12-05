@@ -13,7 +13,9 @@ export default function PrivacyPolicy() {
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">Privacy Policy</CardTitle>
-          <p className="text-sm text-muted-foreground">Last updated: November 2026</p>
+          <p className="text-sm text-muted-foreground">
+            Last updated: November 2026 · See also the <Link to="/terms" className="underline">Terms of use</Link>
+          </p>
         </CardHeader>
         <CardContent className="space-y-6 text-sm text-foreground leading-relaxed">
           <section>
@@ -55,11 +57,25 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
+            <h2 className="font-semibold text-base mb-2">Recipes you cook</h2>
+            <p>
+              When a recipe page stays open on your screen the way it does while cooking (for example with Keep screen
+              on, or for about 15 minutes with taps or scrolls now and then), the app notes that you may have cooked it.
+              It only measures this on the recipe page itself, and it does not keep a history of what you looked at: it
+              stores the recipe, the date, how it was noticed and a few numbers behind it (minutes on screen, phone or
+              computer). Later we ask you to confirm, with an optional rating and comment; a No removes it. Recipes show
+              how often they were cooked and their average rating as totals only, and your household sees how often
+              you cooked them. This is kept until you or the recipe are deleted.
+            </p>
+          </section>
+
+          <section>
             <h2 className="font-semibold text-base mb-2">Households</h2>
             <p>
               Each account belongs to a household (to begin with, a household of just you). Your shopping list, the
               recipes you pick and the quantities you adjust belong to your household, so everyone in it sees the same
-              list.
+              list. The same goes for this week&apos;s recipes: the recipes, servings and swaps saved when your list is
+              sent to Albert Heijn or when someone saves them, kept until the next save.
             </p>
           </section>
 
@@ -69,7 +85,8 @@ export default function PrivacyPolicy() {
               You can invite someone by email. We store their email address, who invited them and when, so they can
               sign in; an invite that isn't used within 30 days, or that you take back, is deleted. When they sign in,
               you become friends. You can also ask someone who already uses the app to be your friend, and remove a
-              friend at any time. Friends can share a recipe with you, with a short note; a share includes only the
+              friend at any time. Other people using the app can find you by your name to send you a friend request;
+              you can turn this off in Settings (Privacy), and they can then only add you by your email. Friends can share a recipe with you, with a short note; a share includes only the
               recipe and its PDF, never your shopping list, staples or Albert Heijn data. Shares are deleted when the
               sender or recipient deletes them or their account.
             </p>
@@ -80,6 +97,12 @@ export default function PrivacyPolicy() {
               they were added, until the group is deleted or you leave it or delete your account. Comments you post
               on a recipe in a group are seen only by that group&apos;s members; they stay in the group if you leave it,
               and are deleted when you or the group&apos;s creator delete them, or with the group or your account.
+            </p>
+            <p className="mt-2">
+              Comments you post for <strong>Everyone</strong> on a recipe are seen by everyone who uses the app, with
+              your name. You, the person who added the recipe, or an admin can delete them; they are also deleted with
+              the recipe or your account. The person who added a recipe sees new comments on it as alerts on their
+              Social tab; we only store when they last looked at their alerts.
             </p>
           </section>
 
@@ -94,9 +117,14 @@ export default function PrivacyPolicy() {
               photos shared with that group become visible only to you.
             </p>
             <p className="mt-2">
-              After you add a photo, its small copy is sent to Google&apos;s Gemini API to suggest up to 3 dishes it
-              could be (only the food is asked about; nothing about you or the place is sent). Only you see the
-              suggestions. Others see a dish only after you pick one or type your own, and you can change or remove it.
+              After you add a photo, its small copy and the name of its place (for example &quot;Bangkok, Thailand&quot;;
+              never the exact location) are sent to Google&apos;s Gemini API to suggest up to 3 dishes it could be (only
+              the food is asked about; nothing about you is sent). Only you see the suggestions. The most likely one is
+              shown on the photo as an &quot;AI estimate&quot; to whoever can see the photo, until you keep it, replace it
+              with another or your own, or remove it. When you ask for recipes for a photo&apos;s dish, only the dish
+              (name, cuisine, country) is sent to Gemini, which searches Google for recipe pages; Google keeps that
+              search for up to 30 days to build the results. The results are shown to you and not stored. A recipe you
+              add for a photo is linked to it, and whoever can see the photo sees that link.
             </p>
             <p className="mt-2">
               The place is the nearest city unless you choose an exact spot (for example a restaurant). To find the
@@ -117,8 +145,9 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="font-semibold text-base mb-2">Albert Heijn link (optional)</h2>
             <p>
-              If Albert Heijn linking is switched on for your household, you can choose to link your AH account on
-              the Automated ordering tab. The app then stores an <strong>encrypted AH login token</strong>, when it was linked and when it
+              Your household&apos;s owner can switch on Albert Heijn on the Automated ordering tab (we record who did
+              and when, and when your household first opened the weekly preview). You can then choose to link your
+              AH account there. The app then stores an <strong>encrypted AH login token</strong>, when it was linked and when it
               was last used. We never see or store your AH password: you log in on Albert Heijn's own page.
             </p>
             <p className="mt-2">

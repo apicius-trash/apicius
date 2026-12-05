@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Loader2, MapPin, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, BookOpen, Loader2, MapPin, X } from 'lucide-react'
 import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -9,8 +9,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useGroups } from '@/hooks/useGroups'
 import { useTheme } from '@/hooks/useTheme'
 import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
-import { filterMapPhotos, mapBounds, mapFilterOptions, photosAt, placePoints } from '@/lib/foodMap'
+import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
+import DishSection, { AiBadge } from '@/components/DishSection'
+import FindRecipesSection from '@/components/FindRecipesSection'
+import { photoRecipes } from '@/hooks/useFoodPhotos'
 
 // The food map (docs/adr/0012, F2): food photos with a place that I may see, on a world map.
 // Map: MapLibre GL with Protomaps tiles (hosted API, key in VITE_PROTOMAPS_KEY, restricted
@@ -102,7 +105,7 @@ function PlacePanel({ photos, onOpen, onClose }) {
               {urls[p.thumb_path]
                 ? <img src={urls[p.thumb_path]} alt="" className="aspect-square w-full rounded-lg object-cover" />
                 : <span className="block aspect-square w-full rounded-lg bg-muted" />}
-              {p.dish_name && <span className="mt-1 block truncate text-[12px] font-semibold">{p.dish_name}</span>}
+              {p.dish_name && <span className="mt-1 block truncate text-[12px] font-semibold">{p.dish_from === 'ai' ? '✨ ' : ''}{p.dish_name}</span>}
               <span className={p.dish_name ? 'block truncate text-[11px]' : 'mt-1 block truncate text-[12px] font-medium'}>{p.owner_name}</span>
               {p.taken_on && <span className="block text-[11px] text-muted-foreground">{p.taken_on}</span>}
             </button>
@@ -113,15 +116,22 @@ function PlacePanel({ photos, onOpen, onClose }) {
   )
 }
 
-function PhotoSheet({ photo, onClose }) {
+// mine: the photo is the viewer's own; then the sheet has the same Dish (Keep / Replace) and
+// Recipes sections as the photo sheet on the Social tab, and onChanged reloads the map.
+function PhotoSheet({ photo, onClose, mine = false, onChanged }) {
+  const navigate = useNavigate()
   const [url, setUrl] = useState(null)
+  const [recipes, setRecipes] = useState([]) // linked recipes I may see (F4)
   useEffect(() => {
-    setUrl(null)
+    setUrl(null); setRecipes([])
     if (!photo) return undefined
     let live = true
     signedUrls([photo.photo_path]).then(u => { if (live) setUrl(u[photo.photo_path] ?? null) })
+    photoRecipes(photo.id).then(rows => { if (live) setRecipes(rows.filter(r => r.recipe.status === 'ready')) })
     return () => { live = false }
-  }, [photo])
+    // Only a different photo reloads; the same photo refreshed (a dish saved) keeps its picture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo?.id])
   return (
     <Sheet open={Boolean(photo)} onOpenChange={(open) => { if (!open) onClose() }}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
@@ -134,11 +144,35 @@ function PhotoSheet({ photo, onClose }) {
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-3 px-4 pb-6">
+              {mine ? (
+                <div className="space-y-5 pb-2">
+                  <DishSection photo={photo} onChanged={onChanged} />
+                  <FindRecipesSection photo={photo} />
+                </div>
+              ) : (
+              <>
               {photo.dish_name && (
                 <div>
-                  <p className="text-sm font-semibold">{photo.dish_name}{dishDetail(photo) && <span className="font-normal text-muted-foreground"> · {dishDetail(photo)}</span>}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                    <span>{photo.dish_name}{dishDetail(photo) && <span className="font-normal text-muted-foreground"> · {dishDetail(photo)}</span>}</span>
+                    {photo.dish_from === 'ai' && <AiBadge />}
+                  </p>
                   <a href={tasteAtlasLink(photo.dish_name)} target="_blank" rel="noreferrer" className="text-[12px] underline">Look up on TasteAtlas</a>
                 </div>
+              )}
+              {recipes.length > 0 && (
+                <ul className="space-y-1">
+                  {recipes.map(r => (
+                    <li key={r.recipe_id}>
+                      <button type="button" onClick={() => navigate('/recipes', { state: { openRecipeId: r.recipe_id } })}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium underline underline-offset-2">
+                        <BookOpen className="h-4 w-4" aria-hidden="true" /> Recipe: {r.recipe.name ?? r.recipe.filename}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              </>
               )}
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />
@@ -152,7 +186,7 @@ function PhotoSheet({ photo, onClose }) {
 }
 
 export default function FoodMap() {
-  const { me, photos, loading, error } = useFoodMap()
+  const { me, photos, loading, error, reload } = useFoodMap()
   const { groups } = useGroups()
   const { theme } = useTheme()
   const [filter, setFilter] = useState('all')
@@ -161,7 +195,8 @@ export default function FoodMap() {
   const box = useRef(null)
   const mapRef = useRef(null)
 
-  const options = useMemo(() => mapFilterOptions(groups), [groups])
+  const people = useMemo(() => mapPeople(photos, me), [photos, me])
+  const options = useMemo(() => mapFilterOptions(groups, people), [groups, people])
   const shown = useMemo(() => filterMapPhotos(photos, filter, me), [photos, filter, me])
   const points = useMemo(() => placePoints(shown), [shown])
   const atPlace = useMemo(() => (selected ? photosAt(shown, selected) : []), [shown, selected])
@@ -232,7 +267,12 @@ export default function FoodMap() {
           <PlacePanel photos={atPlace} onOpen={setOpen} onClose={() => setSelected(null)} />
         </>
       )}
-      <PhotoSheet photo={open} onClose={() => setOpen(null)} />
+      <PhotoSheet
+        photo={open && (photos.find(p => p.id === open.id) ?? open)}
+        mine={open?.owner_id === me}
+        onChanged={reload}
+        onClose={() => setOpen(null)}
+      />
     </div>
   )
 }

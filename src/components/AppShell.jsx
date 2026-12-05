@@ -3,11 +3,16 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BookOpen, Loader2, Moon, RefreshCw, ShoppingBasket, Sun, Users } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
 import ErrorBoundary from '@/components/ErrorBoundary'
+import TermsGate from '@/components/TermsGate'
+import CookCheckIn from '@/components/CookCheckIn'
 import PDFUploader from '@/components/PDFUploader'
 import { useShoppingList } from '@/hooks/useShoppingList'
 import { useTheme } from '@/hooks/useTheme'
 import { themeToggleLabel } from '@/lib/theme'
 import { useUnseenShareCount } from '@/hooks/useShares'
+import { useUnseenCommentAlertCount } from '@/hooks/useCommentAlerts'
+import { alertBadgeCount } from '@/lib/social'
+import ApiciusMark from '@/components/ApiciusMark'
 
 // The four main tabs. `short` is the phone tab-bar label, where the full
 // name doesn't fit.
@@ -30,21 +35,17 @@ export default function AppShell() {
   const { theme, toggle } = useTheme()
   const themeButton = themeToggleLabel(theme)
   const unseenShares = useUnseenShareCount()
-  // Small count on a tab: unseen shares on Social.
-  const tabBadge = (to) => (to === '/social' && unseenShares > 0 ? unseenShares : 0)
+  const unseenComments = useUnseenCommentAlertCount()
+  // Red count on the Social tab: unseen shares + new comments on my recipes.
+  const tabBadge = (to) => (to === '/social' ? alertBadgeCount(unseenShares, unseenComments) : 0)
 
   return (
     <div className="h-dvh flex flex-col bg-background text-foreground">
       <header className="shrink-0 border-b border-border bg-header text-header-foreground">
         <div className="mx-auto flex max-w-[1200px] items-center gap-2 sm:gap-3 lg:gap-4 px-4 lg:px-6 py-3">
           <Link to="/recipes" className="flex min-w-0 items-center gap-2.5 text-header-title hover:opacity-80 transition-opacity">
-            <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground">
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 11h16a8 8 0 0 1-16 0z" />
-                <path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4" />
-              </svg>
-            </span>
-            <span className="truncate font-display text-lg sm:text-[21px] font-bold">Hello Fresh Trash</span>
+            <ApiciusMark className="h-[34px] w-auto shrink-0" />
+            <span className="truncate font-display text-lg sm:text-[21px] font-bold">Apicius</span>
           </Link>
 
           <nav aria-label="Main" className="hidden lg:flex items-center gap-1 ml-2">
@@ -62,7 +63,7 @@ export default function AppShell() {
               >
                 {label}
                 {tabBadge(to) > 0 && (
-                  <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-badge px-1 text-xs font-bold text-badge-foreground" aria-label={`${tabBadge(to)} new`}>
+                  <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white" aria-label={`${tabBadge(to)} new`}>
                     {tabBadge(to)}
                   </span>
                 )}
@@ -108,7 +109,12 @@ export default function AppShell() {
               </div>
             }
           >
-            <Outlet context={{ shoppingList, refreshKey }} />
+            {/* Asks once for the current terms of use before the app can be used. */}
+            <TermsGate>
+              <Outlet context={{ shoppingList, refreshKey }} />
+              {/* "It looks like you cooked X" (ADR 0014): asks about possible cooks, on every page. */}
+              <CookCheckIn />
+            </TermsGate>
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -129,7 +135,7 @@ export default function AppShell() {
                 <span className={`relative flex h-7 w-12 items-center justify-center rounded-full ${isActive ? 'bg-primary/15' : ''}`}>
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   {tabBadge(to) > 0 && (
-                    <span className="absolute -right-0.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-badge px-1 text-[10px] font-bold text-badge-foreground" aria-label={`${tabBadge(to)} new`}>
+                    <span className="absolute -right-0.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white" aria-label={`${tabBadge(to)} new`}>
                       {tabBadge(to)}
                     </span>
                   )}

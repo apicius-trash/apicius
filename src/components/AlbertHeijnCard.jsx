@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAhLink } from '@/hooks/useAhLink'
 import { AH_LOGIN_URL, checkPastedLink, formatLinkDate, linkStatusView } from '@/lib/ahLink'
+import { ahSwitchView } from '@/lib/ahOptIn'
 
 // Link / unlink an Albert Heijn account (shown on the Automated ordering tab).
 const TONES = {
@@ -16,8 +17,11 @@ const TONES = {
 }
 
 export default function AlbertHeijnCard() {
-  const { ahEnabled, status, loading, busy, error, link, unlink } = useAhLink()
+  const { ahEnabled, role, status, loading, busy, error, link, unlink, setSwitch } = useAhLink()
   const [pasted, setPasted] = useState('')
+  const [understood, setUnderstood] = useState(false)
+  const [confirmOff, setConfirmOff] = useState(false)
+  const switchView = ahSwitchView({ role, ahEnabled })
   const [confirmUnlink, setConfirmUnlink] = useState(false)
   const view = linkStatusView(status, { ahEnabled })
   const check = checkPastedLink(pasted)
@@ -60,6 +64,31 @@ export default function AlbertHeijnCard() {
         ) : (
           <>
             <p className="text-muted-foreground">{view.description}</p>
+
+            {switchView.show === 'switch_on' && (
+              <div className="space-y-3 rounded-md border border-border p-4">
+                <p className="font-medium">Switch on Albert Heijn for your household</p>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>You link your AH account here; the app keeps an encrypted login token, never your password.</li>
+                  <li>The app adds your staples and this week&apos;s recipes to your AH shopping list, only when you press Send. It never removes items, orders or pays.</li>
+                  <li>This app is not made by or connected with Albert Heijn, which can change or stop its service at any time.</li>
+                  <li>You can switch it off and unlink at any time.</li>
+                </ul>
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-1 h-4 w-4" />
+                  <span>I understand, and I&apos;m the one who manages our AH account.</span>
+                </label>
+                <Button type="button" onClick={() => setSwitch(true, true)} disabled={!understood || busy}>
+                  {busy && <Loader2 className="h-4 w-4 animate-spin" />} Switch on Albert Heijn
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  See the <Link to="/terms" className="underline">terms of use</Link> and <Link to="/privacy" className="underline">privacy policy</Link>.
+                </p>
+              </div>
+            )}
+            {switchView.show === 'ask_owner' && (
+              <p className="text-muted-foreground">Ask your household&apos;s owner to switch it on here.</p>
+            )}
             {view.state === 'linked' && (
               <p>Linked since {linkedAt ?? 'unknown'}{lastUsed ? `, last used ${lastUsed}` : ''}.</p>
             )}
@@ -94,7 +123,7 @@ export default function AlbertHeijnCard() {
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />} Link Albert Heijn
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  By linking, you allow Hello Fresh Trash to add items to your AH shopping list for your household. We store an
+                  By linking, you allow Apicius to add items to your AH shopping list for your household. We store an
                   encrypted login token, never your AH password, and you can unlink at any time. See the{' '}
                   <Link to="/privacy" className="underline">privacy policy</Link>.
                 </p>
@@ -110,6 +139,17 @@ export default function AlbertHeijnCard() {
                   <Button type="button" variant="ghost" onClick={() => setConfirmUnlink(false)}>Cancel</Button>
                 )}
                 <p className="w-full text-xs text-muted-foreground">Unlinking deletes the saved login straight away. Items already on your AH list stay there.</p>
+              </div>
+            )}
+
+            {switchView.show === 'switch_off' && (
+              <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+                <Button type="button" variant={confirmOff ? 'destructive' : 'ghost'} size="sm" disabled={busy}
+                  onClick={() => (confirmOff ? setSwitch(false) : setConfirmOff(true))}>
+                  {confirmOff ? 'Click again to switch off' : 'Switch off Albert Heijn'}
+                </Button>
+                {confirmOff && <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmOff(false)}>Cancel</Button>}
+                <p className="w-full text-xs text-muted-foreground">Hides the AH screens and stops sending for your household. Your link stays until you unlink it.</p>
               </div>
             )}
 

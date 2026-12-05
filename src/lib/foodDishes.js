@@ -66,3 +66,13 @@ export function photosNeedingDishes(photos, suggestedIds) {
   const done = new Set(suggestedIds ?? [])
   return (photos ?? []).filter(p => !tidy(p?.dish_name) && !done.has(p.id)).map(p => p.id)
 }
+
+/** The dish was tagged automatically from Gemini's top suggestion and not yet kept or replaced. */
+export function isAiDish(photo) {
+  return Boolean(tidy(photo?.dish_name)) && photo?.dish_from === 'ai'
+}
+
+/** Arguments for set_food_photo_dish that keep the AI estimate as the owner's own pick. */
+export function keepDishArgs(photo) {
+  return setDishArgs(photo.id, { name: photo.dish_name, cuisine: photo.dish_cuisine, country: photo.dish_country }, 'suggestion')
+}

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   dishLabel, dishDetail, setDishArgs, clearDishArgs, ownDishError, dishErrorMessage, tasteAtlasLink, isChosen,
-  photosNeedingDishes,
+  photosNeedingDishes, isAiDish, keepDishArgs,
 } from '../lib/foodDishes'
 import { tasteAtlasLink as serverLink } from '../../supabase/functions/_shared/dishes.ts'
 
@@ -99,5 +99,19 @@ describe('photosNeedingDishes', () => {
   it('handles nothing', () => {
     expect(photosNeedingDishes([], new Set())).toEqual([])
     expect(photosNeedingDishes(undefined, undefined)).toEqual([])
+  })
+})
+
+describe('AI estimates (F3 auto-tag)', () => {
+  it('knows an AI-estimated dish', () => {
+    expect(isAiDish({ dish_name: 'Pad Thai', dish_from: 'ai' })).toBe(true)
+    expect(isAiDish({ dish_name: 'Pad Thai', dish_from: 'suggestion' })).toBe(false)
+    expect(isAiDish({ dish_name: 'Pad Thai', dish_from: 'own' })).toBe(false)
+    expect(isAiDish({ dish_name: null, dish_from: null })).toBe(false)
+    expect(isAiDish(null)).toBe(false)
+  })
+  it('keeps an AI estimate as the owner’s pick', () => {
+    expect(keepDishArgs({ id, dish_name: 'Pad Thai', dish_cuisine: 'Thai', dish_country: 'Thailand', dish_from: 'ai' }))
+      .toEqual({ p_photo: id, p_name: 'Pad Thai', p_cuisine: 'Thai', p_country: 'Thailand', p_from: 'suggestion' })
   })
 })

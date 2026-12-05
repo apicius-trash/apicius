@@ -13,6 +13,16 @@ Reply with JSON only, exactly in this shape:
 {"not_food": false, "dishes": [{"name": "dish name in English, as it is commonly known (e.g. Pad Thai, Bitterballen)", "cuisine": "the cuisine, e.g. Thai", "country": "the country the dish comes from, in English", "confidence": a number from 0 to 1}]}
 If there is no food or drink in the photo, reply {"not_food": true, "dishes": []}.`
 
+/**
+ * The prompt with the photo's place as a hint (F3 auto-tag, 1 Dec 2026): only the place name
+ * already on the photo ("Bangkok, Thailand"), never coordinates. One line, no quotes, ≤120 chars.
+ */
+export function dishPrompt(place: string | null | undefined): string {
+  const p = (typeof place === 'string' ? place : '').replace(/["\u201c\u201d]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)
+  if (!p) return DISH_PROMPT
+  return `${DISH_PROMPT}\nHint: taken in or near ${p}. Use it only to tell apart dishes that look alike.`
+}
+
 export type Dish = { name: string; cuisine: string | null; country: string | null; confidence: number | null }
 
 const tidy = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '')

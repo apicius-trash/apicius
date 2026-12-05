@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { BookOpen, ExternalLink, Link2, Loader2, Search, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { checkRecipeUrl } from '../../supabase/functions/_shared/recipeLink.ts'
+import { findRecipes, importRecipeForPhoto, photoRecipes, unlinkPhotoRecipe } from '@/hooks/useFoodPhotos'
+
+// Recipes for one of my food photos' dish (docs/adr/0012 point 7, F4). "Find recipes" shows up to
+// 3 pages from Google (with Google's Search Suggestions, as the Gemini API terms require); nothing
+// is stored and the app never opens them itself. I open one, copy its address and paste it
+// below: that runs the normal link import, and the new recipe is linked to this photo.
+export default function FindRecipesSection({ photo }) {
+  const navigate = useNavigate()
+  const [linked, setLinked] = useState(null)
+  const [found, setFound] = useState(null) // { pages, suggestionsHtml }
+  const [searching, setSearching] = useState(false)
+  const [text, setText] = useState('')
+  const [adding, setAdding] = useState(false)
+  const check = text.trim() ? checkRecipeUrl(text) : null
+
+  useEffect(() => {
+    setFound(null); setText(''); setLinked(null)
+    let live = true
+    photoRecipes(photo.id).then(rows => { if (live) setLinked(rows) })
+    return () => { live = false }
+  }, [photo.id])
+
+  async function search() {
+    setSearching(true)
+    const result = await findRecipes(photo.id)
+    setSearching(false)
+    if (result.message) { toast.error(result.message); return }
+    setFound(result)
+  }
+
+  async function add(e) {
+    e.preventDefault()
+    if (!check?.ok) return
+    setAdding(true)
+    const { message } = await importRecipeForPhoto(photo.id, check.url)
+    setAdding(false)
+    if (message) { toast.error(message); return }
+    toast.success('Reading the recipe… it appears in your recipes in about a minute.')
+    setText('')
+    setLinked(await photoRecipes(photo.id))
+  }
+
+  async function unlink(recipeId) {
+    const { message } = await unlinkPhotoRecipe(photo.id, recipeId)
+    if (message) { toast.error(message); return }
+    setLinked(list => (list ?? []).filter(r => r.recipe_id !== recipeId))
+  }
+
+  if (!photo.dish_name) return null
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold">Recipes for {photo.dish_name}</h3>
+
+      {linked?.length > 0 && (
+        <ul className="space-y-1">
+          {linked.map(r => (
+            <li key={r.recipe_id} className="flex items-center gap-2 text-sm">
+              <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <button type="button" className="min-w-0 truncate text-left font-medium underline underline-offset-2"
+                onClick={() => navigate('/recipes', { state: { openRecipeId: r.recipe_id } })}>
+                {r.recipe?.name ?? (r.recipe?.status === 'ready' ? r.recipe?.filename : 'Reading the recipe…')}
+              </button>
+              <button type="button" aria-label="Unlink this recipe from the photo" onClick={() => unlink(r.recipe_id)}
+                className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Button type="button" size="sm" variant="outline" onClick={search} disabled={searching}>
+        {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+        {found ? 'Search again' : 'Find recipes for this dish'}
+      </Button>
+
+      {found && (
+        <div className="space-y-2 rounded-[14px] border border-border p-3">
+          <ul className="space-y-1.5">
+            {found.pages.map(p => (
+              <li key={p.url}>
+                <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2">
+                  {p.title} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+          {found.suggestionsHtml && (
+            // Google's Search Suggestions, shown as Google sent them; sandboxed (no scripts),
+            // links open in a new tab.
+            <iframe
+              title="Google Search Suggestions"
+              srcDoc={`<base target="_blank">${found.suggestionsHtml}`}
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              className="h-20 w-full rounded-lg border-0 bg-white"
+            />
+          )}
+          <p className="text-[12px] text-muted-foreground">Results from Google Search. Open one, and if you like it, copy its address and paste it below.</p>
+        </div>
+      )}
+
+      <form onSubmit={add} className="space-y-1">
+        <label htmlFor={`recipe-link-${photo.id}`} className="text-[12px] text-muted-foreground">Add a recipe for this photo by pasting its link</label>
+        <div className="flex gap-2">
+          <Input id={`recipe-link-${photo.id}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="https://…" inputMode="url" />
+          <Button type="submit" size="sm" disabled={adding || !check?.ok} className="h-10 rounded-full px-4">
+            {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Add
+          </Button>
+        </div>
+        {check && !check.ok && <p className="text-[12px] text-destructive">{check.message}</p>}
+      </form>
+    </section>
+  )
+}

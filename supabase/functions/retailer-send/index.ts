@@ -8,7 +8,8 @@
 // doesn't trust it: _shared/retailer/sendPlan.ts checks every field, and the AH list is read
 // again here so only writes that add something are sent (never removes or lowers). Only the
 // household owner of a household with ah_enabled AND send_enabled may send, one send at a
-// time. Every send is recorded in public.household_weekly_runs / household_run_lines.
+// time. Every send is recorded in public.household_weekly_runs / household_run_lines, and a
+// send that reaches AH saves the list's recipes as this week's (household_week_recipes).
 //
 // Uses the household's linked account (token refreshed single-flight, never stored or
 // returned). On preview and local the fake adapter answers (_shared/retailer/index.ts), so a
@@ -128,6 +129,17 @@ Deno.serve(async (req) => {
           WHERE id = ${runId}`
       }),
     }, { userId: user.id, body })
+    // This week's recipes (1 Dec 2026): a send that reached AH saves the list's recipes, with
+    // their servings and swaps, for the household. A failure here doesn't undo the send.
+    if (result.status !== 'failed') {
+      try {
+        await sql`
+          SELECT private.save_week_recipes(r.household_id, 'ah_send', r.started_by)
+          FROM public.household_weekly_runs r WHERE r.id = ${result.runId}`
+      } catch (err) {
+        console.error(`retailer-send: saving this week's recipes failed — ${(err as Error)?.message}`)
+      }
+    }
     const counts = result.lines.reduce((c: Record<string, number>, l) => ({ ...c, [l.outcome]: (c[l.outcome] ?? 0) + 1 }), {})
     console.log(`retailer-send: run ${result.runId} ${result.status} ${JSON.stringify(counts)}, ${result.staplesUpdated} staples updated`)
     return json(200, result)

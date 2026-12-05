@@ -4,6 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/hooks/useTheme'
 import FoodPhotoSettingsCard from '@/components/FoodPhotoSettingsCard'
+import CookTuningCard from '@/components/CookTuningCard'
+import PrivacyCard from '@/components/PrivacyCard'
+import { useAuth } from '@/context/AuthContext'
 
 function AppearanceCard() {
   const { theme, setTheme } = useTheme()
@@ -29,6 +32,7 @@ function AppearanceCard() {
 }
 
 export default function Settings() {
+  const { isAdmin } = useAuth()
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">
       <div>
@@ -39,6 +43,8 @@ export default function Settings() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       <AppearanceCard />
       <FoodPhotoSettingsCard />
+      <PrivacyCard />
+      {isAdmin && <CookTuningCard />}
       <p className="text-sm text-muted-foreground">
         Albert Heijn linking has moved to the <Link to="/ordering" className="underline">Automated ordering</Link> tab.
       </p>

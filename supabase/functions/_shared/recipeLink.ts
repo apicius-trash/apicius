@@ -42,6 +42,12 @@ export function checkRecipeUrl(raw: unknown): UrlCheck {
     return { ok: false, message: BAD_LINK }
   }
 
+  // A Google search result link (find-recipes, docs/adr/0012 point 7): the app never fetches
+  // these, so the recipe page's own address is needed.
+  if (host === 'vertexaisearch.cloud.google.com') {
+    return { ok: false, message: "That's a Google search link. Open the recipe, then copy the page's own address." }
+  }
+
   url.hash = ''
   const params = new URLSearchParams(url.search)
   for (const key of [...params.keys()]) {
@@ -270,8 +276,19 @@ export function helloFreshStepImages(html: string, pageUrl: string): (string | n
 
 export const PAGE_PHOTOS_MAX = 6
 const PHOTO_EXT = /\.(jpe?g|png|webp)$/i
-const NOT_A_PHOTO = /logo|avatar|author|gravatar|icon|badge|sprite|emoji|headshot|profile/i
+// Words in a file name, alt text or class that mean site chrome, not the dish: logos, people,
+// icons, share and social buttons, app-store badges, ads and gallery controls (4 Dec 2026, after
+// supichka.com's Facebook button and App Store badges showed up). "ad(s)" and "share" only as
+// whole words, so "salad" or "shared-plates" still pass.
+const NOT_A_PHOTO = new RegExp([
+  'logo', 'avatar', 'author', 'gravatar', 'icon', 'badge', 'sprite', 'emoji', 'headshot', 'profile',
+  'facebook', 'pinterest', 'pinit', 'instagram', 'twitter', 'whatsapp', 'social', 'banner', 'button',
+  'app-?store', 'google-?play', 'download', 'available', 'magnifier', 'arrow', 'print', 'sponsor',
+  '(?:^|[^a-z])(?:ads?|share)(?:[^a-z]|$)',
+].join('|'), 'i')
 const SIZE_SUFFIX = /-(\d+)x(\d+)(?=\.[a-z0-9]+$)/i
+// A size written into the file name, also with underscores: "fit_92_80.jpg", "photo_240x163.jpg".
+const NAME_SIZE = /[-_](\d{2,4})[x_](\d{2,4})(?=\.[a-z0-9]+$)/i
 
 function imgAttributes(tag: string): Record<string, string> {
   const attrs: Record<string, string> = {}
@@ -288,7 +305,8 @@ function photoKey(url: URL): string {
 
 /**
  * The photos in the post (its <article>, else the whole page), in page order, at most
- * PAGE_PHOTOS_MAX: https JPG/PNG/WebP only; no logos, author photos, icons, small images
+ * PAGE_PHOTOS_MAX: https JPG/PNG/WebP only; no logos, author photos, icons, share/social buttons,
+ * app badges, ads, small images
  * or small thumbnails; one per photo whatever its size; none of the exclude photos (the cover).
  */
 export function pagePhotos(html: string, pageUrl: string, exclude: string[] = []): string[] {
@@ -309,7 +327,7 @@ export function pagePhotos(html: string, pageUrl: string, exclude: string[] = []
     if (NOT_A_PHOTO.test(`${file} ${a.alt ?? ''} ${a.class ?? ''}`)) continue
     const w = Number(a.width), h = Number(a.height)
     if ((w > 0 || h > 0) && Math.max(w || 0, h || 0) < 300) continue
-    const size = file.match(SIZE_SUFFIX)
+    const size = file.match(SIZE_SUFFIX) ?? file.match(NAME_SIZE)
     if (size && Math.max(Number(size[1]), Number(size[2])) < 500) continue
     const key = photoKey(url)
     if (seen.has(key)) continue

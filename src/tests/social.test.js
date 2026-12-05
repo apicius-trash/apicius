@@ -5,6 +5,9 @@ import {
   GROUP_LIMITS, checkGroupName, friendsToAdd, shareRecipients, SHARE_RECIPIENTS_MAX,
   buildGroupFeed, GROUP_FEED,
   COMMENT_MAX, checkComment, commentPreview,
+  EVERYONE, commentThreadOptions, canDeleteComment,
+  commentAlertText, alertBadgeCount,
+  friendButtonView, friendshipAfterRequest, addFriendInput,
 } from '@/lib/social'
 
 // The rules the Social tab shows before calling the database functions, which enforce
@@ -128,12 +131,12 @@ describe('inviteMessage', () => {
   }
 
   it('names the inviter in the subject', () => {
-    expect(inviteMessage(args).subject).toBe('Chris invited you to Hello Fresh Trash')
+    expect(inviteMessage(args).subject).toBe('Chris invited you to Apicius')
   })
 
   it('falls back to "A friend" when the inviter has no name', () => {
-    expect(inviteMessage({ ...args, inviterName: '  ' }).subject).toBe('A friend invited you to Hello Fresh Trash')
-    expect(inviteMessage({ ...args, inviterName: null }).subject).toBe('A friend invited you to Hello Fresh Trash')
+    expect(inviteMessage({ ...args, inviterName: '  ' }).subject).toBe('A friend invited you to Apicius')
+    expect(inviteMessage({ ...args, inviterName: null }).subject).toBe('A friend invited you to Apicius')
   })
 
   it('gives the app link, the address to sign in with, and the expiry date', () => {
@@ -379,5 +382,106 @@ describe('socialErrorMessage for comments', () => {
     expect(socialErrorMessage('invalid_comment')).toMatch(/500 characters/)
     expect(socialErrorMessage('comment_limit')).toMatch(/30 comments/)
     expect(socialErrorMessage('not_group_member')).toMatch(/groups you are in/)
+  })
+})
+
+describe('commentThreadOptions (public comments, 4 Dec)', () => {
+  it('puts Everyone first, then my groups', () => {
+    expect(commentThreadOptions([{ id: 'g1', name: 'Family' }, { id: 'g2', name: 'Climbing' }])).toEqual([
+      { value: EVERYONE, label: 'Everyone' },
+      { value: 'g1', label: 'Family' },
+      { value: 'g2', label: 'Climbing' },
+    ])
+  })
+  it('is only Everyone without groups', () => {
+    expect(commentThreadOptions([])).toEqual([{ value: EVERYONE, label: 'Everyone' }])
+    expect(commentThreadOptions(undefined)).toEqual([{ value: EVERYONE, label: 'Everyone' }])
+  })
+})
+
+describe('canDeleteComment', () => {
+  const me = 'u1'
+  it('lets the author delete their own comment anywhere', () => {
+    expect(canDeleteComment({ author: me }, { me, thread: EVERYONE })).toBe(true)
+    expect(canDeleteComment({ author: me }, { me, thread: 'g1', groupCreator: 'u9' })).toBe(true)
+  })
+  it("lets the recipe's uploader, or an admin, remove a public comment", () => {
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: EVERYONE, uploader: me })).toBe(true)
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: EVERYONE, isAdmin: true })).toBe(true)
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: EVERYONE, uploader: 'u3' })).toBe(false)
+  })
+  it("lets the group's creator remove a group comment, but not the uploader", () => {
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: 'g1', groupCreator: me })).toBe(true)
+    expect(canDeleteComment({ author: 'u2' }, { me, thread: 'g1', groupCreator: 'u9', uploader: me })).toBe(false)
+  })
+  it('lets nobody delete when signed out', () => {
+    expect(canDeleteComment({ author: 'u2' }, { me: null, thread: EVERYONE, uploader: null })).toBe(false)
+  })
+})
+
+describe('commentAlertText (comment alerts, 4 Dec)', () => {
+  it('says who commented on which recipe, with the start of the comment', () => {
+    expect(commentAlertText({ author_name: 'Anna', recipe_name: 'Lentil stew', body: 'Made it tonight!\nSo good.', group_name: null }))
+      .toEqual({ title: 'Anna commented on Lentil stew', preview: 'Made it tonight!', where: 'Everyone' })
+  })
+  it('names the group for a group comment', () => {
+    expect(commentAlertText({ author_name: 'Anna', recipe_name: 'Lentil stew', body: 'Yum', group_name: 'Family' }).where).toBe('Family')
+  })
+  it('fills in missing names', () => {
+    expect(commentAlertText({ author_name: null, recipe_name: null, body: 'Hi' }).title).toBe('Someone commented on your recipe')
+  })
+})
+
+describe('alertBadgeCount', () => {
+  it('adds unseen shares and comment alerts', () => {
+    expect(alertBadgeCount(2, 3)).toBe(5)
+  })
+  it('treats missing counts as 0 and caps the label at 99', () => {
+    expect(alertBadgeCount(undefined, null)).toBe(0)
+    expect(alertBadgeCount(80, 40)).toBe(99)
+  })
+})
+
+describe('friendButtonView (friend request from a recipe, 4 Dec)', () => {
+  it('offers Add friend to someone you are not connected with', () => {
+    expect(friendButtonView('none')).toEqual({ show: true, label: 'Add friend', action: 'request', disabled: false })
+  })
+  it('lets you accept when they asked first', () => {
+    expect(friendButtonView('incoming')).toEqual({ show: true, label: 'Accept friend request', action: 'request', disabled: false })
+  })
+  it('shows a sent request and an existing friendship without an action', () => {
+    expect(friendButtonView('requested')).toEqual({ show: true, label: 'Request sent', action: null, disabled: true })
+    expect(friendButtonView('friends')).toEqual({ show: true, label: 'Friends', action: null, disabled: true })
+  })
+  it('shows nothing for yourself, or while unknown', () => {
+    expect(friendButtonView('self').show).toBe(false)
+    expect(friendButtonView(null).show).toBe(false)
+    expect(friendButtonView('something else').show).toBe(false)
+  })
+})
+
+describe('friendshipAfterRequest', () => {
+  it('turns the answer of request_friend_user into the new state', () => {
+    expect(friendshipAfterRequest('requested')).toBe('requested')
+    expect(friendshipAfterRequest('friends')).toBe('friends')
+    expect(friendshipAfterRequest('already_friends')).toBe('friends')
+  })
+})
+
+describe('addFriendInput (find people by name or email)', () => {
+  it('treats anything with @ as an email', () => {
+    expect(addFriendInput('  Anna@Example.com ')).toEqual({ kind: 'email', email: 'anna@example.com' })
+    expect(addFriendInput('anna@')).toEqual({ kind: 'invalid', message: 'Enter an email address, like name@example.com.' })
+  })
+  it('treats the rest as a name, tidied', () => {
+    expect(addFriendInput('  maria   van  dijk ')).toEqual({ kind: 'name', query: 'maria van dijk' })
+  })
+  it('needs at least 2 letters for a name', () => {
+    expect(addFriendInput(' a ')).toEqual({ kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' })
+    expect(addFriendInput('')).toEqual({ kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' })
+    expect(addFriendInput(null)).toEqual({ kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' })
+  })
+  it('cuts a very long name to 50 characters', () => {
+    expect(addFriendInput('x'.repeat(80)).query).toHaveLength(50)
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Check, FileText, X, RotateCcw, Minus, Plus, Copy, Trash2, Scale, Pencil } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, CalendarCheck, Check, FileText, Loader2, X, RotateCcw, Minus, Plus, Copy, Trash2, Scale, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -10,6 +10,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { supabase } from '@/lib/supabase'
+import { saveWeekRecipes } from '@/hooks/useWeekRecipes'
 import { useAuth } from '@/context/AuthContext'
 import { mergeIngredients } from '@/lib/ingredientMerge'
 import { matchSummary } from '@/lib/ingredientMappings'
@@ -127,6 +128,27 @@ function IngredientScaleControl({ ingredients, baseServings, onApply }) {
         <X className="h-4 w-4" />
       </button>
     </div>
+  )
+}
+
+// Saves the list's recipes (servings and swaps included) as this week's recipes, for the
+// household; sending to AH does the same by itself.
+function SaveWeekButton() {
+  const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
+  async function save() {
+    setBusy(true)
+    const { count, message } = await saveWeekRecipes()
+    setBusy(false)
+    if (message) toast.error(message)
+    else toast.success(`Saved ${count} recipe${count === 1 ? '' : 's'} as this week's recipes.`, {
+      action: { label: 'Open', onClick: () => navigate('/recipes', { state: { tab: 'week' } }) },
+    })
+  }
+  return (
+    <Button type="button" variant="outline" onClick={save} disabled={busy} className="h-10 self-start rounded-full px-4 font-semibold">
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarCheck className="h-4 w-4" />} Save as this week&apos;s recipes
+    </Button>
   )
 }
 
@@ -454,6 +476,7 @@ export default function ShoppingListPanel({ shoppingList }) {
           <h2 className="text-2xl font-bold">Recipes · {recipeSelections.length}</h2>
           <Link to="/recipes" className="text-sm font-semibold text-primary-text hover:underline">Add more</Link>
         </div>
+        {hasRecipes && <SaveWeekButton />}
         {!hasRecipes ? (
           <div className="rounded-[18px] border border-dashed border-input bg-card px-6 py-10 text-center text-sm text-muted-foreground">
             Pick recipes with the basket button on the Recipes tab.

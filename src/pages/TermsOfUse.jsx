@@ -1,0 +1,104 @@
+import { Link } from 'react-router-dom'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { TERMS_VERSION } from '@/lib/terms'
+
+// Terms of use (3 Dec 2026). When this text changes, change TERMS_VERSION in src/lib/terms.js
+// to the date of the change: everyone is then asked to accept again.
+export default function TermsOfUse() {
+  return (
+    <div className="min-h-screen bg-background p-6 max-w-2xl mx-auto">
+      <div className="mb-6">
+        <Button variant="ghost" asChild>
+          <Link to="/">← Back</Link>
+        </Button>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">Terms of use</CardTitle>
+          <p className="text-sm text-muted-foreground">Last updated: {TERMS_VERSION}</p>
+        </CardHeader>
+        <CardContent className="space-y-6 text-sm text-foreground leading-relaxed">
+          <section>
+            <h2 className="font-semibold text-base mb-2">What Apicius is</h2>
+            <p>
+              A free, non-commercial recipe app run by two friends for friends. You can collect recipes from PDF recipe
+              cards, recipe web pages and photos of cookbook pages; plan the week and get one shopping list; optionally
+              send that list to your Albert Heijn account; and share recipes, comments and food photos with friends and
+              groups.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">Who sees what you add</h2>
+            <p>
+              The recipe catalogue is shared: every recipe you add, with its PDF, cover, cookbook page photos and
+              comments, can be seen by everyone who uses the app. Food photos are seen only by the people you choose
+              (friends, a group, or only you). Your shopping list, staples and Albert Heijn link belong to your
+              household.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">Only upload what you may share</h2>
+            <p>Because the catalogue is shared, only add material you have the right to share with the other users. Do not upload:</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>copyrighted material you are not allowed to share, such as scans of whole cookbooks or magazines, recipes from paid services, or other people&apos;s photos;</li>
+              <li>more of a cookbook than the page or two of a recipe you cook, and always with the book&apos;s title so it is credited;</li>
+              <li>photos of other people without their permission, or anyone else&apos;s personal details;</li>
+              <li>anything illegal, hateful or offensive.</li>
+            </ul>
+            <p className="mt-2">
+              Recipes added from a link always point back to the original page. Recipe cards from meal-kit boxes you
+              received are fine to add for your own cooking.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">If something of yours is here</h2>
+            <p>
+              If you think something in the app uses your work without permission, email us (below) with a link or the
+              recipe name and we will take it down. We may remove any content, or an account, that breaks these terms.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">AI features</h2>
+            <p>
+              Google&apos;s Gemini reads your uploads and suggests nutrition values, protein swaps, dishes and recipes.
+              These can be wrong. Check ingredients, allergens and cooking times yourself before you rely on them.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">Albert Heijn</h2>
+            <p>
+              Linking Albert Heijn is optional. This app is not made by or connected with Albert Heijn. It only adds
+              items to your AH shopping list; you check the list, choose a time slot and pay in the AH app yourself, and
+              you are responsible for what you order. AH can change or stop its service at any time, and we may switch
+              the link off.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">No guarantees</h2>
+            <p>
+              The app is provided as it is, for free, without any guarantee that it works or keeps working, and we may
+              change or stop it. How we handle your data is in the{' '}
+              <Link to="/privacy" className="underline">Privacy Policy</Link>. When these terms change, we ask you to
+              accept them again.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">Contact</h2>
+            <p>
+              <a href="mailto:chris@aps75.com" className="underline">chris@aps75.com</a> (or, as a backup,{' '}
+              <a href="mailto:trashmanss@gmail.com" className="underline">trashmanss@gmail.com</a>).
+            </p>
+          </section>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

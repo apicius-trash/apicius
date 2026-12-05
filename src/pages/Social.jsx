@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
-import { Check, Copy, FileText, Loader2, Mail, Plus, UserPlus, X } from 'lucide-react'
+import { Check, Copy, FileText, Loader2, Mail, Plus, Search, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -8,9 +8,12 @@ import { useSocial } from '@/hooks/useSocial'
 import { useGroups } from '@/hooks/useGroups'
 import GroupsCard from '@/components/GroupsCard'
 import FoodPhotosCard from '@/components/FoodPhotosCard'
+import CommentAlertsCard from '@/components/CommentAlertsCard'
 import { useSharedWithMe } from '@/hooks/useShares'
 import { useAuth } from '@/context/AuthContext'
-import { INVITE_DAYS, checkInviteEmail, inviteMessage, inviteStatus, invitesLeftToday } from '@/lib/social'
+import { INVITE_DAYS, addFriendInput, checkInviteEmail, inviteMessage, inviteStatus, invitesLeftToday, socialErrorMessage } from '@/lib/social'
+import { supabase } from '@/lib/supabase'
+import FriendButton from '@/components/FriendButton'
 
 const dateLabel = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
@@ -92,6 +95,72 @@ function EmailForm({ label, button, icon: Icon, onSubmit, disabled, hint }) {
       {message && <p className="text-sm text-destructive">{message}</p>}
       {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
     </form>
+  )
+}
+
+// "Add a friend": a name searches people who can be found (find_people, opt-out in Settings);
+// an email sends a request straight away, as before.
+function FindPeopleForm({ onEmail, onChanged }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [results, setResults] = useState(null) // null = no search yet
+
+  async function submit(e) {
+    e.preventDefault()
+    const input = addFriendInput(text)
+    if (input.kind === 'invalid') { setMessage(input.message); return }
+    setMessage(null)
+    setBusy(true)
+    if (input.kind === 'email') {
+      const ok = await onEmail(input.email)
+      setBusy(false)
+      if (ok) { setText(''); setResults(null) }
+      return
+    }
+    const { data, error } = await supabase.rpc('find_people', { p_query: input.query })
+    setBusy(false)
+    if (error) { setMessage(socialErrorMessage(error.message)); return }
+    setResults(data ?? [])
+  }
+
+  return (
+    <div className="space-y-3">
+      <form onSubmit={submit} className="space-y-2">
+        <label className="text-sm font-medium" htmlFor="find-people">Their name, or their email</label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id="find-people"
+            type="search"
+            autoComplete="off"
+            value={text}
+            onChange={(e) => { setText(e.target.value); setMessage(null) }}
+            placeholder="Maria, or name@example.com"
+            className="h-11 min-w-0 flex-[1_1_200px] rounded-xl border border-input bg-card px-3 text-base outline-none focus:ring-2 focus:ring-ring"
+          />
+          <Button type="submit" disabled={busy || !text.trim()} className="h-11 rounded-full px-5 font-semibold">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : text.includes('@') ? <UserPlus className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+            {text.includes('@') ? 'Add friend' : 'Search'}
+          </Button>
+        </div>
+        {message && <p className="text-sm text-destructive">{message}</p>}
+        <p className="text-[13px] text-muted-foreground">They get a request to accept. People who turned off “Let people find me by name” only show up by email.</p>
+      </form>
+      {results && results.length === 0 && (
+        <p className="text-sm text-muted-foreground">No one found. Try their first name, or their email.</p>
+      )}
+      {results && results.length > 0 && (
+        <ul className="divide-y divide-border">
+          {results.map(p => (
+            <li key={p.id} className="flex items-center gap-3 py-2.5">
+              <Avatar person={p} size="h-9 w-9" />
+              <span className="min-w-0 flex-1 truncate font-medium">{p.display_name}</span>
+              <FriendButton userId={p.id} initialStatus={p.friendship} onChange={onChanged} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -232,6 +301,7 @@ export default function Social() {
 
       <div className="flex flex-wrap items-start gap-7">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-7">
+          <CommentAlertsCard />
           <SharedWithYou shoppingList={shoppingList} />
           {incoming.length > 0 && (
             <Card>
@@ -352,13 +422,7 @@ export default function Social() {
           <Card>
             <CardHeader><CardTitle className="text-[22px]">Add a friend</CardTitle></CardHeader>
             <CardContent>
-              <EmailForm
-                label="Someone who already uses the app"
-                button="Add friend"
-                icon={UserPlus}
-                onSubmit={addFriend}
-                hint="They get a request to accept."
-              />
+              <FindPeopleForm onEmail={addFriend} onChanged={() => social.reload()} />
             </CardContent>
           </Card>
         </aside>

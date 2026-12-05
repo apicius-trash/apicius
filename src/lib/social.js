@@ -25,6 +25,21 @@ export function checkInviteEmail(raw) {
   return { ok: true, email }
 }
 
+/**
+ * Add a friend box (4 Dec decision: people can be found by name, with an opt-out): an email
+ * (anything with @) or a name to search. → { kind: 'email', email } | { kind: 'name', query }
+ * | { kind: 'invalid', message }. Names: spaces tidied, 2–50 characters.
+ */
+export function addFriendInput(raw) {
+  const text = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : ''
+  if (text.includes('@')) {
+    const check = checkInviteEmail(text)
+    return check.ok ? { kind: 'email', email: check.email } : { kind: 'invalid', message: check.message }
+  }
+  if (text.length < 2) return { kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' }
+  return { kind: 'name', query: text.slice(0, 50) }
+}
+
 /** 'accepted' | 'revoked' | 'expired' | 'pending' for an invites row at time now. */
 export function inviteStatus(invite, now = new Date()) {
   if (invite?.accepted_at) return 'accepted'
@@ -166,6 +181,7 @@ const ERROR_MESSAGES = {
   already_user: 'That person already uses the app. Use Add friend instead.',
   invite_limit: `You can send ${INVITE_DAILY_LIMIT} invites a day. Try again tomorrow.`,
   not_found: 'There is no one with that email in the app yet. Invite them instead.',
+  invalid_query: 'Type at least 2 letters of their name.',
   self: "You can't add yourself.",
   not_friends: 'You can only share with your friends.',
   too_many: 'Too many at once. Try fewer people.',
@@ -188,7 +204,7 @@ export function socialErrorMessage(raw) {
   return code ? ERROR_MESSAGES[code] : 'Something went wrong. Try again.'
 }
 
-const APP_NAME = 'Hello Fresh Trash'
+const APP_NAME = 'Apicius'
 
 /**
  * The invite email the inviter sends themselves (the app sends no email, docs/adr/0008).
@@ -212,4 +228,60 @@ export function inviteMessage({ inviterName, email, appUrl, expiresAt }) {
   const address = to.split('@').map(encodeURIComponent).join('@')
   const mailto = `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   return { subject, body, text: `${subject}\n\n${body}`, mailto }
+}
+
+// Public comments (4 Dec 2026): "Everyone" is the shared thread on each recipe; each group
+// keeps its own private thread (ADR 0011).
+export const EVERYONE = 'everyone'
+
+/** The comment threads to choose from: Everyone first, then my groups. */
+export function commentThreadOptions(groups) {
+  return [{ value: EVERYONE, label: 'Everyone' }, ...(groups ?? []).map((g) => ({ value: g.id, label: g.name }))]
+}
+
+/**
+ * Whether I may delete a comment: always my own; in Everyone also as the recipe's uploader or
+ * an admin; in a group also as the group's creator. The database functions check the same.
+ */
+export function canDeleteComment(comment, { me, thread, uploader = null, isAdmin = false, groupCreator = null }) {
+  if (!me) return false
+  if (comment?.author === me) return true
+  if (thread === EVERYONE) return uploader === me || Boolean(isAdmin)
+  return groupCreator === me
+}
+
+// Comment alerts (4 Dec 2026): someone commented on a recipe I added. The Social tab lists them
+// (my_comment_alerts()) and its badge counts the unseen ones with unseen shares.
+
+/** { title, preview, where } for one alert row from my_comment_alerts(). */
+export function commentAlertText(alert) {
+  const who = alert?.author_name || 'Someone'
+  const recipe = alert?.recipe_name || 'your recipe'
+  return { title: `${who} commented on ${recipe}`, preview: commentPreview(alert?.body), where: alert?.group_name || 'Everyone' }
+}
+
+/** The Social tab's badge: unseen shares + unseen comment alerts, at most 99. */
+export function alertBadgeCount(shares, comments) {
+  return Math.min(99, (Number(shares) || 0) + (Number(comments) || 0))
+}
+
+// Friend request from a recipe (4 Dec 2026): the button next to a recipe's uploader, from
+// friendship_with(user) ('self' | 'friends' | 'requested' | 'incoming' | 'none').
+const FRIEND_BUTTON = {
+  none: { label: 'Add friend', action: 'request' },
+  incoming: { label: 'Accept friend request', action: 'request' }, // asking back accepts
+  requested: { label: 'Request sent', action: null },
+  friends: { label: 'Friends', action: null },
+}
+
+/** { show, label, action ('request' | null), disabled } for the uploader's friend button. */
+export function friendButtonView(status) {
+  const b = FRIEND_BUTTON[status]
+  if (!b) return { show: false, label: '', action: null, disabled: true }
+  return { show: true, label: b.label, action: b.action, disabled: b.action === null }
+}
+
+/** The state after request_friend_user() answered 'requested' | 'friends' | 'already_friends'. */
+export function friendshipAfterRequest(answer) {
+  return answer === 'requested' ? 'requested' : 'friends'
 }
