@@ -81,3 +81,45 @@ export function householdCookedLabel(n) {
   if (count < 1) return null
   return count === 1 ? "You've cooked this once" : `You've cooked this ${count} times`
 }
+
+// Tuning report (ADR 0014 point 8, admin only): share of Yes per signal, from cook_tuning_report().
+export const TUNING_MIN_ANSWERS = 10
+const TUNING_SIGNALS = [
+  { signal: 'method', title: 'How it was noticed', labels: { wake_lock: 'Screen kept on', long_view: 'Long view' } },
+  { signal: 'device', title: 'Device', labels: { phone: 'Phone', computer: 'Computer' } },
+  { signal: 'in_this_week', title: "In this week's recipes", labels: { true: 'Yes', false: 'No' } },
+  { signal: 'visible', title: 'Minutes on screen' },
+  { signal: 'wake_lock', title: 'Minutes with the screen kept on' },
+  { signal: 'windows', title: '5-minute windows with a tap or scroll' },
+]
+
+/** Rows { signal, bucket, sort, cooks, yes, no, unanswered } → tables in a fixed order, with yesShare and tooFew. */
+export function tuningTables(rows) {
+  const list = rows ?? []
+  return TUNING_SIGNALS.map(({ signal, title, labels }) => ({
+    signal,
+    title,
+    rows: list
+      .filter(r => r.signal === signal)
+      .sort((a, b) => Number(a.sort) - Number(b.sort))
+      .map(r => {
+        const yes = Number(r.yes) || 0, no = Number(r.no) || 0
+        const answered = yes + no
+        return {
+          bucket: r.bucket,
+          label: labels?.[r.bucket] ?? r.bucket,
+          cooks: Number(r.cooks) || 0,
+          yes, no,
+          unanswered: Number(r.unanswered) || 0,
+          answered,
+          yesShare: answered ? yes / answered : null,
+          tooFew: answered < TUNING_MIN_ANSWERS,
+        }
+      }),
+  })).filter(t => t.rows.length)
+}
+
+/** 0.75 → "75%"; null → "–". */
+export function yesShareLabel(share) {
+  return share == null ? '–' : `${Math.round(share * 100)}%`
+}
