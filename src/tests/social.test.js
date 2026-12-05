@@ -7,7 +7,7 @@ import {
   COMMENT_MAX, checkComment, commentPreview,
   EVERYONE, commentThreadOptions, canDeleteComment,
   commentAlertText, alertBadgeCount,
-  friendButtonView, friendshipAfterRequest,
+  friendButtonView, friendshipAfterRequest, addFriendInput,
 } from '@/lib/social'
 
 // The rules the Social tab shows before calling the database functions, which enforce
@@ -465,5 +465,23 @@ describe('friendshipAfterRequest', () => {
     expect(friendshipAfterRequest('requested')).toBe('requested')
     expect(friendshipAfterRequest('friends')).toBe('friends')
     expect(friendshipAfterRequest('already_friends')).toBe('friends')
+  })
+})
+
+describe('addFriendInput (find people by name or email)', () => {
+  it('treats anything with @ as an email', () => {
+    expect(addFriendInput('  Anna@Example.com ')).toEqual({ kind: 'email', email: 'anna@example.com' })
+    expect(addFriendInput('anna@')).toEqual({ kind: 'invalid', message: 'Enter an email address, like name@example.com.' })
+  })
+  it('treats the rest as a name, tidied', () => {
+    expect(addFriendInput('  maria   van  dijk ')).toEqual({ kind: 'name', query: 'maria van dijk' })
+  })
+  it('needs at least 2 letters for a name', () => {
+    expect(addFriendInput(' a ')).toEqual({ kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' })
+    expect(addFriendInput('')).toEqual({ kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' })
+    expect(addFriendInput(null)).toEqual({ kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' })
+  })
+  it('cuts a very long name to 50 characters', () => {
+    expect(addFriendInput('x'.repeat(80)).query).toHaveLength(50)
   })
 })

@@ -25,6 +25,21 @@ export function checkInviteEmail(raw) {
   return { ok: true, email }
 }
 
+/**
+ * Add a friend box (4 Dec decision: people can be found by name, with an opt-out): an email
+ * (anything with @) or a name to search. → { kind: 'email', email } | { kind: 'name', query }
+ * | { kind: 'invalid', message }. Names: spaces tidied, 2–50 characters.
+ */
+export function addFriendInput(raw) {
+  const text = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : ''
+  if (text.includes('@')) {
+    const check = checkInviteEmail(text)
+    return check.ok ? { kind: 'email', email: check.email } : { kind: 'invalid', message: check.message }
+  }
+  if (text.length < 2) return { kind: 'invalid', message: 'Type at least 2 letters of their name, or their email.' }
+  return { kind: 'name', query: text.slice(0, 50) }
+}
+
 /** 'accepted' | 'revoked' | 'expired' | 'pending' for an invites row at time now. */
 export function inviteStatus(invite, now = new Date()) {
   if (invite?.accepted_at) return 'accepted'
@@ -166,6 +181,7 @@ const ERROR_MESSAGES = {
   already_user: 'That person already uses the app. Use Add friend instead.',
   invite_limit: `You can send ${INVITE_DAILY_LIMIT} invites a day. Try again tomorrow.`,
   not_found: 'There is no one with that email in the app yet. Invite them instead.',
+  invalid_query: 'Type at least 2 letters of their name.',
   self: "You can't add yourself.",
   not_friends: 'You can only share with your friends.',
   too_many: 'Too many at once. Try fewer people.',
