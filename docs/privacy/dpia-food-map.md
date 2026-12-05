@@ -18,7 +18,7 @@ Friends upload food photos. The app reads where each photo was taken, shows the 
 | Dish: Gemini's most likely suggestion as an "AI estimate" (since 1 Dec 2026), or the uploader's choice from the top 3 (or their own name), cuisine, country | Gemini (image recognition with the place name as a hint, no search grounding) + uploader's choice | Yes (the dish; the 3 suggestions are kept, owner-only, until the uploader keeps or replaces the estimate) | Owner + chosen audience |
 | Thumbnail and the photo's place name sent for recognition | Upload; place name from the photo's city or the spot the owner chose (never coordinates) | Sent to Gemini, not stored there by us | Google (processor) |
 | Dish name sent to find recipes; up to 3 recipe pages shown | Uploader's chosen dish | Sent to Gemini with Google Search grounding; the results are shown, not stored | Google (processor) |
-| Place-search text ("Bangkok") | Owner | Sent to Geoapify via our server, not stored (Nominatim until 28 Nov) | Geoapify (processor; EU-only endpoint and DPA since 4 Dec) |
+| Place-search text ("Bangkok") | Owner | Sent to Geoapify via our server, not stored (Nominatim until 28 Nov) | Geoapify (processor; EU-only endpoint since 4 Dec, DPA confirmed by Geoapify 5 Dec) |
 | Location rounded to 1 decimal (~11 km), to find the nearest city | Photo EXIF (rounded in the browser and again on our server) | Sent to Geoapify via our server; the city found is cached 30 days with no user (added 27 Nov, F1c; Geoapify since 28 Nov) | Geoapify (processor, EU) |
 | Map area viewed | Viewer's browser | Tile requests to Protomaps | Protomaps/Cloudflare (no photo data) |
 
