@@ -85,7 +85,8 @@ export default function PrivacyPolicy() {
               You can invite someone by email. We store their email address, who invited them and when, so they can
               sign in; an invite that isn't used within 30 days, or that you take back, is deleted. When they sign in,
               you become friends. You can also ask someone who already uses the app to be your friend, and remove a
-              friend at any time. Friends can share a recipe with you, with a short note; a share includes only the
+              friend at any time. Other people using the app can find you by your name to send you a friend request;
+              you can turn this off in Settings (Privacy), and they can then only add you by your email. Friends can share a recipe with you, with a short note; a share includes only the
               recipe and its PDF, never your shopping list, staples or Albert Heijn data. Shares are deleted when the
               sender or recipient deletes them or their account.
             </p>

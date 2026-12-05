@@ -5,20 +5,21 @@ import { supabase } from '@/lib/supabase'
 import { friendButtonView, friendshipAfterRequest, socialErrorMessage } from '@/lib/social'
 
 // Friend request from a recipe (4 Dec 2026): next to the uploader of someone else's recipe.
-// Reads friendship_with(user); "Add friend" / "Accept friend request" call request_friend_user(user).
-export default function FriendButton({ userId }) {
-  const [status, setStatus] = useState(null)
+// Reads friendship_with(user) unless initialStatus is given (search results already know it);
+// "Add friend" / "Accept friend request" call request_friend_user(user), then onChange(status).
+export default function FriendButton({ userId, initialStatus = null, onChange }) {
+  const [status, setStatus] = useState(initialStatus)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    setStatus(null)
-    if (!userId) return undefined
+    setStatus(initialStatus)
+    if (!userId || initialStatus) return undefined
     let live = true
     supabase.rpc('friendship_with', { p_user: userId }).then(({ data, error }) => {
       if (live) setStatus(error ? null : data)
     })
     return () => { live = false }
-  }, [userId])
+  }, [userId, initialStatus])
 
   const view = friendButtonView(status)
   if (!view.show) return null
@@ -30,6 +31,7 @@ export default function FriendButton({ userId }) {
     if (error) { toast.error(socialErrorMessage(error.message)); return }
     const next = friendshipAfterRequest(data)
     setStatus(next)
+    onChange?.(next)
     toast.success(next === 'friends' ? 'You are now friends.' : 'Friend request sent.')
   }
 
