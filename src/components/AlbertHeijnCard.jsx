@@ -123,7 +123,7 @@ export default function AlbertHeijnCard() {
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />} Link Albert Heijn
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  By linking, you allow Hello Fresh Trash to add items to your AH shopping list for your household. We store an
+                  By linking, you allow Apicius to add items to your AH shopping list for your household. We store an
                   encrypted login token, never your AH password, and you can unlink at any time. See the{' '}
                   <Link to="/privacy" className="underline">privacy policy</Link>.
                 </p>

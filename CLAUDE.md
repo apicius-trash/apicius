@@ -1,4 +1,4 @@
-# Claude Instructions for Hello Fresh Trash
+# Claude Instructions for Apicius
 
 ## Starting every session
 

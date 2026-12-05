@@ -131,12 +131,12 @@ describe('inviteMessage', () => {
   }
 
   it('names the inviter in the subject', () => {
-    expect(inviteMessage(args).subject).toBe('Chris invited you to Hello Fresh Trash')
+    expect(inviteMessage(args).subject).toBe('Chris invited you to Apicius')
   })
 
   it('falls back to "A friend" when the inviter has no name', () => {
-    expect(inviteMessage({ ...args, inviterName: '  ' }).subject).toBe('A friend invited you to Hello Fresh Trash')
-    expect(inviteMessage({ ...args, inviterName: null }).subject).toBe('A friend invited you to Hello Fresh Trash')
+    expect(inviteMessage({ ...args, inviterName: '  ' }).subject).toBe('A friend invited you to Apicius')
+    expect(inviteMessage({ ...args, inviterName: null }).subject).toBe('A friend invited you to Apicius')
   })
 
   it('gives the app link, the address to sign in with, and the expiry date', () => {

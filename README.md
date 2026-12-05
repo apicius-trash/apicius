@@ -1,8 +1,12 @@
-# Hello Fresh Trash
+# Apicius
 
-A web app for cataloguing your HelloFresh recipe cards. Upload a PDF recipe card, search by ingredient, and build a shopping list from the recipes you want to cook.
+*Less planning. More tasting.*
+
+Apicius (formerly Hello Fresh Trash, named after the oldest surviving Roman cookbook) is a web app for cataloguing your recipes, starting with HelloFresh recipe cards. Upload a PDF recipe card, search by ingredient, and build a shopping list from the recipes you want to cook.
 
 Installable on your phone home screen like a native app.
+
+Logo files ("Plate Pin + Check"): `public/brand/` (light, dark, 1024 app icon); the favicon is a pin-only version (`public/favicon.svg`, dark-tab aware, and `public/icons/favicon-32.png`); home-screen icons in `public/icons/` (192, 512, 180 apple-touch). The repo and Vercel project keep their old names for now.
 
 **Live app:** https://hello-fresh-trash-app.vercel.app/
 
@@ -271,7 +275,8 @@ src/
 ├── components/
 │   ├── ui/                  # shadcn/ui base components (Button, Card, Input, Sheet, Tabs, Tooltip, …)
 │   ├── ProtectedRoute       # redirects unauthenticated users to login
-│   ├── AppShell             # layout for signed-in pages: header (logo and title, the Recipes / Shopping / Automated ordering / Social tabs as pills from 1024 px wide, Light/Dark button, upload, round cart with count, account menu) and a bottom tab bar below 1024 px; the Social tab shows a count of unseen shares; holds the shared shopping list and passes it to pages through the router outlet
+│   ├── ApiciusMark          # the Apicius logo as an inline SVG: espresso parts follow the text colour, saffron is --primary, so one mark works in light and dark (header, sign-in page)
+│   ├── AppShell             # layout for signed-in pages: header (the Apicius mark and name, the Recipes / Shopping / Automated ordering / Social tabs as pills from 1024 px wide, Light/Dark button, upload, round cart with count, account menu) and a bottom tab bar below 1024 px; the Social tab shows a count of unseen shares; holds the shared shopping list and passes it to pages through the router outlet
 │   ├── StaplesCard          # Staples on the Automated ordering tab: list grouped by aisle like the Shopping tab (by staple name), with a one-line summary (describeStaple), add / edit form with AH product search on submit (pin a product, or keep a search term), quantity, every N weeks, stock up on bonus up to N weeks; skip next, pause / resume, remove with a confirm. Shown only when the household's ah_enabled switch is on
 │   ├── SharePanel           # "Share" on the recipe page: pick groups and friends, optional note (280 characters, checkShareNote), share; only the recipe and its PDF are shared
 │   ├── FriendButton         # next to a recipe's uploader (4 Dec): Add friend / Accept friend request / Request sent / Friends, through friendship_with() and request_friend_user(); hidden on your own recipes

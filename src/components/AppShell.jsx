@@ -12,6 +12,7 @@ import { themeToggleLabel } from '@/lib/theme'
 import { useUnseenShareCount } from '@/hooks/useShares'
 import { useUnseenCommentAlertCount } from '@/hooks/useCommentAlerts'
 import { alertBadgeCount } from '@/lib/social'
+import ApiciusMark from '@/components/ApiciusMark'
 
 // The four main tabs. `short` is the phone tab-bar label, where the full
 // name doesn't fit.
@@ -43,13 +44,8 @@ export default function AppShell() {
       <header className="shrink-0 border-b border-border bg-header text-header-foreground">
         <div className="mx-auto flex max-w-[1200px] items-center gap-2 sm:gap-3 lg:gap-4 px-4 lg:px-6 py-3">
           <Link to="/recipes" className="flex min-w-0 items-center gap-2.5 text-header-title hover:opacity-80 transition-opacity">
-            <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground">
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 11h16a8 8 0 0 1-16 0z" />
-                <path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4" />
-              </svg>
-            </span>
-            <span className="truncate font-display text-lg sm:text-[21px] font-bold">Hello Fresh Trash</span>
+            <ApiciusMark className="h-[34px] w-auto shrink-0" />
+            <span className="truncate font-display text-lg sm:text-[21px] font-bold">Apicius</span>
           </Link>
 
           <nav aria-label="Main" className="hidden lg:flex items-center gap-1 ml-2">

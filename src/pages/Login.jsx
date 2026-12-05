@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { TERMS_SUMMARY } from '@/components/TermsGate'
+import ApiciusMark from '@/components/ApiciusMark'
 
 export default function Login() {
   const { session, authError } = useAuth()
@@ -23,9 +24,10 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-foreground">Hello Fresh Trash</h1>
-          <p className="text-muted-foreground mt-1">Your personal recipe catalogue</p>
+        <div className="flex flex-col items-center text-center">
+          <ApiciusMark className="mb-3 h-20 w-auto text-foreground" />
+          <h1 className="font-display text-3xl font-bold text-foreground">Apicius</h1>
+          <p className="text-muted-foreground mt-1">Less planning. More tasting.</p>
         </div>
         <section aria-label="What this app does" className="rounded-xl border border-border bg-card p-4 text-sm text-card-foreground">
           <h2 className="mb-2 font-semibold">What this app does</h2>
