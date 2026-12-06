@@ -18,6 +18,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0012](0012-food-map.md) | Food map: uploaded food photos on a map (city-level by default), dishes recognised by Gemini, recipes suggested | Accepted |
 | [0013](0013-cookbook-photos.md) | Cookbook photos: add a recipe from up to 4 photos of cookbook pages, read by Gemini, shared like PDFs | Accepted |
 | [0014](0014-cooked-counts.md) | Cooked counts and ratings: notice a likely cook on the recipe page, ask later (Yes / No, optional stars and comment), show totals | Accepted |
+| [0015](0015-recipe-editing.md) | Recipe editing: name, ingredients and times; the uploader replaces or copies, others edit a private copy; nutrition re-estimated; Reparse replaces edits | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
