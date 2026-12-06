@@ -3,6 +3,7 @@ import { Check, Loader2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { friendButtonView, friendshipAfterRequest, socialErrorMessage } from '@/lib/social'
+import { FRIENDS_CHANGED } from '@/hooks/useSocial'
 
 // Friend request from a recipe (4 Dec 2026): next to the uploader of someone else's recipe.
 // Reads friendship_with(user) unless initialStatus is given (search results already know it);
@@ -32,6 +33,7 @@ export default function FriendButton({ userId, initialStatus = null, onChange })
     const next = friendshipAfterRequest(data)
     setStatus(next)
     onChange?.(next)
+    window.dispatchEvent(new Event(FRIENDS_CHANGED)) // the Social badge drops an accepted request
     toast.success(next === 'friends' ? 'You are now friends.' : 'Friend request sent.')
   }
 

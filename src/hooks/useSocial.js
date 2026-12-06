@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { socialErrorMessage } from '@/lib/social'
@@ -55,6 +56,7 @@ export function useSocial() {
     const { data, error: rpcError } = await supabase.rpc(fn, args)
     if (rpcError) return { message: socialErrorMessage(rpcError.message) }
     await load()
+    window.dispatchEvent(new Event(FRIENDS_CHANGED))
     return { data }
   }, [load])
 
@@ -82,4 +84,35 @@ export function useFriendIds() {
     return () => { cancelled = true }
   }, [me])
   return ids
+}
+
+// Friend requests waiting for me, for the Social tab's red badge (6 Dec 2026). A request counts
+// until it is accepted or declined, so nothing needs marking as seen. Checked on every page
+// change, when the app comes back into focus, and after answering one on the Social tab.
+export const FRIENDS_CHANGED = 'hft-friends-changed'
+
+export function useIncomingFriendRequestCount() {
+  const { session } = useAuth()
+  const me = session?.user?.id
+  const location = useLocation()
+  const [count, setCount] = useState(0)
+
+  const check = useCallback(async () => {
+    if (!me) return
+    const { count: n, error } = await supabase
+      .from('friend_requests').select('from_user', { count: 'exact', head: true }).eq('to_user', me)
+    setCount(error ? 0 : (n ?? 0))
+  }, [me])
+
+  useEffect(() => { check() }, [check, location.pathname])
+  useEffect(() => {
+    window.addEventListener('focus', check)
+    window.addEventListener(FRIENDS_CHANGED, check)
+    return () => {
+      window.removeEventListener('focus', check)
+      window.removeEventListener(FRIENDS_CHANGED, check)
+    }
+  }, [check])
+
+  return count
 }
