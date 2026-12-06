@@ -123,3 +123,20 @@ export function tuningTables(rows) {
 export function yesShareLabel(share) {
   return share == null ? '–' : `${Math.round(share * 100)}%`
 }
+
+/** "Cooked 14× · ★ 4.3" for a recipe card; null when never cooked. */
+export function cookedCardLabel(stats) {
+  const cooks = Number(stats?.cooks) || 0
+  if (cooks < 1) return null
+  const ratings = Number(stats?.rating_count) || 0
+  const avg = Number(stats?.rating_avg)
+  return ratings > 0 && Number.isFinite(avg) ? `Cooked ${cooks}× · ★ ${avg.toFixed(1)}` : `Cooked ${cooks}×`
+}
+
+/** Unique, non-empty ids in batches of `size` (recipe_cook_stats takes up to 200 at a time). */
+export function chunkIds(ids, size = 200) {
+  const unique = [...new Set((ids ?? []).filter(Boolean))]
+  const out = []
+  for (let i = 0; i < unique.length; i += size) out.push(unique.slice(i, i + size))
+  return out
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle, cookedLabel, householdCookedLabel, tuningTables, yesShareLabel } from '@/lib/cookDetection'
+import { COOK_RULES, cookMethod, interactionWindows, cookFeatures, cooksToAsk, checkInTitle, cookedLabel, householdCookedLabel, tuningTables, yesShareLabel, cookedCardLabel, chunkIds } from '@/lib/cookDetection'
 
 const min = 60_000
 
@@ -157,5 +157,25 @@ describe('yesShareLabel', () => {
     expect(yesShareLabel(0.75)).toBe('75%')
     expect(yesShareLabel(2 / 3)).toBe('67%')
     expect(yesShareLabel(null)).toBe('–')
+  })
+})
+
+describe('cookedCardLabel (recipe cards)', () => {
+  it('is short: times and the average rating', () => {
+    expect(cookedCardLabel({ cooks: 14, people: 6, rating_avg: 4.27, rating_count: 9 })).toBe('Cooked 14× · ★ 4.3')
+  })
+  it('leaves out the rating when there is none', () => {
+    expect(cookedCardLabel({ cooks: 1, people: 1, rating_avg: null, rating_count: 0 })).toBe('Cooked 1×')
+  })
+  it('returns null when never cooked or no stats', () => {
+    expect(cookedCardLabel({ cooks: 0 })).toBeNull()
+    expect(cookedCardLabel(undefined)).toBeNull()
+  })
+})
+
+describe('chunkIds', () => {
+  it('splits unique ids into batches', () => {
+    expect(chunkIds(['a', 'b', 'a', 'c', null], 2)).toEqual([['a', 'b'], ['c']])
+    expect(chunkIds([], 200)).toEqual([])
   })
 })

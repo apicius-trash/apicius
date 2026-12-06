@@ -13,6 +13,8 @@ import { RECIPE_FILTERS, normalizeRecipeFilter, filterRecipes, groupFilterKey, g
 import { useGroups } from '@/hooks/useGroups'
 import { equipmentInUse, filterByEquipment } from '@/lib/equipment'
 import { recipeCardMeta, catalogueHeading, weekListNote } from '@/lib/recipeCard'
+import { cookedCardLabel } from '@/lib/cookDetection'
+import { useCookStats } from '@/hooks/useCookStats'
 import { STATUS_POLL_MS, isInProgress, inProgressIdsToCheck, mergeStatusUpdates, recipeCardState } from '@/lib/recipeStatus'
 
 const VIEW_MODE_STORAGE_KEY = 'recipeCatalogueViewMode'
@@ -424,6 +426,8 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   }
 
   // Only PDF recipes: a cover is rendered from the PDF (link recipes get the page's photo, or none).
+  // "Cooked 14× · ★ 4.3" on ready recipe cards (ADR 0014); one request per 200 recipes.
+  const cookStats = useCookStats(recipes.filter(r => r.status === 'ready').map(r => r.id))
   const recipesMissingCovers = recipes.filter(r => r.status === 'ready' && !r.cover_path && r.storage_path)
 
   async function handleBackfillCovers() {
@@ -714,6 +718,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
           const name = recipe.name ?? recipe.filename
           const by = profiles[recipe.uploaded_by]?.display_name
           const meta = recipeCardMeta(recipe)
+          const cooked = cookedCardLabel(cookStats[recipe.id])
           return (
             <article key={recipe.id} className="flex min-w-0 flex-col gap-3">
               <div className="relative rounded-[18px]">
@@ -766,6 +771,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
               <button type="button" onClick={() => onSelect(recipe)} className="flex flex-col gap-1 text-left">
                 <h3 className="text-[17px] font-semibold leading-snug line-clamp-2">{name}</h3>
                 {by && <p className="text-sm text-muted-foreground">by {by}</p>}
+                {cooked && <p className="text-sm text-muted-foreground">{cooked}</p>}
                 {isSelected && swappedIds.includes(recipe.id) && (
                   <span className="self-start rounded-full bg-primary/15 px-2 py-0.5 text-[12px] font-semibold text-primary-text">Swapped protein</span>
                 )}
