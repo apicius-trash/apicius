@@ -43,3 +43,7 @@ Two things limit the design:
 - **Copying the original's files into the editor's folder**: duplicates storage and the uploader's PDF without their say; the link through `copied_from` avoids both.
 - **Keep old nutrition marked "may be out of date"**, or **hide nutrition**: rejected (Chris, 6 Dec) in favour of a re-estimate.
 - **Copies deleted with the original**: rejected (Chris, 6 Dec) — people would lose their edited versions.
+
+## Notes
+
+- **6 Dec 2026:** built in five PRs — (a) this ADR; (b) edit and replace for the uploader (migration 20261206000003); (c) private copies and the new read policies (20261206000004); (d) nutrition re-estimate, `estimate-nutrition` (20261206000005); (e) Reparse: a warning before replacing edits, no Reparse on copies, and parse-recipe clears `edited_at` / `edited_by`.

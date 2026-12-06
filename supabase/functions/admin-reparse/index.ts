@@ -45,11 +45,13 @@ Deno.serve(async (req) => {
 
   const { data: recipe } = await supabase
     .from('recipes')
-    .select('id, status')
+    .select('id, status, is_copy')
     .eq('id', recipeId)
     .single()
 
   if (!recipe) return new Response('Not found', { status: 404, headers: corsHeaders })
+  // An edited copy (ADR 0015) has no source of its own to read again.
+  if (recipe.is_copy) return new Response('An edited copy cannot be re-parsed', { status: 400, headers: corsHeaders })
   // Ready (re-parse) or failed (admin rescue, including other users' recipes and recipes past
   // retry-parse's 3-retry limit). Not pending/processing (already running) or rejected (a
   // duplicate would just be rejected again).

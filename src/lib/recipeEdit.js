@@ -124,3 +124,17 @@ export function withOriginalFiles(recipe, original) {
     files_recipe_id: original.id,
   }
 }
+
+/**
+ * Admin Reparse of an edited recipe (ADR 0015 point 8): replaces the edits, so warn first.
+ * A copy has no source of its own and is never reparsed. → { allowed, warning }.
+ */
+export function reparseCheck(recipe, editorName) {
+  if (recipe?.is_copy) return { allowed: false, warning: null }
+  if (!recipe?.edited_at) return { allowed: true, warning: null }
+  const day = new Date(recipe.edited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Amsterdam' })
+  return {
+    allowed: true,
+    warning: `This recipe was edited by ${editorName || 'someone'} on ${day}. Reparse reads the original again and replaces those edits.`,
+  }
+}

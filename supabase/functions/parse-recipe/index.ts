@@ -686,6 +686,9 @@ Deno.serve(async (req) => {
       tags: parsed.tags ?? [],
       steps: parsed.steps ?? [],
       ingredient_fingerprint: fingerprint,
+      // A (re)parse replaces any edits (ADR 0015 point 8), so the recipe is no longer "edited".
+      edited_at: null,
+      edited_by: null,
       ...(coverPath ? { cover_path: coverPath } : {}),
       ...(linkPhotos ? { page_images: linkPhotos.pagePaths } : {}),
       ...(cookbook ? { cookbook_title: claimed.cookbook_title ?? cookbook.title, cookbook_page: claimed.cookbook_page ?? cookbook.page } : {}),

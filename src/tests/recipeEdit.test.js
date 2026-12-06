@@ -1,6 +1,6 @@
 // Recipe editing (ADR 0015): checking an edit before save_recipe_edit() checks it again.
 import { describe, it, expect } from 'vitest'
-import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles } from '@/lib/recipeEdit'
+import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck } from '@/lib/recipeEdit'
 
 describe('parseQuantity', () => {
   it('reads whole numbers, decimals with . or , and fractions', () => {
@@ -133,5 +133,23 @@ describe('withOriginalFiles (a copy shows the original\'s files)', () => {
   it('leaves a recipe alone when there is no original', () => {
     expect(withOriginalFiles(copy, null)).toEqual({ ...copy, files_recipe_id: 'c1' })
     expect(withOriginalFiles({ id: 'r1', is_copy: false }, null)).toEqual({ id: 'r1', is_copy: false, files_recipe_id: 'r1' })
+  })
+})
+
+describe('reparseCheck (ADR 0015 point 8)', () => {
+  it('a recipe never edited: Reparse without a warning', () => {
+    expect(reparseCheck({ is_copy: false, edited_at: null })).toEqual({ allowed: true, warning: null })
+  })
+  it('an edited recipe: Reparse after a warning naming who and when', () => {
+    expect(reparseCheck({ is_copy: false, edited_at: '2026-12-06T09:15:00Z' }, 'Maria')).toEqual({
+      allowed: true,
+      warning: 'This recipe was edited by Maria on 6 Dec. Reparse reads the original again and replaces those edits.',
+    })
+  })
+  it('names the editor as "someone" when not known', () => {
+    expect(reparseCheck({ is_copy: false, edited_at: '2026-12-06T09:15:00Z' }).warning).toContain('edited by someone on 6 Dec')
+  })
+  it('a copy has no source of its own: no Reparse', () => {
+    expect(reparseCheck({ is_copy: true, edited_at: '2026-12-06T09:15:00Z' }, 'Maria')).toEqual({ allowed: false, warning: null })
   })
 })
