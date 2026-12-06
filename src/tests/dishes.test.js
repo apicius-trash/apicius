@@ -52,7 +52,26 @@ describe('checkDishSuggestions', () => {
   })
 })
 
+describe('checkDishSuggestions cleans Gemini\'s words (ADR 0016)', () => {
+  it('removes links, markup and hidden characters, and drops a dish with nothing left', () => {
+    const reply = { dishes: [
+      { name: '<b>Pad Thai</b> https://spam.example', cuisine: 'Thai‮', country: '<i>Thailand</i>', confidence: 0.9 },
+      { name: 'www.spam.example', cuisine: 'Thai', country: 'Thailand', confidence: 0.5 },
+    ] }
+    expect(checkDishSuggestions(reply)).toEqual([{ name: 'Pad Thai', cuisine: 'Thai', country: 'Thailand', confidence: 0.9 }])
+  })
+})
+
 describe('checkDishChoice', () => {
+  it('refuses a typed dish with links or code', () => {
+    for (const input of [{ name: 'Pad Thai www.spam.example' }, { name: 'Pad Thai', cuisine: '<b>Thai</b>' }]) {
+      expect(checkDishChoice(input)).toEqual({ ok: false, message: 'Remove links and code from the dish.' })
+    }
+  })
+  it('accepts a pasted dish, silently dropping characters nobody can see', () => {
+    expect(checkDishChoice({ name: 'Pad Thai​', cuisine: '﻿Thai', country: 'Thai‮land' }))
+      .toEqual({ ok: true, name: 'Pad Thai', cuisine: 'Thai', country: 'Thailand' })
+  })
   it('tidies a picked or typed dish', () => {
     expect(checkDishChoice({ name: '  Bitterballen ', cuisine: ' Dutch', country: 'Netherlands ' }))
       .toEqual({ ok: true, name: 'Bitterballen', cuisine: 'Dutch', country: 'Netherlands' })
