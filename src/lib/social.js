@@ -260,9 +260,18 @@ export function commentAlertText(alert) {
   return { title: `${who} commented on ${recipe}`, preview: commentPreview(alert?.body), where: alert?.group_name || 'Everyone' }
 }
 
-/** The Social tab's badge: unseen shares + unseen comment alerts + friend requests waiting for me, at most 99. */
-export function alertBadgeCount(shares, comments, requests = 0) {
-  return Math.min(99, (Number(shares) || 0) + (Number(comments) || 0) + (Number(requests) || 0))
+/**
+ * The Social tab's badge: unseen shares + unseen comment alerts + friend requests waiting for me
+ * + unseen "accepted your request" alerts, at most 99.
+ */
+export function alertBadgeCount(shares, comments, requests = 0, accepted = 0) {
+  return Math.min(99, [shares, comments, requests, accepted].reduce((sum, n) => sum + (Number(n) || 0), 0))
+}
+
+/** One "New friends" line (6 Dec 2026) from my_friend_alerts(): kind 'accepted' | 'joined'. */
+export function friendAlertText(alert) {
+  const who = alert?.friend_name || 'Someone'
+  return alert?.kind === 'joined' ? `${who} joined Apicius from your invite` : `${who} accepted your friend request`
 }
 
 // Friend request from a recipe (4 Dec 2026): the button next to a recipe's uploader, from

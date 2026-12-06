@@ -9,6 +9,7 @@ import { useGroups } from '@/hooks/useGroups'
 import GroupsCard from '@/components/GroupsCard'
 import FoodPhotosCard from '@/components/FoodPhotosCard'
 import CommentAlertsCard from '@/components/CommentAlertsCard'
+import FriendAlertsCard from '@/components/FriendAlertsCard'
 import { useSharedWithMe } from '@/hooks/useShares'
 import { useAuth } from '@/context/AuthContext'
 import { INVITE_DAYS, addFriendInput, checkInviteEmail, inviteMessage, inviteStatus, invitesLeftToday, socialErrorMessage } from '@/lib/social'
@@ -301,6 +302,7 @@ export default function Social() {
 
       <div className="flex flex-wrap items-start gap-7">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-7">
+          <FriendAlertsCard />
           <CommentAlertsCard />
           <SharedWithYou shoppingList={shoppingList} />
           {incoming.length > 0 && (
@@ -329,7 +331,7 @@ export default function Social() {
             </Card>
           )}
 
-          <Card>
+          <Card id="friends" className="scroll-mt-4">
             <CardHeader><CardTitle className="text-[28px]">Friends{friends.length ? ` · ${friends.length}` : ''}</CardTitle></CardHeader>
             <CardContent>
               {loading ? (

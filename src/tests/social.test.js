@@ -7,7 +7,7 @@ import {
   COMMENT_MAX, checkComment, commentPreview,
   EVERYONE, commentThreadOptions, canDeleteComment,
   commentAlertText, alertBadgeCount,
-  friendButtonView, friendshipAfterRequest, addFriendInput,
+  friendButtonView, friendshipAfterRequest, addFriendInput, friendAlertText,
 } from '@/lib/social'
 
 // The rules the Social tab shows before calling the database functions, which enforce
@@ -444,6 +444,22 @@ describe('alertBadgeCount', () => {
     expect(alertBadgeCount(1, 2, 3)).toBe(6)
     expect(alertBadgeCount(0, 0, 2)).toBe(2)
     expect(alertBadgeCount(0, 0, undefined)).toBe(0)
+  })
+  it('also counts unseen "accepted your request" alerts (6 Dec)', () => {
+    expect(alertBadgeCount(1, 0, 1, 2)).toBe(4)
+    expect(alertBadgeCount(0, 0, 0, null)).toBe(0)
+  })
+})
+
+describe('friendAlertText (new friends, 6 Dec)', () => {
+  it('says who accepted your friend request', () => {
+    expect(friendAlertText({ friend_name: 'Maria', kind: 'accepted' })).toBe('Maria accepted your friend request')
+  })
+  it('says who joined from your invite', () => {
+    expect(friendAlertText({ friend_name: 'Tom', kind: 'joined' })).toBe('Tom joined Apicius from your invite')
+  })
+  it('falls back to "Someone"', () => {
+    expect(friendAlertText({ friend_name: null, kind: 'accepted' })).toBe('Someone accepted your friend request')
   })
 })
 
