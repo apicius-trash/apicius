@@ -54,7 +54,7 @@ Both should print a version number. You only ever need to do this once on your m
 In Terminal, use `cd` to move into the project folder:
 
 ```bash
-cd /Users/your-username/Documents/GitHub/hello-fresh-trash-app
+cd /Users/your-username/Documents/GitHub/apicius
 ```
 
 You can also type `cd ` (with a space) and then drag the project folder from Finder directly into the Terminal window — it will fill in the path for you.
