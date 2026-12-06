@@ -12,6 +12,7 @@ import { themeToggleLabel } from '@/lib/theme'
 import { useUnseenShareCount } from '@/hooks/useShares'
 import { useUnseenCommentAlertCount } from '@/hooks/useCommentAlerts'
 import { useIncomingFriendRequestCount } from '@/hooks/useSocial'
+import { useUnseenFriendAlertCount } from '@/hooks/useFriendAlerts'
 import { alertBadgeCount } from '@/lib/social'
 import ApiciusMark from '@/components/ApiciusMark'
 
@@ -38,8 +39,10 @@ export default function AppShell() {
   const unseenShares = useUnseenShareCount()
   const unseenComments = useUnseenCommentAlertCount()
   const friendRequests = useIncomingFriendRequestCount()
-  // Red count on the Social tab: unseen shares + new comments on my recipes + friend requests waiting.
-  const tabBadge = (to) => (to === '/social' ? alertBadgeCount(unseenShares, unseenComments, friendRequests) : 0)
+  const friendAlerts = useUnseenFriendAlertCount()
+  // Red count on the Social tab: unseen shares + new comments on my recipes + friend requests
+  // waiting + people who accepted my request (or joined from my invite).
+  const tabBadge = (to) => (to === '/social' ? alertBadgeCount(unseenShares, unseenComments, friendRequests, friendAlerts) : 0)
 
   return (
     <div className="h-dvh flex flex-col bg-background text-foreground">
