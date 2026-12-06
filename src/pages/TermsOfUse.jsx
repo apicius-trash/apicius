@@ -93,8 +93,7 @@ export default function TermsOfUse() {
           <section>
             <h2 className="font-semibold text-base mb-2">Contact</h2>
             <p>
-              <a href="mailto:chris@aps75.com" className="underline">chris@aps75.com</a> (or, as a backup,{' '}
-              <a href="mailto:trashmanss@gmail.com" className="underline">trashmanss@gmail.com</a>).
+              <a href="mailto:apicius_trash@proton.me" className="underline">apicius_trash@proton.me</a>
             </p>
           </section>
         </CardContent>
