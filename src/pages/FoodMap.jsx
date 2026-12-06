@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useGroups } from '@/hooks/useGroups'
 import { useTheme } from '@/hooks/useTheme'
 import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
-import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints } from '@/lib/foodMap'
+import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints, mapGestures } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
 import DishSection, { AiBadge } from '@/components/DishSection'
 import FindRecipesSection from '@/components/FindRecipesSection'
@@ -204,7 +204,12 @@ export default function FoodMap() {
   // The map itself; made again when the theme changes (the style has its own colours).
   useEffect(() => {
     if (!KEY || !box.current) return undefined
-    const map = new MapLibreMap({ container: box.current, style: mapStyle(theme === 'dark'), center: [10, 30], zoom: 1.3, attributionControl: { compact: true } })
+    const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+    const map = new MapLibreMap({
+      container: box.current, style: mapStyle(theme === 'dark'), center: [10, 30], zoom: 1.3, attributionControl: { compact: true },
+      ...mapGestures({ touch }),
+      locale: { 'CooperativeGesturesHandler.MobileHelpText': 'Use two fingers to move the map' },
+    })
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     map.on('load', () => {
       addPhotoLayers(map, { type: 'FeatureCollection', features: [] })
@@ -263,7 +268,7 @@ export default function FoodMap() {
           <p className="text-sm text-muted-foreground" role="status">
             {loading ? 'Loading photos…' : error ? "Couldn't load the photos. Try again." : `${shown.length} ${shown.length === 1 ? 'photo' : 'photos'} in ${placeCount} ${placeCount === 1 ? 'place' : 'places'}`}
           </p>
-          <div ref={box} className="h-[calc(100dvh-260px)] min-h-[360px] w-full overflow-hidden rounded-[14px] border border-border" />
+          <div ref={box} className="h-[55dvh] min-h-[320px] sm:h-[calc(100dvh-260px)] sm:min-h-[360px] w-full overflow-hidden rounded-[14px] border border-border" />
           <PlacePanel photos={atPlace} onOpen={setOpen} onClose={() => setSelected(null)} />
         </>
       )}

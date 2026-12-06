@@ -80,3 +80,12 @@ export function mapBounds(photos) {
   if (w === e && s === n) return [[round5(w - 0.5), round5(s - 0.5)], [round5(e + 0.5), round5(n + 0.5)]]
   return [[round5(w), round5(s)], [round5(e), round5(n)]]
 }
+
+/**
+ * Map gestures (bug 6 Dec 2026): on touch screens the full-height map caught every swipe, so the
+ * photos below couldn't be reached. There, one finger scrolls the page and two fingers move the
+ * map (MapLibre's cooperative gestures, with its hint). Computers keep the normal gestures.
+ */
+export function mapGestures({ touch = false } = {}) {
+  return { cooperativeGestures: Boolean(touch) }
+}

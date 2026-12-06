@@ -1,6 +1,6 @@
 // Food map, phase F2 (docs/adr/0012): which photos show, and how they become map points.
 import { describe, it, expect } from 'vitest'
-import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople } from '@/lib/foodMap'
+import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures } from '@/lib/foodMap'
 
 const me = 'u-me'
 const photo = (id, owner, lat, lon, extra = {}) => ({ id, owner_id: owner, lat, lon, place_name: `P${lat},${lon}`, visibility: 'friends', group_id: null, created_at: `2026-11-${10 + Number(id.slice(1))}T00:00:00Z`, ...extra })
@@ -97,5 +97,15 @@ describe('per-person filter (4 Dec)', () => {
   it('shows only that person’s photos with a place', () => {
     expect(filterMapPhotos(named, 'person:u-ann', me).map(p => p.id)).toEqual(['p3', 'p4'])
     expect(filterMapPhotos(named, 'person:u-cy', me)).toEqual([])
+  })
+})
+
+describe('mapGestures (bug 6 Dec: on phones the map trapped scrolling)', () => {
+  it('on touch screens one finger scrolls the page and two fingers move the map', () => {
+    expect(mapGestures({ touch: true })).toEqual({ cooperativeGestures: true })
+  })
+  it('on computers the map keeps normal mouse and trackpad gestures', () => {
+    expect(mapGestures({ touch: false })).toEqual({ cooperativeGestures: false })
+    expect(mapGestures()).toEqual({ cooperativeGestures: false })
   })
 })
