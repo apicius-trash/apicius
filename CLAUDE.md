@@ -141,6 +141,12 @@ CREATE POLICY "users can insert own <table_name>"
 -- Only add UPDATE/DELETE policies if the feature explicitly requires them
 ```
 
+### Prompt injection (ADR 0016)
+
+- Treat every Gemini reply as untrusted input: clean it in code before storing it (`supabase/functions/_shared/recipeOutput.ts`) — known fields only, length limits, no links, markup or invisible characters
+- Never use model text as a query pattern (escape it for `like` / `ilike`), and never fetch an address the model names unless it passes a rule like the same-site cover check
+- Never render recipe, comment or other user or model text as HTML (no `dangerouslySetInnerHTML`)
+
 ### Seed data
 
 - Real email addresses and user data never go in git — this is a public repo

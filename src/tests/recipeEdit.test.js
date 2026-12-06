@@ -62,6 +62,28 @@ describe('checkRecipeEdit', () => {
     const r = checkRecipeEdit({ ...good, ingredients: [{ name: '', quantity: '2', unit: 'g' }, { name: 'Salt', quantity: 'lots' }] })
     expect(r.errors.rows).toEqual({ 0: 'Give this ingredient a name.', 1: 'Write the amount as a number, like 2, 1.5 or 1/2 — or leave it empty.' })
   })
+  it('refuses links, code and hidden characters in what people type (ADR 0016)', () => {
+    expect(checkRecipeEdit({ ...good, name: 'Stew www.spam.example' }).errors.name).toBe('Remove links and code from the name.')
+    const r = checkRecipeEdit({ ...good, ingredients: [
+      { name: '<b>Lentils</b>', quantity: '200', unit: 'g' },
+      { name: 'Onion', unit: 'https://x.example' },
+      { name: 'Salt', preparation: '<i>to taste</i>' },
+      { name: 'Pepper', quantity: '1', unit: 'tsp', preparation: 'ground' },
+    ] })
+    expect(r.errors.rows).toEqual({
+      0: 'Remove links and code from this ingredient.',
+      1: 'Remove links and code from this ingredient.',
+      2: 'Remove links and code from this ingredient.',
+    })
+  })
+  it('accepts text pasted from websites or Word, silently dropping characters nobody can see', () => {
+    const r = checkRecipeEdit({ ...good, name: '﻿Lentil stew‎', ingredients: [
+      { name: 'Red​ lentils', quantity: '200', unit: 'g‮', preparation: 'rinsed⁦' },
+    ] })
+    expect(r.ok).toBe(true)
+    expect(r.value.name).toBe('Lentil stew')
+    expect(r.value.ingredients[0]).toMatchObject({ name: 'Red lentils', unit: 'g', preparation: 'rinsed' })
+  })
   it('keeps to the limits', () => {
     const many = Array.from({ length: EDIT_LIMITS.ingredients + 1 }, (_, i) => ({ name: `Item ${i}` }))
     expect(checkRecipeEdit({ ...good, ingredients: many }).errors.ingredients).toBe(`At most ${EDIT_LIMITS.ingredients} ingredients.`)

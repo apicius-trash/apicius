@@ -19,6 +19,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0013](0013-cookbook-photos.md) | Cookbook photos: add a recipe from up to 4 photos of cookbook pages, read by Gemini, shared like PDFs | Accepted |
 | [0014](0014-cooked-counts.md) | Cooked counts and ratings: notice a likely cook on the recipe page, ask later (Yes / No, optional stars and comment), show totals | Accepted |
 | [0015](0015-recipe-editing.md) | Recipe editing: name, ingredients and times; the uploader replaces or copies, others edit a private copy; nutrition re-estimated; Reparse replaces edits | Accepted |
+| [0016](0016-prompt-injection.md) | Prompt injection: Gemini output is untrusted input, cleaned in code before it is stored (known fields, limits, no links or markup); covers only from the recipe's own site | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 

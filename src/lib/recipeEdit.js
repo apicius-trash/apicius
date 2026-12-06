@@ -1,6 +1,8 @@
 // Recipe editing (ADR 0015): the name, the ingredients and their amounts, and the times.
 // Pure: checks and tidies the edit form before save_recipe_edit(), which checks it again.
 
+import { isPlainText, tidyTyped } from '../../supabase/functions/_shared/recipeOutput.ts'
+
 export const EDIT_LIMITS = { name: 200, ingredients: 100, ingredientName: 120, unit: 20, preparation: 120, minutes: 1440, quantity: 100000 }
 
 const FRACTIONS = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 }
@@ -18,7 +20,8 @@ export function parseQuantity(raw) {
   return NaN
 }
 
-const clean = (s) => (s ?? '').toString().trim().replace(/\s+/g, ' ')
+// Pasted text keeps what people can see; invisible characters are dropped silently (ADR 0016).
+const clean = (s) => tidyTyped(s)
 
 function minutes(raw) {
   const t = clean(raw)
@@ -37,6 +40,8 @@ export function checkRecipeEdit(form) {
   const name = clean(form?.name)
   if (!name) errors.name = 'Give the recipe a name.'
   else if (name.length > EDIT_LIMITS.name) errors.name = `Keep the name under ${EDIT_LIMITS.name} characters.`
+  // Typed text follows the same rule as Gemini's (ADR 0016); the database checks it too.
+  else if (!isPlainText(name)) errors.name = 'Remove links and code from the name.'
   const prep = minutes(form?.prep)
   const cook = minutes(form?.cook)
   if (prep.error) errors.prep = prep.error
@@ -51,6 +56,7 @@ export function checkRecipeEdit(form) {
     const q = parseQuantity(qText)
     if (!n) rows[i] = 'Give this ingredient a name.'
     else if (n.length > EDIT_LIMITS.ingredientName) rows[i] = `Keep the name under ${EDIT_LIMITS.ingredientName} characters.`
+    else if (![n, u, p].every(isPlainText)) rows[i] = 'Remove links and code from this ingredient.'
     else if (Number.isNaN(q) || (q != null && q > EDIT_LIMITS.quantity)) rows[i] = 'Write the amount as a number, like 2, 1.5 or 1/2 — or leave it empty.'
     else if (u.length > EDIT_LIMITS.unit) rows[i] = `Keep the unit under ${EDIT_LIMITS.unit} characters.`
     else if (p.length > EDIT_LIMITS.preparation) rows[i] = `Keep the note under ${EDIT_LIMITS.preparation} characters.`

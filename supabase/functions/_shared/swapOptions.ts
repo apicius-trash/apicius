@@ -1,6 +1,8 @@
 // Protein swaps (docs/adr/0010): the Gemini prompt for swap options and the check of its
 // reply. Pure, tested with Vitest (src/tests/swapOptions.test.js); used by suggest-swaps.
 
+import { cleanText } from './recipeOutput.ts'
+
 // deno-lint-ignore no-explicit-any
 type Json = any
 
@@ -53,10 +55,10 @@ Reply only with JSON:
 {"options":[{"title":"short name, e.g. 'Halloumi instead of chicken' (max 60 characters)","summary":"one sentence on why it suits the dish (max 200 characters)","changes":[{"kind":"portion","replaces":["Chicken thighs"],"add":{"name":"Halloumi","canonical_name":"halloumi","quantity":400,"unit":"g","preparation":"sliced"}}],"steps_all":["..."],"steps_half":["..."]}]}`
 }
 
+// Gemini's words, shown to everyone: cleaned like recipe text (docs/adr/0016), then cut to size.
 const str = (v: unknown, max: number): string | null => {
-  if (typeof v !== 'string') return null
-  const t = v.trim().replace(/\s+/g, ' ')
-  return t ? t.slice(0, max) : null
+  const t = cleanText(v)
+  return t ? t.slice(0, max).trim() : null
 }
 const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? parseFloat(v) : NaN
