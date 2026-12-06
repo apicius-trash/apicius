@@ -9,7 +9,7 @@ import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
 import SharePanel from '@/components/SharePanel'
-import RecipeEditSheet from '@/components/RecipeEditSheet'
+import RecipeEditSheet, { updateNutrition } from '@/components/RecipeEditSheet'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
 import { CookbookPagesView, CookbookSourceLine } from '@/components/CookbookSource'
@@ -672,7 +672,11 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
             )}
           </div>
           {sharing && <SharePanel recipe={recipe} onClose={() => setSharing(false)} />}
-          <RecipeEditSheet open={editing} recipe={recipe} onClose={() => setEditing(false)} onSaved={(id) => { setEditing(false); onEdited?.(id) }} />
+          <RecipeEditSheet open={editing} recipe={recipe} onClose={() => setEditing(false)} onSaved={(id, changed) => {
+            setEditing(false)
+            onEdited?.(id)
+            if (changed) updateNutrition(id).then(ok => { if (ok) onEdited?.(id) })
+          }} />
           {swapModes && (
             <SwapProteinSection recipe={recipe} modes={swapModes} choice={choice} onChange={handleSwapChange} inList={inList} />
           )}

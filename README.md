@@ -452,6 +452,7 @@ src/
     ├── proteinSwap.test.js    # swap modes per recipe; applySwap all / half both directions, shared-ingredient rule, ordering, matching, add-only and remove-only changes, unknown amounts; swapIngredientsMap
     ├── places.test.js         # place search (ADR 0012, F1c): requests coarsened to 1 decimal and checked, Geoapify URLs (city type, English, 5 results, key), credit line, cache key, city from a reverse answer, short labels, city-or-exact and limits for search results
     ├── swapOptions.test.js    # the swap prompt (shared-ingredient rules per direction, options to avoid) and the check of Gemini's reply
+    ├── editNutrition.test.js  # the nutrition prompt (only the recipe) and checking Gemini's reply
     ├── recipeLink.test.js     # link checks and tidying, private addresses, ISO durations, Recipe data extraction (graph, lists, step shapes, images, HTML), page text, recipe text for Gemini, link filename; step images, HelloFresh step photos, photos from the page
     └── recipeSort.test.js     # sortRecipes() / compareRecipesByColumn() — ascending/descending, nulls last, 0 treated as a real value; estimate marking per field
 
@@ -470,6 +471,7 @@ supabase/
     ├── place-search/        # food map place search (ADR 0012, F1c; POST { mode: 'reverse', lat, lon } or { mode: 'search', q }): Geoapify through our server (key in the GEOAPIFY_API_KEY secret; Nominatim until 28 Nov, which blocked Supabase's servers) — the location is coarsened to 1 decimal, one call a second for the whole app (take_nominatim_slot), cities cached 30 days, searches not stored, 300 lookups per person an hour; logs no locations, search text or the key
     ├── find-recipes/        # recipes for a food photo's dish (ADR 0012, F4; POST { photoId }): owner only; Gemini with Google Search grounding (dish name, cuisine, country only) → up to 3 pages + Google's Search Suggestions, nothing stored, links never fetched by the app; 50 searches per person a day; logs no dishes
     ├── suggest-dish/        # dish suggestions for a food photo (ADR 0012, F3; POST { photoId, again? }): owner only; the 400 px thumbnail goes to Gemini without search grounding (DISH_PROMPT), up to 3 suggestions saved for the owner only; 400 requests per person a day; logs no photos or dish names
+    ├── estimate-nutrition/  # nutrition after a recipe edit (ADR 0015 step d; POST { recipeId }): only the person who just edited their own recipe or copy, within 15 minutes, 30 a day (take_nutrition_estimate(), migration 20261206000005); Gemini gets name, servings and ingredients; every value saved as estimated
     ├── suggest-swaps/       # protein swap options (POST { recipeId, direction, more? }): saved batch, or Gemini (3.8 Flash, then Flash-Lite) for 3–4 new options checked by _shared/swapOptions.ts; limits 20 batches per recipe/direction, 40 options per user per day
     ├── cleanup-recipes/     # hourly cron; deletes failed recipes after 48 h (with their PDF, cover, page images and cookbook photos), resets stuck processing
     └── _shared/             # code shared by functions (not deployed as a function itself)
@@ -492,6 +494,7 @@ supabase/
         ├── places.ts        # food map place search (ADR 0012), pure: checkPlaceRequest (coarsens to 1 decimal), reverseUrl / searchUrl for Geoapify (key passed in), cacheKey, placeFromReverse (city, country), placesFromSearch (≤5 short labels, city or exact spot); ATTRIBUTION
         ├── recipeLink.ts    # link recipes (ADR 0009), pure: checkRecipeUrl, isPrivateAddress, parseIsoDuration, extractRecipeData (schema.org Recipe JSON-LD), pageText, pageImage, recipeSourceText, linkFilename; helloFreshStepImages(), pagePhotos(), step images in extractRecipeData()
         ├── swapOptions.ts   # protein swaps (ADR 0010), pure: swapPrompt() and checkSwapOptions() (valid kinds, replaced names matched to the recipe, at most 4 options)
+        ├── editNutrition.ts # recipe editing (ADR 0015 step d), pure: nutritionPrompt() and checkNutrition() (rounding, per-serving upper limits, all values estimated)
         ├── safeFetch.ts     # fetches a pasted link or its photo without SSRF: checkRecipeUrl, every resolved address public (Deno.resolveDns or DNS-over-HTTPS), ≤3 redirects re-checked, content type and size limits, timeout
         └── tokenCrypto.ts   # envelope encryption for retailer refresh tokens (ADR 0003): sealNewToken / openToken / resealToken / rewrapDataKey, AES-256-GCM with the account id bound in; master keys from RETAILER_TOKEN_KEY_V<n>
 
