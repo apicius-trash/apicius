@@ -151,7 +151,7 @@ export default function RecipeTable({
                 })}
                 <td className="p-3">
                   <div className="flex items-center justify-end gap-1">
-                    {adminMode && (
+                    {adminMode && !recipe.is_copy && (
                       <Button
                         variant="ghost"
                         size="icon"

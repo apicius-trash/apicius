@@ -14,6 +14,7 @@ import { useGroups } from '@/hooks/useGroups'
 import { equipmentInUse, filterByEquipment } from '@/lib/equipment'
 import { recipeCardMeta, catalogueHeading, weekListNote } from '@/lib/recipeCard'
 import { cookedCardLabel } from '@/lib/cookDetection'
+import { reparseCheck } from '@/lib/recipeEdit'
 import { useCookStats } from '@/hooks/useCookStats'
 import { STATUS_POLL_MS, isInProgress, inProgressIdsToCheck, mergeStatusUpdates, recipeCardState } from '@/lib/recipeStatus'
 
@@ -412,6 +413,11 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
 
   async function handleReparse(recipeId, e) {
     e?.stopPropagation()
+    // ADR 0015: Reparse replaces edits — ask first; copies are never reparsed.
+    const target = recipes.find(r => r.id === recipeId)
+    const check = reparseCheck(target, profiles[target?.edited_by]?.display_name)
+    if (!check.allowed) return
+    if (check.warning && !window.confirm(check.warning)) return
     setReparsing(recipeId)
     const toastId = toast.loading('Queuing re-parse…')
     try {
@@ -752,7 +758,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                     {recipe.protein_source}
                   </span>
                 )}
-                {adminMode && (
+                {adminMode && !recipe.is_copy && (
                   <Button
                     variant="ghost"
                     size="icon"
