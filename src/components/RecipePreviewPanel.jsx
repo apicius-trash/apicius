@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Check, ExternalLink, FileText, ImagePlus, Minus, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, FileText, ImagePlus, Minus, Pencil, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
@@ -8,6 +8,7 @@ import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
 import SharePanel from '@/components/SharePanel'
+import RecipeEditSheet from '@/components/RecipeEditSheet'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
 import { CookbookPagesView, CookbookSourceLine } from '@/components/CookbookSource'
@@ -482,7 +483,7 @@ function KeepScreenOn({ wakeLock }) {
 // steps) or the original PDF on the right. Columns stack on narrow screens.
 // pick: this recipe's selection in this week's list (with swap_id / swap_mode), if any.
 // note: a line under the title (e.g. how this week's recipes saved it).
-export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null }) {
+export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null, onEdited }) {
   const [tab, setTab] = useState('instructions')
   const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
   const pickChoice = useMemo(
@@ -518,6 +519,8 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
     else onToggle(recipe)
   }
   const [sharing, setSharing] = useState(false)
+  // Editing (ADR 0015): the uploader changes name, ingredients and times.
+  const [editing, setEditing] = useState(false)
   // Keep screen on (owned here so cook detection can see it), and silent cook detection
   // (ADR 0014): records a possible cook when the page is used for cooking; nothing is shown.
   const wakeLock = useWakeLock()
@@ -632,8 +635,18 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
                 <Share2 className="h-5 w-5" aria-hidden="true" /> Share
               </button>
             )}
+            {recipe.status === 'ready' && session?.user?.id && session.user.id === recipe.uploaded_by && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-input bg-card px-5 text-base font-semibold hover:bg-accent transition-colors"
+              >
+                <Pencil className="h-5 w-5" aria-hidden="true" /> Edit
+              </button>
+            )}
           </div>
           {sharing && <SharePanel recipe={recipe} onClose={() => setSharing(false)} />}
+          <RecipeEditSheet open={editing} recipe={recipe} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onEdited?.(recipe.id) }} />
           {swapModes && (
             <SwapProteinSection recipe={recipe} modes={swapModes} choice={choice} onChange={handleSwapChange} inList={inList} />
           )}

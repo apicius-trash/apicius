@@ -138,7 +138,7 @@ export default function Recipes() {
       {selectedRecipe && (
         <div className="absolute inset-0 overflow-y-auto">
           <RecipePreviewPanel
-            key={selectedRecipe.id}
+            key={`${selectedRecipe.id}-${selectedRecipe.edited_at ?? ''}`}
             recipe={selectedRecipe}
             onClose={handleClose}
             inList={shoppingList.selectedIds.includes(selectedRecipe.id)}
@@ -150,6 +150,7 @@ export default function Recipes() {
             onAddWithSwap={shoppingList.addRecipeWithSwap}
             onSetServings={weekRow ? undefined : shoppingList.setServings}
             note={weekRow ? `This week's recipe: ${weekRecipeLabel(weekRow, selectedRecipe)}` : null}
+            onEdited={(id) => supabase.from('recipes').select('*').eq('id', id).maybeSingle().then(({ data }) => { if (data) setSelectedRecipe(data) })}
           />
         </div>
       )}
