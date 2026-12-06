@@ -60,7 +60,7 @@ Ten GitHub Actions workflows, each frontend/migrations/functions area split into
 - `deploy-frontend-prod.yml` — pushes to `main`. Runs `vercel build --prod` and deploys to production.
 - `deploy-migrations-preview.yml` / `deploy-migrations-prod.yml` — `supabase db push` to the preview / production project when `supabase/migrations/**` changes.
 - `deploy-functions-preview.yml` / `deploy-functions-prod.yml` — deploys edge functions to the preview / production project when `supabase/functions/**` changes.
-- `cleanup-migrations-preview.yml` — PRs touching `supabase/migrations/**` closed without merging. Clears that PR's migration history rows on preview so they don't block later PRs. Doesn't undo schema changes — see README > Preview drift.
+- `cleanup-migrations-preview.yml` — PRs touching `supabase/migrations/**` closed without merging. Clears that PR's migration history rows on preview so they don't block later PRs. Doesn't undo schema changes — see docs/architecture.md > Preview drift.
 - `dependabot-build.yml` — Dependabot PRs only. Build check with no secrets.
 - `test.yml` — all PRs to `main`, including Dependabot. Runs `npm test` with no secrets. Required status check on `main`, so a failing test blocks the merge.
 - `secret-scan.yml` — all PRs to `main`, pushes to `main`, and manual runs. Scans commits for keys and tokens with gitleaks (read-only, no secrets). Never commit keys; if gitleaks flags one, rotate it at the provider before anything else.
@@ -87,13 +87,14 @@ Examples: `feature/recipe-upload`, `fix/login-button`, `chore/update-readme`
 
 Before a PR is opened, suggest a branch name and a commit message that follows these conventions.
 
-## Keeping the README up to date
+## Keeping the docs up to date
 
-When completing work that changes the project's capabilities or structure, update `README.md` to reflect it:
+The README is a short front page. Keep it that way: detail belongs in `docs/`, not the README.
 
-- Check off roadmap items when a feature is fully implemented
-- Update the Project Structure section if files or folders are added or removed
-- Update the Architecture section if a new platform or technology is introduced
+- **`README.md`** — add a line to "What it does" for a new user-facing feature; update Project Structure only when a top-level folder is added or removed (never list individual files); update "How it fits together" if a new platform is introduced
+- **`docs/database.md`** — add or update the table's row when a migration adds or changes a table, column or database function
+- **`docs/architecture.md`** — update when CI workflows, deployment, secrets or the security model change
+- **`docs/adr/`** — a new ADR for any decision that is expensive to reverse
 
 ## Security rules
 
@@ -144,4 +145,5 @@ CREATE POLICY "users can insert own <table_name>"
 ### Seed data
 
 - Real email addresses and user data never go in git — this is a public repo
+- The only email address allowed anywhere in the repo is the shared contact `apicius_trash@proton.me` (privacy policy, terms, privacy docs). Never add the maintainers' personal email addresses
 - Use `supabase/seed.sql` as a template — swap in real values locally when seeding a new environment

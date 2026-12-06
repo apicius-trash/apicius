@@ -2,13 +2,12 @@
 
 How we handle requests from people exercising their GDPR rights. Engineering procedure, not legal advice.
 
-- **Primary:** Chris (chris@aps75.com)
-- **Backup:** David (trashmanss@gmail.com). Takes over if the primary is unavailable for more than 7 days.
+- **Contact:** apicius_trash@proton.me, a shared inbox Chris and David both read. If one is unavailable for more than 7 days, the other handles requests alone.
 - **Deadline:** one month from receipt (the privacy policy promises 30 days). Can be extended by two further months for complex requests, if the requester is told why within the first month.
 
 ## 1. Receive
 
-Requests can arrive at either inbox. Whoever receives one forwards it to the other and logs it the same day.
+Requests arrive at the shared inbox. Whoever picks one up logs it the same day and tells the other.
 
 ## 2. Verify
 

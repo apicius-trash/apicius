@@ -212,14 +212,10 @@ export default function PrivacyPolicy() {
             <p>
               You have the right to access, correct, or delete the data we hold about you, and to
               withdraw consent for the Albert Heijn link at any time. To make a request, email{' '}
-              <a href="mailto:chris@aps75.com" className="underline">
-                chris@aps75.com
-              </a>{' '}
-              (or, as a backup,{' '}
-              <a href="mailto:trashmanss@gmail.com" className="underline">
-                trashmanss@gmail.com
+              <a href="mailto:apicius_trash@proton.me" className="underline">
+                apicius_trash@proton.me
               </a>
-              ). We will respond within one month.
+              . We will respond within one month.
             </p>
           </section>
 
