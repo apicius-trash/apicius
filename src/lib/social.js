@@ -260,9 +260,9 @@ export function commentAlertText(alert) {
   return { title: `${who} commented on ${recipe}`, preview: commentPreview(alert?.body), where: alert?.group_name || 'Everyone' }
 }
 
-/** The Social tab's badge: unseen shares + unseen comment alerts, at most 99. */
-export function alertBadgeCount(shares, comments) {
-  return Math.min(99, (Number(shares) || 0) + (Number(comments) || 0))
+/** The Social tab's badge: unseen shares + unseen comment alerts + friend requests waiting for me, at most 99. */
+export function alertBadgeCount(shares, comments, requests = 0) {
+  return Math.min(99, (Number(shares) || 0) + (Number(comments) || 0) + (Number(requests) || 0))
 }
 
 // Friend request from a recipe (4 Dec 2026): the button next to a recipe's uploader, from

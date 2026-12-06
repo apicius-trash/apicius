@@ -440,6 +440,11 @@ describe('alertBadgeCount', () => {
     expect(alertBadgeCount(undefined, null)).toBe(0)
     expect(alertBadgeCount(80, 40)).toBe(99)
   })
+  it('also counts friend requests waiting for me (6 Dec)', () => {
+    expect(alertBadgeCount(1, 2, 3)).toBe(6)
+    expect(alertBadgeCount(0, 0, 2)).toBe(2)
+    expect(alertBadgeCount(0, 0, undefined)).toBe(0)
+  })
 })
 
 describe('friendButtonView (friend request from a recipe, 4 Dec)', () => {
