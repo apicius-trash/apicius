@@ -28,7 +28,7 @@ describe('buildIdFromHtml', () => {
   })
 
   it('takes the path from a full address, as the browser reports it', () => {
-    expect(buildIdFromHtml(built('https://hello-fresh-trash.vercel.app/assets/index-x1.js'))).toBe('/assets/index-x1.js')
+    expect(buildIdFromHtml(built('https://apicius-trash.vercel.app/assets/index-x1.js'))).toBe('/assets/index-x1.js')
   })
 
   it('gives null for the development page and for nothing', () => {
