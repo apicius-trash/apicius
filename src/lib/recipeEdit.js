@@ -95,3 +95,32 @@ export function editFormFrom(recipe, ingredients) {
     })),
   }
 }
+
+/** How an edit can be saved (ADR 0015): the uploader replaces or copies; everyone else copies. */
+export function saveModes(recipe, userId) {
+  return userId && recipe?.uploaded_by === userId ? ['replace', 'copy'] : ['copy']
+}
+
+/** The line under a copy's title; null for a recipe that is not a copy. */
+export function copyLabel(recipe, original, userId) {
+  if (!recipe?.is_copy) return null
+  const mine = userId && recipe.uploaded_by === userId
+  if (!original) return mine ? 'Your edited copy (the original was deleted)' : 'An edited copy (the original was deleted)'
+  return `${mine ? 'Your edited copy' : 'An edited copy'} of ${original.name || 'a recipe'}`
+}
+
+/**
+ * A copy has no files of its own (ADR 0015 point 5): show the original's PDF, cover, page photos
+ * and page images. files_recipe_id says whose step images to show.
+ */
+export function withOriginalFiles(recipe, original) {
+  if (!recipe?.is_copy || !original) return { ...recipe, files_recipe_id: recipe?.id }
+  return {
+    ...recipe,
+    storage_path: original.storage_path ?? null,
+    cover_path: original.cover_path ?? null,
+    page_photos: original.page_photos ?? [],
+    page_images: original.page_images ?? [],
+    files_recipe_id: original.id,
+  }
+}

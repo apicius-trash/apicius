@@ -54,6 +54,12 @@ export default function PrivacyPolicy() {
               are stored with the recipe and, like PDFs, the other members of the app can see them; they are sent to
               Google&apos;s Gemini API to read the recipe and, if printed, the book&apos;s title and page.
             </p>
+            <p className="mt-2">
+              You can edit a recipe&apos;s name, ingredients and times. On a recipe you added, your edit can replace it
+              for everyone. On anyone else&apos;s recipe, your edit is saved as your own copy, stored with your name; only
+              you and the people in your household see it, unless you share it with friends. A copy keeps showing the
+              original&apos;s PDF or photos while the original exists.
+            </p>
           </section>
 
           <section>

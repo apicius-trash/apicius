@@ -4,11 +4,14 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
-import { canonicalGuess, checkRecipeEdit, editFormFrom } from '@/lib/recipeEdit'
+import { canonicalGuess, checkRecipeEdit, editFormFrom, saveModes } from '@/lib/recipeEdit'
+import { useAuth } from '@/context/AuthContext'
 import { useRecipeIngredients } from '@/hooks/useRecipeIngredients'
 
 const SAVE_ERRORS = {
-  not_found: 'Only the person who added this recipe can change it.',
+  not_yours: 'Only the person who added this recipe can replace it. Save it as your own copy instead.',
+  not_found: 'That recipe is no longer available.',
+  'rate limit': 'You can add or copy 20 recipes an hour. Try again a bit later.',
   invalid_name: 'Give the recipe a name under 200 characters.',
   invalid_time: 'Times must be whole minutes, 0 to 1440.',
   invalid_ingredients: 'Check the ingredients: each needs a name, and amounts must be numbers.',
@@ -19,10 +22,13 @@ const saveError = (msg) => SAVE_ERRORS[Object.keys(SAVE_ERRORS).find(k => String
 const box = 'h-10 min-w-0 rounded-lg border border-input bg-card px-2.5 text-[15px] outline-none focus:ring-2 focus:ring-ring'
 const emptyRow = () => ({ id: null, name: '', quantity: '', unit: '', preparation: '' })
 
-// Edit a recipe (ADR 0015, step b): the uploader changes the name, the ingredients and their
-// amounts, and the times, and replaces the recipe. Checked with checkRecipeEdit(), saved with
-// save_recipe_edit(). onSaved() reloads the recipe.
+// Edit a recipe (ADR 0015): the name, the ingredients and their amounts, and the times.
+// The uploader replaces the recipe or saves a copy; everyone else saves their own private copy.
+// Checked with checkRecipeEdit(), saved with save_recipe_edit(). onSaved(id) opens the result.
 export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
+  const { session } = useAuth()
+  const modes = saveModes(recipe, session?.user?.id)
+  const canReplace = modes.includes('replace')
   const { ingredients, loading } = useRecipeIngredients(open ? recipe.id : null)
   const [form, setForm] = useState(() => editFormFrom(recipe, []))
   const [errors, setErrors] = useState({})
@@ -44,7 +50,7 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
   const remove = (i) => setForm(f => ({ ...f, ingredients: f.ingredients.filter((_, j) => j !== i) }))
   const add = () => setForm(f => ({ ...f, ingredients: [...f.ingredients, emptyRow()] }))
 
-  async function save(e) {
+  async function save(e, mode = canReplace ? 'replace' : 'copy') {
     e.preventDefault()
     const check = checkRecipeEdit(form)
     setErrors(check.errors)
@@ -52,7 +58,8 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
     const v = check.value
     const before = Object.fromEntries((ingredients ?? []).map(i => [i.id, i]))
     setBusy(true)
-    const { error } = await supabase.rpc('save_recipe_edit', {
+    const { data: savedId, error } = await supabase.rpc('save_recipe_edit', {
+      p_mode: mode,
       p_recipe: recipe.id,
       p_name: v.name,
       p_prep: v.prep_time_minutes,
@@ -66,8 +73,8 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
     })
     setBusy(false)
     if (error) { toast.error(saveError(error.message)); return }
-    toast.success('Recipe saved.')
-    onSaved()
+    toast.success(mode === 'copy' ? 'Saved as your own copy. Only you and your household see it.' : 'Recipe saved.')
+    onSaved(savedId ?? recipe.id)
   }
 
   return (
@@ -75,7 +82,11 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>Edit recipe</SheetTitle>
-          <SheetDescription>Change the name, the ingredients and amounts, or the times. Saving replaces the recipe for everyone.</SheetDescription>
+          <SheetDescription>
+            {canReplace
+              ? 'Change the name, the ingredients and amounts, or the times. Replace the recipe for everyone, or save your own copy.'
+              : 'Change the name, the ingredients and amounts, or the times. Saving makes your own copy; the original stays as it is. Only you and your household see your copy, unless you share it.'}
+          </SheetDescription>
         </SheetHeader>
         <form onSubmit={save} className="flex flex-col gap-5 px-4 pb-6">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -123,8 +134,13 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
           <p className="text-[13px] text-muted-foreground">Steps and nutrition aren&apos;t changed. An admin Reparse reads the original again and replaces your edits.</p>
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || loading} className="h-11 rounded-full px-6 font-semibold">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />} {canReplace ? 'Replace recipe' : 'Save my copy'}
             </Button>
+            {canReplace && (
+              <Button type="button" variant="outline" disabled={busy || loading} onClick={(e) => save(e, 'copy')} className="h-11 rounded-full px-5 font-semibold">
+                Save as a copy
+              </Button>
+            )}
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose} className="h-11 rounded-full px-5">Cancel</Button>
           </div>
         </form>
