@@ -8,7 +8,9 @@ Installable on your phone home screen like a native app.
 
 Logo files ("Plate Pin + Check"): `public/brand/` (light, dark, 1024 app icon); the favicon is a pin-only version (`public/favicon.svg`, dark-tab aware, and `public/icons/favicon-32.png`); home-screen icons in `public/icons/` (192, 512, 180 apple-touch). The repo and Vercel project keep their old names for now.
 
-**Live app:** https://hello-fresh-trash-app.vercel.app/
+**Live app:** https://apicius-trash.vercel.app/ (the old hello-fresh-trash-app.vercel.app address forwards here)
+
+**Repository:** https://github.com/apicius-trash/apicius (renamed from trashmans/hello-fresh-trash-app on 6 Dec 2026)
 
 ---
 
@@ -153,8 +155,8 @@ The standard fix for all of this is a throwaway database per PR (Supabase Branch
 
 | Environment | Supabase project | Connected to |
 |---|---|---|
-| Production | `hello-fresh-trash` | Vercel Production deploys only (`main` branch) |
-| Preview | `hello-fresh-trash-preview` | Vercel Preview deploys (PRs) and local dev |
+| Production | `apicius` (formerly `hello-fresh-trash`) | Vercel Production deploys only (`main` branch) |
+| Preview | `apicius-preview` (formerly `hello-fresh-trash-preview`) | Vercel Preview deploys (PRs, at `apicius-trash-*.vercel.app`) and local dev |
 
 Vercel scopes `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON` separately per environment — same variable names, different values injected at build time. If a preview URL is shared or indexed publicly, it connects to the preview Supabase project which holds no real user data.
 

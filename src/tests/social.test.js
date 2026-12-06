@@ -126,7 +126,7 @@ describe('inviteMessage', () => {
   const args = {
     inviterName: 'Chris',
     email: 'Jan@Example.NL',
-    appUrl: 'https://hello-fresh-trash.vercel.app',
+    appUrl: 'https://apicius-trash.vercel.app',
     expiresAt: '2026-12-25T12:00:00Z',
   }
 
@@ -141,7 +141,7 @@ describe('inviteMessage', () => {
 
   it('gives the app link, the address to sign in with, and the expiry date', () => {
     const { body } = inviteMessage(args)
-    expect(body).toContain('https://hello-fresh-trash.vercel.app')
+    expect(body).toContain('https://apicius-trash.vercel.app')
     expect(body).toMatch(/sign in with Google using jan@example\.nl/i)
     expect(body).toContain('25 December 2026')
   })
