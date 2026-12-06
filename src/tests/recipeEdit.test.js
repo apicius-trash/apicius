@@ -1,6 +1,6 @@
 // Recipe editing (ADR 0015): checking an edit before save_recipe_edit() checks it again.
 import { describe, it, expect } from 'vitest'
-import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom } from '@/lib/recipeEdit'
+import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles } from '@/lib/recipeEdit'
 
 describe('parseQuantity', () => {
   it('reads whole numbers, decimals with . or , and fractions', () => {
@@ -96,5 +96,42 @@ describe('editFormFrom', () => {
       name: 'Stew', prep: '10', cook: '',
       ingredients: [{ id: 'i1', name: 'Lentils', quantity: '0.5', unit: 'kg', preparation: '' }],
     })
+  })
+})
+
+describe('saveModes (ADR 0015 points 2–3)', () => {
+  it('the uploader may replace or make a copy', () => {
+    expect(saveModes({ uploaded_by: 'me' }, 'me')).toEqual(['replace', 'copy'])
+  })
+  it('everyone else makes a copy', () => {
+    expect(saveModes({ uploaded_by: 'ann' }, 'me')).toEqual(['copy'])
+    expect(saveModes({ uploaded_by: null }, 'me')).toEqual(['copy'])
+  })
+})
+
+describe('copyLabel', () => {
+  it('is null for a recipe that is not a copy', () => {
+    expect(copyLabel({ is_copy: false }, null, 'me')).toBeNull()
+  })
+  it('names the original', () => {
+    expect(copyLabel({ is_copy: true, uploaded_by: 'me' }, { name: 'Lentil stew' }, 'me')).toBe('Your edited copy of Lentil stew')
+    expect(copyLabel({ is_copy: true, uploaded_by: 'ann' }, { name: 'Lentil stew' }, 'me')).toBe('An edited copy of Lentil stew')
+  })
+  it('says when the original was deleted', () => {
+    expect(copyLabel({ is_copy: true, uploaded_by: 'me', copied_from: null }, null, 'me')).toBe('Your edited copy (the original was deleted)')
+  })
+})
+
+describe('withOriginalFiles (a copy shows the original\'s files)', () => {
+  const copy = { id: 'c1', is_copy: true, copied_from: 'o1', name: 'My stew', storage_path: null, cover_path: null, page_photos: [], page_images: [], source_url: 'https://x.test/stew' }
+  const original = { id: 'o1', storage_path: 'recipes/ann/s.pdf', cover_path: 'covers/ann/c.jpg', page_photos: [], page_images: ['p/1.jpg'] }
+  it('takes the file paths from the original and remembers whose step images to show', () => {
+    expect(withOriginalFiles(copy, original)).toEqual({
+      ...copy, storage_path: 'recipes/ann/s.pdf', cover_path: 'covers/ann/c.jpg', page_photos: [], page_images: ['p/1.jpg'], files_recipe_id: 'o1',
+    })
+  })
+  it('leaves a recipe alone when there is no original', () => {
+    expect(withOriginalFiles(copy, null)).toEqual({ ...copy, files_recipe_id: 'c1' })
+    expect(withOriginalFiles({ id: 'r1', is_copy: false }, null)).toEqual({ id: 'r1', is_copy: false, files_recipe_id: 'r1' })
   })
 })

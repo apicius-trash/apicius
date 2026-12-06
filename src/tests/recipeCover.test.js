@@ -15,6 +15,9 @@ describe('canAddCover', () => {
     expect(canAddCover({ uploaded_by: 'someone-else', status: 'ready', cover_path: null }, me)).toBe(false)
     expect(canAddCover({ uploaded_by: me, status: 'ready', cover_path: null }, null)).toBe(false)
   })
+  it('not on an edited copy (it shows the original\'s cover, ADR 0015)', () => {
+    expect(canAddCover({ uploaded_by: me, status: 'ready', cover_path: null, is_copy: true }, me)).toBe(false)
+  })
   it('not while the recipe is still being read', () => {
     expect(canAddCover({ uploaded_by: me, status: 'processing', cover_path: null }, me)).toBe(false)
   })

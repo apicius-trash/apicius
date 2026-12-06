@@ -4,6 +4,7 @@ import { useWakeLock } from '@/hooks/useWakeLock'
 import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
 import { canAddCover, coverPhotoPath } from '@/lib/recipeCover'
+import { copyLabel, withOriginalFiles } from '@/lib/recipeEdit'
 import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
@@ -207,7 +208,7 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
   const { unitPrefs } = useAuth()
   const { ingredients: originalIngredients, loading } = useRecipeIngredients(recipe.id)
   const originalSteps = recipe.steps ?? []
-  const { stepImageUrls } = useRecipeStepImages(recipe.id, originalSteps.length, { allowGaps: Boolean(recipe.source_url) })
+  const { stepImageUrls } = useRecipeStepImages(recipe.files_recipe_id ?? recipe.id, originalSteps.length, { allowGaps: Boolean(recipe.source_url) })
   const swapped = useMemo(
     () => applySwap({ ingredients: originalIngredients, steps: originalSteps, swap: swap?.row ?? null, mode: swap?.mode }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -483,7 +484,29 @@ function KeepScreenOn({ wakeLock }) {
 // steps) or the original PDF on the right. Columns stack on narrow screens.
 // pick: this recipe's selection in this week's list (with swap_id / swap_mode), if any.
 // note: a line under the title (e.g. how this week's recipes saved it).
-export default function RecipePreviewPanel({ recipe, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null, onEdited }) {
+// An edited copy (ADR 0015) has no files of its own: load its original (name and file paths)
+// and show the original's PDF, cover, pages and step photos.
+function useOriginalRecipe(recipe) {
+  const [original, setOriginal] = useState(null)
+  useEffect(() => {
+    setOriginal(null)
+    if (!recipe.is_copy || !recipe.copied_from) return undefined
+    let live = true
+    supabase.from('recipes').select('id, name, storage_path, cover_path, page_photos, page_images')
+      .eq('id', recipe.copied_from).maybeSingle()
+      .then(({ data }) => { if (live) setOriginal(data ?? null) })
+    return () => { live = false }
+  }, [recipe.id, recipe.is_copy, recipe.copied_from])
+  return original
+}
+
+export default function RecipePreviewPanel(props) {
+  const original = useOriginalRecipe(props.recipe)
+  const recipe = useMemo(() => withOriginalFiles(props.recipe, original), [props.recipe, original])
+  return <RecipeView {...props} recipe={recipe} original={original} />
+}
+
+function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null, onEdited }) {
   const [tab, setTab] = useState('instructions')
   const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
   const pickChoice = useMemo(
@@ -605,6 +628,9 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
           {note && (
             <p className="self-start rounded-full bg-primary/15 px-3 py-1.5 text-sm font-semibold text-primary-text">{note}</p>
           )}
+          {copyLabel(recipe, original, session?.user?.id) && (
+            <p className="self-start rounded-full bg-secondary/15 px-3 py-1.5 text-sm font-semibold text-secondary">{copyLabel(recipe, original, session?.user?.id)}</p>
+          )}
           {facts.length > 0 && (
             <div className="flex flex-wrap gap-2 text-sm">
               {facts.map(f => (
@@ -635,7 +661,7 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
                 <Share2 className="h-5 w-5" aria-hidden="true" /> Share
               </button>
             )}
-            {recipe.status === 'ready' && session?.user?.id && session.user.id === recipe.uploaded_by && (
+            {recipe.status === 'ready' && session?.user?.id && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -646,7 +672,7 @@ export default function RecipePreviewPanel({ recipe, onClose, inList = false, on
             )}
           </div>
           {sharing && <SharePanel recipe={recipe} onClose={() => setSharing(false)} />}
-          <RecipeEditSheet open={editing} recipe={recipe} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onEdited?.(recipe.id) }} />
+          <RecipeEditSheet open={editing} recipe={recipe} onClose={() => setEditing(false)} onSaved={(id) => { setEditing(false); onEdited?.(id) }} />
           {swapModes && (
             <SwapProteinSection recipe={recipe} modes={swapModes} choice={choice} onChange={handleSwapChange} inList={inList} />
           )}

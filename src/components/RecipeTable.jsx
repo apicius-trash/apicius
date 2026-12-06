@@ -23,6 +23,7 @@ export default function RecipeTable({
   adminMode,
   onReparse,
   reparsing,
+  coverPathOf = (r) => r.cover_path, // a copy shows its original's cover (ADR 0015)
 }) {
   const [sort, setSort] = useState({ column: null, direction: 'asc' })
 
@@ -89,9 +90,9 @@ export default function RecipeTable({
                       <td key={column.key} className="p-3 whitespace-nowrap">
                         <span className="flex items-center gap-3">
                           <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-muted">
-                            {coverUrls[recipe.cover_path] ? (
+                            {coverUrls[coverPathOf(recipe)] ? (
                               <img
-                                src={coverUrls[recipe.cover_path]}
+                                src={coverUrls[coverPathOf(recipe)]}
                                 alt=""
                                 className="h-full w-full object-cover"
                                 onError={(e) => { e.currentTarget.style.display = 'none' }}

@@ -248,6 +248,12 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   // Covers that arrive after the list was loaded (a link recipe's photo is stored by
   // parse-recipe when it finishes, and reaches us through Realtime or the status check)
   // get their signed URL here, so the thumbnail shows without reloading the page.
+  // An edited copy has no files of its own (ADR 0015): its card shows the original's cover,
+  // which is in the list too (originals are readable by everyone).
+  const coverPathOf = useCallback((r) => {
+    if (r.cover_path || !r.is_copy || !r.copied_from) return r.cover_path
+    return recipes.find(o => o.id === r.copied_from)?.cover_path ?? null
+  }, [recipes])
   const missingCoverKey = useMemo(
     () => [...new Set(recipes.map(r => r.cover_path).filter(p => p && !coverUrls[p]))].sort().join('|'),
     [recipes, coverUrls]
@@ -728,9 +734,9 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                   aria-label={`Open ${name}`}
                   className={`block w-full aspect-[4/3] overflow-hidden rounded-[18px] bg-muted transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : ''}`}
                 >
-                  {coverUrls[recipe.cover_path] ? (
+                  {coverUrls[coverPathOf(recipe)] ? (
                     <img
-                      src={coverUrls[recipe.cover_path]}
+                      src={coverUrls[coverPathOf(recipe)]}
                       alt=""
                       className="h-full w-full object-cover"
                       onError={(e) => { e.currentTarget.style.display = 'none' }}
@@ -771,6 +777,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
               <button type="button" onClick={() => onSelect(recipe)} className="flex flex-col gap-1 text-left">
                 <h3 className="text-[17px] font-semibold leading-snug line-clamp-2">{name}</h3>
                 {by && <p className="text-sm text-muted-foreground">by {by}</p>}
+                {recipe.is_copy && <span className="self-start rounded-full bg-secondary/15 px-2 py-0.5 text-[12px] font-semibold text-secondary">Edited copy</span>}
                 {cooked && <p className="text-sm text-muted-foreground">{cooked}</p>}
                 {isSelected && swappedIds.includes(recipe.id) && (
                   <span className="self-start rounded-full bg-primary/15 px-2 py-0.5 text-[12px] font-semibold text-primary-text">Swapped protein</span>
@@ -797,6 +804,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
           <RecipeTable
             recipes={readyRecipes}
             coverUrls={coverUrls}
+            coverPathOf={coverPathOf}
             profiles={profiles}
             selectedIds={selectedIds}
             onSelect={onSelect}
