@@ -164,6 +164,8 @@ Local development always points at the preview project via `.env`. Production cr
 
 Row Level Security (RLS) is enabled on every table the moment it is created. With no policy, access is denied to everyone — including authenticated users. Policies only open access for the operations a feature explicitly needs.
 
+RLS works per row, so where a row's columns matter, column privileges narrow it further. `profiles` (20261121000003) and `recipes` (20261206000001) grant signed-in users only the columns the app needs. A new recipe can only be inserted as `pending`, with the uploader's own storage paths (`recipes/`, `covers/`, `pages/<uid>/…`); `recipe_step_images` rows must point into `steps/<uid>/`. The storage delete policy trusts these paths, so they must never point at someone else's files.
+
 The email allowlist is enforced at two layers:
 1. **Database trigger** — a `BEFORE INSERT` trigger on `auth.users` rejects the signup entirely if the email is not in `allowed_emails`. No account is created.
 2. **Client-side check** — `AuthContext` signs out any authenticated session where the email is not on the list.
