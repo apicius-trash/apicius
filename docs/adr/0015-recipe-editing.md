@@ -1,6 +1,6 @@
 # 0015. Recipe editing: the uploader edits or copies, everyone else edits a private copy
 
-- Status: Proposed (Chris, 6 Dec 2026; David to review)
+- Status: Accepted (Chris and David, 6 Dec 2026)
 - Date: 2026-12-06
 - Deciders: Chris, David
 - Related: ADR 0008 (shared catalogue, sharing with friends), ADR 0009 (links), ADR 0013 (cookbook photos), ADR 0014 (cooked counts), migration 20261206000001 (recipe insert columns and own-folder paths)
