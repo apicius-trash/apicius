@@ -249,7 +249,7 @@ Remote migration versions not found in local migrations directory.
 supabase migration repair --status reverted 20260924000002
 ```
 
-The preview database has a migration that your branch doesn't. It's usually left over from another PR (see [README → Preview drift](README.md#preview-drift) for why). Nothing is wrong with your migration. All of these steps are in the **preview** project's SQL Editor.
+The preview database has a migration that your branch doesn't. It's usually left over from another PR (see [Architecture → Preview drift](docs/architecture.md#preview-drift) for why). Nothing is wrong with your migration. All of these steps are in the **preview** project's SQL Editor.
 
 1. **See what the leftover migration is.** Use the version number from the error:
    ```sql

@@ -6,7 +6,7 @@ run-name: "Clean Up Migrations: Preview (PR #${{ github.event.number }})"
 # `supabase db push` on every later PR.
 #
 # This only clears the history rows. Schema changes the migrations made
-# (columns, tables, policies) stay in preview — see README > Preview drift.
+# (columns, tables, policies) stay in preview — see docs/architecture.md > Preview drift.
 
 on:
   pull_request:
