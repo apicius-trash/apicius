@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
-import { canonicalGuess, checkRecipeEdit, editFormFrom, saveModes } from '@/lib/recipeEdit'
+import { canonicalGuess, checkRecipeEdit, editFormFrom, ingredientsChanged, saveModes } from '@/lib/recipeEdit'
 import { useAuth } from '@/context/AuthContext'
 import { useRecipeIngredients } from '@/hooks/useRecipeIngredients'
 
@@ -18,6 +18,21 @@ const SAVE_ERRORS = {
   not_signed_in: 'Sign in again, then try once more.',
 }
 const saveError = (msg) => SAVE_ERRORS[Object.keys(SAVE_ERRORS).find(k => String(msg).includes(k))] ?? "Couldn't save. Try again."
+
+// Step (d) of ADR 0015: after the ingredients changed, Gemini re-estimates the nutrition
+// (estimate-nutrition). Resolves true when new values were saved.
+export async function updateNutrition(recipeId) {
+  const id = toast.loading('Updating nutrition for the new ingredients…')
+  const { error } = await supabase.functions.invoke('estimate-nutrition', { body: { recipeId } })
+  if (error) {
+    let message = "Couldn't update the nutrition right now; the old values stay."
+    try { message = (await error.context?.json())?.message ?? message } catch { /* keep the default */ }
+    toast.error(message, { id })
+    return false
+  }
+  toast.success('Nutrition updated (estimated).', { id })
+  return true
+}
 
 const box = 'h-10 min-w-0 rounded-lg border border-input bg-card px-2.5 text-[15px] outline-none focus:ring-2 focus:ring-ring'
 const emptyRow = () => ({ id: null, name: '', quantity: '', unit: '', preparation: '' })
@@ -74,7 +89,7 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
     setBusy(false)
     if (error) { toast.error(saveError(error.message)); return }
     toast.success(mode === 'copy' ? 'Saved as your own copy. Only you and your household see it.' : 'Recipe saved.')
-    onSaved(savedId ?? recipe.id)
+    onSaved(savedId ?? recipe.id, ingredientsChanged(ingredients, v.ingredients))
   }
 
   return (
@@ -131,7 +146,7 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
             <Button type="button" variant="outline" onClick={add} className="self-start rounded-full"><Plus className="h-4 w-4" /> Add ingredient</Button>
           </fieldset>
 
-          <p className="text-[13px] text-muted-foreground">Steps and nutrition aren&apos;t changed. An admin Reparse reads the original again and replaces your edits.</p>
+          <p className="text-[13px] text-muted-foreground">Steps aren&apos;t changed. When the ingredients change, the nutrition is estimated again from the new list. An admin Reparse reads the original again and replaces your edits.</p>
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || loading} className="h-11 rounded-full px-6 font-semibold">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />} {canReplace ? 'Replace recipe' : 'Save my copy'}
