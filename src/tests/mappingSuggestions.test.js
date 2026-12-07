@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SUGGEST_LIMIT, unmappedLines, pickSuggestion } from '@/lib/mappingSuggestions'
+import { SUGGEST_LIMIT, unmappedLines, pickSuggestion, lineNeed } from '@/lib/mappingSuggestions'
 
 // Preview lines as buildWeekPreview() returns them (only the fields used here).
 const change = (over) => ({ productId: null, text: 'garlic', title: 'garlic', sources: ['recipe'], ...over })
@@ -73,5 +73,25 @@ describe('pickSuggestion', () => {
   it('suggests nothing when AH found nothing', () => {
     expect(pickSuggestion({ products: [], searchedFor: ['saffraan'] })).toBeNull()
     expect(pickSuggestion({})).toBeNull()
+  })
+})
+
+describe('lineNeed (what a suggestion is for, 7 Dec 2026)', () => {
+  const preview = {
+    changes: [change({ text: 'parsley', detail: '0.97 oz', recipes: ['Lentil stew', 'Tabbouleh'] })],
+    onListAlready: [onList({ text: 'limes', detail: '2', recipes: ['Fish tacos'] })],
+  }
+  it('gives the amount and the recipes of a free-text line, from the changes or the AH list', () => {
+    expect(lineNeed(preview, 'parsley')).toEqual({ amount: '0.97 oz', recipes: ['Lentil stew', 'Tabbouleh'], text: 'Needed: 0.97 oz · for Lentil stew, Tabbouleh' })
+    expect(lineNeed(preview, ' LIMES ')).toEqual({ amount: '2', recipes: ['Fish tacos'], text: 'Needed: 2 · for Fish tacos' })
+  })
+  it('copes with no amount or no recipes', () => {
+    const p = { changes: [change({ text: 'salt', detail: null, recipes: ['Stew'] }), change({ text: 'rice', detail: '300 g', recipes: [] })] }
+    expect(lineNeed(p, 'salt').text).toBe('For Stew')
+    expect(lineNeed(p, 'rice').text).toBe('Needed: 300 g')
+  })
+  it('is null for a line that is not on the preview', () => {
+    expect(lineNeed(preview, 'basil')).toBeNull()
+    expect(lineNeed(null, 'basil')).toBeNull()
   })
 })
