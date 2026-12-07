@@ -56,6 +56,13 @@ export function mergeStatusUpdates(recipes, rows) {
   return changed ? next : recipes
 }
 
+// Older rejected rows carry only 'duplicate:<id>', so anything else unknown counts as one.
+function rejectionKind(reason) {
+  if (reason === 'not_a_recipe') return 'not_a_recipe'
+  if (reason === 'unsafe_content') return 'removed'
+  return 'duplicate'
+}
+
 // retry-parse refuses a recipe that has already been retried this many times.
 const RETRY_PARSE_LIMIT = 3
 
@@ -65,9 +72,13 @@ const RETRY_PARSE_LIMIT = 3
  *   { kind: 'ready' }
  *   { kind: 'pending', canCancel }          Cancel deletes the recipe: uploader only
  *   { kind: 'failed', retryVia }            'retry-parse' (uploader), 'admin-reparse' (admin), or null
- *   { kind: 'rejected' }                    duplicate; uploader only
+ *   { kind: 'rejected', reason }            uploader only; reason is 'duplicate', 'not_a_recipe'
+ *                                           or 'removed' (an admin removed it, docs/adr/0017)
+ *   { kind: 'review', canDecide, held }     flagged or held for an admin (docs/adr/0017). The
+ *                                           uploader sees "under review" either way; in admin
+ *                                           mode canDecide is true and held tells the two apart.
  * Someone else's in-progress recipe shows only if I re-parsed it (watchedIds) or am in
- * admin mode; their failed recipes only in admin mode, so an admin can rescue them.
+ * admin mode; their failed, flagged and held recipes only in admin mode.
  */
 export function recipeCardState(recipe, { userId, adminMode = false, watchedIds = new Set() } = {}) {
   const own = recipe.uploaded_by === userId
@@ -91,7 +102,14 @@ export function recipeCardState(recipe, { userId, adminMode = false, watchedIds 
     }
 
     case 'rejected':
-      return own ? { kind: 'rejected' } : null
+      return own ? { kind: 'rejected', reason: rejectionKind(recipe.rejection_reason) } : null
+
+    case 'flagged':
+    case 'held':
+      if (adminMode) return { kind: 'review', canDecide: true, held: recipe.status === 'held' }
+      // The uploader can't tell a hold from a flag, so a hold never tips them off.
+      if (own) return { kind: 'review', canDecide: false, held: false }
+      return null
 
     default:
       return null

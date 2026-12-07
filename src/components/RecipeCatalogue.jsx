@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { FileText, Trash2, RotateCcw, Loader2, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { FileText, Trash2, RotateCcw, Loader2, RefreshCw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
@@ -84,14 +85,29 @@ function PendingCard({ recipe, onDelete, deleting }) {
   )
 }
 
-function RejectedCard({ recipe, existingRecipe, onSelect, onDelete, deleting }) {
+// Why an upload was rejected (recipeCardState's reason), as the uploader reads it. ADR 0017.
+const REJECTION_COPY = {
+  duplicate: { title: 'Already in the catalogue', text: null },
+  not_a_recipe: {
+    title: 'Not a recipe',
+    text: 'We look for ingredients and steps for something to eat or drink. This upload is removed after 2 days.',
+  },
+  removed: {
+    title: 'Removed',
+    text: 'An admin removed this upload because it breaks the terms of use.',
+  },
+}
+
+function RejectedCard({ recipe, reason, existingRecipe, onSelect, onDelete, deleting }) {
   const existingLabel = existingRecipe?.name ?? existingRecipe?.filename ?? 'existing recipe'
+  const copy = REJECTION_COPY[reason] ?? REJECTION_COPY.duplicate
 
   return (
-    <StatusTile tone="error" icon={<FileText className="h-6 w-6" aria-hidden="true" />} title="Already in the catalogue">
+    <StatusTile tone="error" icon={<FileText className="h-6 w-6" aria-hidden="true" />} title={copy.title}>
       <div className="flex flex-col gap-1 min-w-0">
         <h3 className="text-[17px] font-semibold leading-snug truncate">{recipe.filename}</h3>
-        {existingRecipe && (
+        {copy.text && <p className="text-sm text-muted-foreground">{copy.text}</p>}
+        {reason === 'duplicate' && existingRecipe && (
           <button
             className="text-sm text-primary-text underline text-left truncate"
             onClick={() => onSelect(existingRecipe)}
@@ -148,6 +164,29 @@ function FailedCard({ recipe, onRetry, onDelete, deleting, retrying }) {
           Delete
         </Button>
       </div>
+    </StatusTile>
+  )
+}
+
+// A flagged or held upload (ADR 0017). The uploader only learns it is under review; an admin
+// gets a link to the review page, where the decisions are made.
+function ReviewCard({ recipe, canDecide, held }) {
+  const title = !canDecide ? 'Under review' : held ? 'On hold' : 'Flagged for review'
+  return (
+    <StatusTile tone={canDecide ? 'error' : 'muted'} icon={<ShieldAlert className="h-6 w-6" aria-hidden="true" />} title={title}>
+      <div className="flex flex-col gap-1 min-w-0">
+        <h3 className="text-[17px] font-semibold leading-snug truncate">{recipe.filename}</h3>
+        <p className="text-sm text-muted-foreground">
+          {canDecide
+            ? 'Gemini flagged this upload. Only admins can see it.'
+            : 'An admin is checking this upload before it can be added. Nobody else can see it.'}
+        </p>
+      </div>
+      {canDecide && (
+        <Button variant="outline" size="sm" className="self-start rounded-full" asChild>
+          <Link to="/admin/review">Review uploads</Link>
+        </Button>
+      )}
     </StatusTile>
   )
 }
@@ -699,10 +738,22 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
             <RejectedCard
               key={recipe.id}
               recipe={recipe}
+              reason={card.reason}
               existingRecipe={existingRecipe}
               onSelect={onSelect}
               onDelete={(r) => handleDelete(r)}
               deleting={deleting === recipe.id}
+            />
+          )
+        }
+
+        if (card?.kind === 'review') {
+          return (
+            <ReviewCard
+              key={recipe.id}
+              recipe={recipe}
+              canDecide={card.canDecide}
+              held={card.held}
             />
           )
         }

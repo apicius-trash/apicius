@@ -130,9 +130,38 @@ describe('recipeCardState', () => {
     expect(recipeCardState(theirs, admin)).toEqual({ kind: 'failed', retryVia: 'admin-reparse' })
   })
 
-  it('shows rejected duplicates only to their uploader', () => {
-    expect(recipeCardState(recipe('a', 'rejected'), normal)).toEqual({ kind: 'rejected' })
-    expect(recipeCardState(recipe('b', 'rejected', OTHER), admin)).toBeNull()
+  it('shows rejected recipes only to their uploader, with the reason', () => {
+    const dupe = { rejection_reason: 'duplicate:0b6c3f5e-8a4e-4b51-9d0e-1f2a3b4c5d6e' }
+    expect(recipeCardState(recipe('a', 'rejected', ME, dupe), normal)).toEqual({ kind: 'rejected', reason: 'duplicate' })
+    expect(recipeCardState(recipe('b', 'rejected', OTHER, dupe), admin)).toBeNull()
+  })
+
+  it('tells the uploader when an upload was not a recipe, or was removed by an admin', () => {
+    expect(recipeCardState(recipe('a', 'rejected', ME, { rejection_reason: 'not_a_recipe' }), normal))
+      .toEqual({ kind: 'rejected', reason: 'not_a_recipe' })
+    expect(recipeCardState(recipe('a', 'rejected', ME, { rejection_reason: 'unsafe_content' }), normal))
+      .toEqual({ kind: 'rejected', reason: 'removed' })
+  })
+
+  it('treats a rejection without a known reason as a duplicate (older rows)', () => {
+    expect(recipeCardState(recipe('a', 'rejected'), normal)).toEqual({ kind: 'rejected', reason: 'duplicate' })
+  })
+
+  it('shows my flagged or held upload as under review, the same either way, with nothing to do', () => {
+    const underReview = { kind: 'review', canDecide: false, held: false }
+    expect(recipeCardState(recipe('a', 'flagged'), normal)).toEqual(underReview)
+    expect(recipeCardState(recipe('a', 'held'), normal)).toEqual(underReview)
+  })
+
+  it("hides someone else's flagged or held upload outside admin mode", () => {
+    expect(recipeCardState(recipe('b', 'flagged', OTHER), normal)).toBeNull()
+    expect(recipeCardState(recipe('b', 'held', OTHER), normal)).toBeNull()
+  })
+
+  it('lets an admin decide on flagged and held uploads, and says which is on hold', () => {
+    expect(recipeCardState(recipe('b', 'flagged', OTHER), admin)).toEqual({ kind: 'review', canDecide: true, held: false })
+    expect(recipeCardState(recipe('b', 'held', OTHER), admin)).toEqual({ kind: 'review', canDecide: true, held: true })
+    expect(recipeCardState(recipe('a', 'flagged'), admin)).toEqual({ kind: 'review', canDecide: true, held: false })
   })
 
   it('hides recipes with an unknown status', () => {
