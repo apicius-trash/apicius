@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { FileText, ShieldAlert, ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -26,8 +26,26 @@ function getInitials(fullName, email) {
 export default function UserMenu() {
   const { session, signOut, isAdmin, adminMode, toggleAdminMode, unitPrefs, updateUnitPref } = useAuth()
   const [imgError, setImgError] = useState(false)
-  // Flagged uploads waiting for an admin (ADR 0017), counted each time an admin opens the menu.
-  const [flaggedCount, setFlaggedCount] = useState(null)
+  // Flagged uploads waiting for an admin (ADR 0017). Counted when the app loads, on each change
+  // of page, when the tab comes back into view and when the menu opens; a red dot on the avatar says something is waiting.
+  const [flaggedCount, setFlaggedCount] = useState(0)
+  const refreshFlagged = useCallback(async () => {
+    if (!isAdmin) return
+    const { count, error } = await supabase
+      .from('recipes')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'flagged')
+    if (!error) setFlaggedCount(count ?? 0)
+  }, [isAdmin])
+  useEffect(() => {
+    if (!isAdmin) { setFlaggedCount(0); return }
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshFlagged() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [isAdmin, refreshFlagged])
+  const { pathname } = useLocation()
+  useEffect(() => { refreshFlagged() }, [pathname, refreshFlagged])
+  const waiting = isAdmin && flaggedCount > 0
   const navigate = useNavigate()
   const user = session?.user
   const avatarUrl = user?.user_metadata?.avatar_url
@@ -36,18 +54,13 @@ export default function UserMenu() {
   const initials = getInitials(fullName, email)
 
   return (
-    <DropdownMenu
-      onOpenChange={async (open) => {
-        if (!open || !isAdmin) return
-        const { count, error } = await supabase
-          .from('recipes')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'flagged')
-        setFlaggedCount(error ? null : count)
-      }}
-    >
+    <DropdownMenu onOpenChange={(open) => { if (open) refreshFlagged() }}>
       <DropdownMenuTrigger asChild>
-        <button aria-label="Account menu: units, admin, settings, sign out" className={`cursor-pointer rounded-full w-11 h-11 shrink-0 overflow-hidden border border-input transition-opacity hover:opacity-80 focus:outline-none focus:ring-offset-2 ${adminMode ? 'ring-2 ring-primary ring-offset-2' : 'focus:ring-2 focus:ring-primary'}`}>
+        <button
+          aria-label={`Account menu: units, admin, settings, sign out${waiting ? `. ${flaggedCount} upload${flaggedCount === 1 ? '' : 's'} waiting for review` : ''}`}
+          className={`relative cursor-pointer rounded-full w-11 h-11 shrink-0 border border-input transition-opacity hover:opacity-80 focus:outline-none focus:ring-offset-2 ${adminMode ? 'ring-2 ring-primary ring-offset-2' : 'focus:ring-2 focus:ring-primary'}`}
+        >
+          <span className="block w-full h-full rounded-full overflow-hidden">
           {avatarUrl && !imgError ? (
             <img
               src={avatarUrl}
@@ -59,6 +72,13 @@ export default function UserMenu() {
             <span className="w-full h-full bg-muted flex items-center justify-center text-foreground text-sm font-bold">
               {initials}
             </span>
+          )}
+          </span>
+          {waiting && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-destructive ring-2 ring-background"
+            />
           )}
         </button>
       </DropdownMenuTrigger>
@@ -76,10 +96,11 @@ export default function UserMenu() {
             <span>Admin mode {adminMode ? 'on' : 'off'}</span>
           </DropdownMenuItem>
         )}
-        {isAdmin && (
+        {/* In admin mode always; otherwise only when something is waiting, so the red dot leads somewhere. */}
+        {isAdmin && (adminMode || waiting) && (
           <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => navigate('/admin/review')}>
-            <ShieldAlert className={`h-4 w-4 ${flaggedCount > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
-            <span>Review uploads{flaggedCount > 0 ? ` (${flaggedCount})` : ''}</span>
+            <ShieldAlert className={`h-4 w-4 ${waiting ? 'text-destructive' : 'text-muted-foreground'}`} />
+            <span>Review uploads{waiting ? ` (${flaggedCount})` : ''}</span>
           </DropdownMenuItem>
         )}
         {isAdmin && <DropdownMenuSeparator />}
