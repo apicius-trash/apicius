@@ -171,8 +171,8 @@ export async function photoRecipes(photoId) {
   return (data ?? []).filter(r => r.recipe)
 }
 
-/** The normal link import (a recipes row with source_url), then the link to the photo. */
-export async function importRecipeForPhoto(photoId, url) {
+/** The normal link import: a recipes row with source_url → { recipeId } or { message }. */
+export async function importRecipeLink(url) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { message: 'You are signed out. Sign in and try again.' }
   const { data: recipe, error } = await supabase.from('recipes')
@@ -181,8 +181,15 @@ export async function importRecipeForPhoto(photoId, url) {
   if (error) {
     return { message: /rate limit/i.test(error.message) ? 'You have added 20 recipes in the last hour. Try again a bit later.' : 'Could not add the link. Try again.' }
   }
+  return { recipeId: recipe.id, userId: user.id }
+}
+
+/** The link import, then the link to my own photo. */
+export async function importRecipeForPhoto(photoId, url) {
+  const { recipeId, userId, message } = await importRecipeLink(url)
+  if (message) return { message }
   const { error: linkError } = await supabase.from('food_photo_recipes')
-    .insert({ photo_id: photoId, recipe_id: recipe.id, owner_id: user.id })
+    .insert({ photo_id: photoId, recipe_id: recipeId, owner_id: userId })
   if (linkError) console.warn('recipe added but not linked to the photo', linkError.message)
   return {}
 }

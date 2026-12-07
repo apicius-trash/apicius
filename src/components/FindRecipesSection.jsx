@@ -5,13 +5,15 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { checkRecipeUrl } from '../../supabase/functions/_shared/recipeLink.ts'
-import { findRecipes, importRecipeForPhoto, photoRecipes, unlinkPhotoRecipe } from '@/hooks/useFoodPhotos'
+import { findRecipes, importRecipeForPhoto, importRecipeLink, photoRecipes, unlinkPhotoRecipe } from '@/hooks/useFoodPhotos'
 
 // Recipes for one of my food photos' dish (docs/adr/0012 point 7, F4). "Find recipes" shows up to
 // 3 pages from Google (with Google's Search Suggestions, as the Gemini API terms require); nothing
 // is stored and the app never opens them itself. I open one, copy its address and paste it
 // below: that runs the normal link import, and the new recipe is linked to this photo.
-export default function FindRecipesSection({ photo }) {
+// On a friend's or group's photo (mine={false}, 7 Dec 2026) the search is the same, but the recipe
+// I add goes to my own catalogue without being linked to their photo, and I can't unlink.
+export default function FindRecipesSection({ photo, mine = true }) {
   const navigate = useNavigate()
   const [linked, setLinked] = useState(null)
   const [found, setFound] = useState(null) // { pages, suggestionsHtml }
@@ -23,9 +25,13 @@ export default function FindRecipesSection({ photo }) {
   useEffect(() => {
     setFound(null); setText(''); setLinked(null)
     let live = true
-    photoRecipes(photo.id).then(rows => { if (live) setLinked(rows) })
+    photoRecipes(photo.id).then(rows => { if (live) setLinked(shownLinks(rows)) })
     return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photo.id])
+
+  // On someone else's photo only ready recipes are listed, as the map's photo sheet always did.
+  const shownLinks = (rows) => (mine ? rows : rows.filter(r => r.recipe.status === 'ready'))
 
   async function search() {
     setSearching(true)
@@ -39,12 +45,12 @@ export default function FindRecipesSection({ photo }) {
     e.preventDefault()
     if (!check?.ok) return
     setAdding(true)
-    const { message } = await importRecipeForPhoto(photo.id, check.url)
+    const { message } = mine ? await importRecipeForPhoto(photo.id, check.url) : await importRecipeLink(check.url)
     setAdding(false)
     if (message) { toast.error(message); return }
     toast.success('Reading the recipe… it appears in your recipes in about a minute.')
     setText('')
-    setLinked(await photoRecipes(photo.id))
+    if (mine) setLinked(shownLinks(await photoRecipes(photo.id)))
   }
 
   async function unlink(recipeId) {
@@ -67,10 +73,12 @@ export default function FindRecipesSection({ photo }) {
                 onClick={() => navigate('/recipes', { state: { openRecipeId: r.recipe_id } })}>
                 {r.recipe?.name ?? (r.recipe?.status === 'ready' ? r.recipe?.filename : 'Reading the recipe…')}
               </button>
-              <button type="button" aria-label="Unlink this recipe from the photo" onClick={() => unlink(r.recipe_id)}
-                className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
-                <X className="h-3.5 w-3.5" />
-              </button>
+              {mine && (
+                <button type="button" aria-label="Unlink this recipe from the photo" onClick={() => unlink(r.recipe_id)}
+                  className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -107,7 +115,7 @@ export default function FindRecipesSection({ photo }) {
       )}
 
       <form onSubmit={add} className="space-y-1">
-        <label htmlFor={`recipe-link-${photo.id}`} className="text-[12px] text-muted-foreground">Add a recipe for this photo by pasting its link</label>
+        <label htmlFor={`recipe-link-${photo.id}`} className="text-[12px] text-muted-foreground">{mine ? 'Add a recipe for this photo by pasting its link' : 'Add a recipe to your recipes by pasting its link'}</label>
         <div className="flex gap-2">
           <Input id={`recipe-link-${photo.id}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="https://…" inputMode="url" />
           <Button type="submit" size="sm" disabled={adding || !check?.ok} className="h-10 rounded-full px-4">

@@ -160,7 +160,8 @@ function PhotoSheet({ photo, onClose, mine = false, onChanged }) {
                   <a href={tasteAtlasLink(photo.dish_name)} target="_blank" rel="noreferrer" className="text-[12px] underline">Look up on TasteAtlas</a>
                 </div>
               )}
-              {recipes.length > 0 && (
+              {photo.dish_name && <FindRecipesSection photo={photo} mine={false} />}
+              {!photo.dish_name && recipes.length > 0 && (
                 <ul className="space-y-1">
                   {recipes.map(r => (
                     <li key={r.recipe_id}>
