@@ -21,6 +21,7 @@
 import { planWeek } from './planWeek'
 import { diffList } from './listDiff'
 import { aisleFor } from './aisles'
+import { nextDueWeek, nextDueText } from './staples'
 import { ingredientKey } from './ingredientMerge'
 
 const REASON_TEXT = {
@@ -129,7 +130,8 @@ export function recipeTextLines(mergedItems = [], adjustedItems = []) {
  *                  the send leaves on the list for this plan); unpriced counts the lines without a price.
  *                  Things on the AH list that are not in the plan are not counted.
  *   atHome         ingredients left off because the household always has them [{ key, text, amount }] (key: the mapping's)
- *   staples        [{ staple_id, name, included, reason, reasonText, packs }] in the order given
+ *   staples        [{ staple_id, name, included, reason, reasonText, packs, next, nextText }] in the order given;
+ *                  next: Monday of the week it is ordered next (nextDueWeek), nextText: 'every 4 weeks · next: week of 7 Dec'
  *   stapleUpdates  the planner's staple fields [{ staple_id, product_id, last_added_on?, covered_until?, skip_next? }]
  *   review         things a person should look at: [{ reason: 'missing_product', staple_id, name }] for a
  *                  staple without a product, [{ reason: 'check_quantity', name, productId }] for a mapped
@@ -323,14 +325,22 @@ export function buildWeekPreview({
     onListAlready,
     totals,
     atHome: [...atHome.values()].map(({ key, text, amounts }) => ({ key, text, amount: amounts.length ? amounts.join(' + ') : null })),
-    staples: plan.stapleDecisions.map(d => ({
-      staple_id: d.staple_id,
-      name: names.get(d.staple_id) ?? '',
-      included: d.included,
-      reason: d.reason,
-      reasonText: stapleReasonText(d.reason),
-      packs: d.packs,
-    })),
+    staples: plan.stapleDecisions.map(d => {
+      // When it is ordered next, after this week's run (7 Dec 2026).
+      const staple = (staples ?? []).find(st => st.id === d.staple_id)
+      const update = Object.assign({}, ...plan.stapleUpdates.filter(u => u.staple_id === d.staple_id).map(({ staple_id, ...f }) => f))
+      const next = staple ? nextDueWeek(staple, plan.weekStart, update) : null
+      return {
+        staple_id: d.staple_id,
+        name: names.get(d.staple_id) ?? '',
+        included: d.included,
+        reason: d.reason,
+        reasonText: stapleReasonText(d.reason),
+        packs: d.packs,
+        next,
+        nextText: staple && staple.active !== false ? nextDueText(next, staple.cadence_weeks) : null,
+      }
+    }),
     review: plan.review.map(r => (r.staple_id != null
       ? { reason: r.reason, staple_id: r.staple_id, name: names.get(r.staple_id) ?? '' }
       : { reason: r.reason, name: r.ingredient, productId: r.productId })),

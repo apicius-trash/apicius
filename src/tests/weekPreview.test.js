@@ -98,7 +98,7 @@ describe('buildWeekPreview', () => {
       { action: 'add', productId: 101, text: null, title: 'AH Halfvolle melk', detail: '1 l', aisle: 'Dairy & eggs', mappedFrom: [], imageUrl: null, from: 0, to: 2, sources: ['staple'], recipes: [], price: 1.19 },
     ])
     expect(preview.staples).toEqual([
-      { staple_id: 's-milk', name: 'Milk', included: true, reason: 'cadence', reasonText: stapleReasonText('cadence'), packs: 2 },
+      { staple_id: 's-milk', name: 'Milk', included: true, reason: 'cadence', reasonText: stapleReasonText('cadence'), packs: 2, next: '2026-11-23', nextText: 'every week · next: week of 23 Nov' },
     ])
     expect(preview.review).toEqual([])
   })
@@ -114,6 +114,8 @@ describe('buildWeekPreview', () => {
     const preview = buildWeekPreview({ runDate: MONDAY, staples: [rice] })
     expect(preview.changes).toEqual([])
     expect(preview.staples[0]).toMatchObject({ included: false, reason: 'not_yet', packs: 0 })
+    // Every 4 weeks, last added 9 Nov: next in the week of 7 Dec (7 Dec 2026: next order date).
+    expect(preview.staples[0]).toMatchObject({ next: '2026-12-07', nextText: 'every 4 weeks · next: week of 7 Dec' })
   })
 
   it('uses the product found for a search-term staple', () => {

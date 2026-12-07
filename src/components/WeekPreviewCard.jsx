@@ -230,6 +230,7 @@ export default function WeekPreviewCard({ shoppingList, ingredientMappings }) {
   }
 
   const notIncluded = preview?.staples.filter(s => !s.included && s.reason !== 'missing_product') ?? []
+  const includedStaples = preview?.staples.filter(s => s.included) ?? []
 
   return (
     <Card>
@@ -396,12 +397,24 @@ export default function WeekPreviewCard({ shoppingList, ingredientMappings }) {
               </Section>
             )}
 
+            {includedStaples.length > 0 && (
+              <Section title={`Staples in this order · ${includedStaples.length}`}>
+                <ul className="space-y-0.5">
+                  {includedStaples.map(s => (
+                    <li key={s.staple_id}>
+                      {s.name}{s.nextText && <span className="text-muted-foreground"> · {s.nextText}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
             {notIncluded.length > 0 && (
               <Section title={`Staples not included · ${notIncluded.length}`}>
                 <ul className="space-y-0.5">
                   {notIncluded.map(s => (
                     <li key={s.staple_id}>
-                      {s.name} <span className="text-muted-foreground">· {s.reasonText}</span>
+                      {s.name} <span className="text-muted-foreground">· {s.reasonText}{s.next ? ` · next: week of ${new Date(`${s.next}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</span>
                     </li>
                   ))}
                 </ul>

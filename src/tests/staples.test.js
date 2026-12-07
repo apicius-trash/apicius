@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weekStartOf, checkStaple, planDueStaples } from '@/lib/staples'
+import { weekStartOf, checkStaple, planDueStaples, nextDueWeek, nextDueText } from '@/lib/staples'
 
 // Dates are plain 'YYYY-MM-DD' strings in the household's local calendar.
 // Weeks run Monday to Sunday. 2026-10-26 is a Monday.
@@ -143,5 +143,40 @@ describe('planDueStaples', () => {
 
   it('handles an empty list', () => {
     expect(planDueStaples([], RUN_WEEK)).toEqual({ due: [], clearSkip: [] })
+  })
+})
+
+// 7 Dec 2026: the preview shows when a staple is next ordered (e.g. sponges every 4 weeks).
+describe('nextDueWeek', () => {
+  it('a staple ordered this week comes back after its cadence', () => {
+    const sponges = staple({ cadence_weeks: 4, last_added_on: '2026-09-28' })
+    // Due this week; this week's run sets last_added_on to this Monday.
+    expect(nextDueWeek(sponges, RUN_WEEK, { last_added_on: RUN_WEEK })).toBe('2026-11-23')
+  })
+  it('a weekly staple is next week', () => {
+    expect(nextDueWeek(staple(), RUN_WEEK, { last_added_on: RUN_WEEK })).toBe('2026-11-02')
+  })
+  it('a staple not due yet: the week its cadence comes round', () => {
+    const tablets = staple({ cadence_weeks: 3, last_added_on: '2026-10-19' })
+    expect(nextDueWeek(tablets, RUN_WEEK)).toBe('2026-11-09')
+  })
+  it('skipped this week: next week (the skip is used up)', () => {
+    expect(nextDueWeek(staple({ skip_next: true, last_added_on: '2026-10-19' }), RUN_WEEK, { skip_next: false })).toBe('2026-11-02')
+  })
+  it('stocked up on a bonus: the week the stock runs out', () => {
+    const coffee = staple({ last_added_on: '2026-10-26' })
+    expect(nextDueWeek(coffee, RUN_WEEK, { last_added_on: RUN_WEEK, covered_until: '2026-12-02' })).toBe('2026-11-30')
+  })
+  it('a paused staple has no next order', () => {
+    expect(nextDueWeek(staple({ active: false }), RUN_WEEK)).toBeNull()
+    expect(nextDueWeek(staple(), 'not a date')).toBeNull()
+  })
+})
+
+describe('nextDueText', () => {
+  it('says the week and how often', () => {
+    expect(nextDueText('2026-11-23', 4)).toBe('every 4 weeks · next: week of 23 Nov')
+    expect(nextDueText('2026-11-02', 1)).toBe('every week · next: week of 2 Nov')
+    expect(nextDueText(null, 2)).toBe('every 2 weeks')
   })
 })
