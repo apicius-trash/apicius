@@ -4,6 +4,8 @@ Every table, the private schema, and how they relate. Back to the [README](../RE
 
 All tables have RLS enabled. Migrations live in `supabase/migrations/` and are deployed automatically by `deploy-migrations-preview.yml` / `deploy-migrations-prod.yml`.
 
+**Plain text only** ([ADR 0016](adr/0016-prompt-injection.md), migration 20261206000006): check constraints on `recipes.name`, `recipes.cookbook_title`, the ingredient text columns and `food_photos.dish_*` refuse links, markup and hidden characters, matching `isPlainText()` in `supabase/functions/_shared/recipeOutput.ts` (keep the two in step). Added `NOT VALID`, so existing rows aren't checked until a later migration validates them.
+
 | Table | Purpose |
 |---|---|
 | `allowed_emails` | Email allowlist — signups rejected at DB level if email not present |
@@ -57,8 +59,12 @@ The `private` schema is not exposed through the Supabase API, so the browser can
 | `pending` | Uploaded, waiting for parse-recipe to claim it |
 | `processing` | Claimed by parse-recipe; Gemini call in progress |
 | `ready` | Parsed successfully; visible in the shared gallery |
-| `failed` | Parsing failed; uploader can retry up to 3 times |
-| `rejected` | Duplicate detected (matching content hash, ingredient fingerprint, or name) |
+| `failed` | Parsing failed; uploader can retry up to 3 times. Deleted with its files after 48 hours |
+| `rejected` | Not added. `rejection_reason` says why: `duplicate:<id>` (matching content hash, ingredient fingerprint, or name), `not_a_recipe` (Gemini's `is_recipe` check, [ADR 0017](adr/0017-moderating-uploads.md)) or `unsafe_content` (removed by an admin; files deleted at once). Deleted with its files after 48 hours |
+| `flagged` | Gemini found unacceptable content (its safety block or `content_ok: false`, ADR 0017); nothing extracted. Waits for an admin. The uploader sees "Under review" and can't delete it; its files are readable by admins only |
+| `held` | An admin put a flagged upload on hold (for example while it is reported to the authorities). Files kept, never cleaned up; the uploader still sees "Under review" |
+
+Moderation (ADR 0017, migration 20261207000001): only `ready` recipes are readable by everyone; other statuses only by their uploader and admins (until then every signed-in user could read every row, and the app hid the rest). `review_recipe(recipe, decision, note)`, admins only (called from the Review uploads page, `/admin/review`): `approve` (flagged or held → `pending` with `checks_waived`, so parse-recipe reads it again without the content checks and with Gemini's optional safety filters off), `remove` (→ `rejected` / `unsafe_content`, returns the files for the app to delete) or `hold` (flagged → `held`); each decision is written to `private.audit_events` as `recipe.review_<decision>` with the recipe, its uploader and the optional note (plain text, ≤300 characters).
 
 ## Key relationships
 

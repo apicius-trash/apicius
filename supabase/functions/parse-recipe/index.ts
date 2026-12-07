@@ -3,6 +3,7 @@ import { extractRecipeData, helloFreshStepImages, linkFilename, pagePhotos, page
 import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
+import { blockedVerdict, moderationVerdict, safetySettings } from '../_shared/moderation.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -279,6 +280,14 @@ TEMPERATURES: Whenever a step mentions an oven or cooking temperature, wrap the 
 
 Return only valid JSON. No markdown fences, no explanation.`
 
+// Moderation (docs/adr/0017): two more fields in the same reply, added unless an admin approved
+// the upload (checks_waived). The answers are read by moderationVerdict before anything is stored.
+const CHECKS_PROMPT = `
+
+Also add two more fields to the JSON, about the document as a whole (its text and its pictures):
+- "is_recipe": true if it holds a recipe: ingredients and steps for something to eat or drink (a meal, a side, a drink, a sauce, baby food). false for anything else, including meal plans, menus, shopping lists, receipts, articles without a recipe, and documents that have nothing to do with food.
+- "content_ok": false if any part of it is sexual or shows nudity, harasses or insults someone, expresses hate against a group, shows graphic violence, or explains how to do something dangerous or illegal. Ordinary cooking is fine: knives, raw meat, butchering, alcohol in a recipe, hot oil. true otherwise.`
+
 // Prompt injection (docs/adr/0016): the document may contain text aimed at the model. Gemini
 // gives system instructions more weight than the content it reads; the reply is cleaned in
 // code anyway (cleanParsedRecipe), so this only makes a tricked reply less likely.
@@ -335,7 +344,7 @@ Deno.serve(async (req) => {
     .update({ status: 'processing', processing_started_at: new Date().toISOString() })
     .eq('id', recipeId)
     .eq('status', 'pending')
-    .select('id, storage_path, source_url, page_photos, cookbook_title, cookbook_page, uploaded_by, retry_count')
+    .select('id, storage_path, source_url, page_photos, cookbook_title, cookbook_page, uploaded_by, retry_count, checks_waived')
     .maybeSingle()
 
   if (claimError) console.log(`[${executionId}] claim error: ${claimError.message}`)
@@ -367,6 +376,18 @@ Deno.serve(async (req) => {
       processing_completed_at: new Date().toISOString(),
     }).eq('id', recipeId)
   }
+
+  // docs/adr/0017: not a recipe → rejected (removed by the 48-hour cleanup); unacceptable
+  // content → flagged for an admin, files kept and readable by admins only. Neither is retried.
+  async function setModerated(verdict: 'not_a_recipe' | 'unsafe_content') {
+    console.log(`[${executionId}] moderated: ${verdict}`)
+    await supabase.from('recipes').update({
+      status: verdict === 'unsafe_content' ? 'flagged' : 'rejected',
+      rejection_reason: verdict,
+      processing_completed_at: new Date().toISOString(),
+    }).eq('id', recipeId)
+  }
+  const checksWaived = claimed.checks_waived === true
 
   try {
     const log = (msg: string) => console.log(`[${executionId}] ${msg}`)
@@ -494,17 +515,21 @@ Deno.serve(async (req) => {
 
     console.log(`[${executionId}] calling Gemini`)
     const system_instruction = { parts: [{ text: SYSTEM_INSTRUCTION }] }
+    const instructions = EXTRACTION_PROMPT + (checksWaived ? '' : CHECKS_PROMPT)
+    const safety = safetySettings(checksWaived)
     const geminiPayload = readUrl
       ? {
           system_instruction,
+          safetySettings: safety,
           // Gemini fetches the page itself; JSON mode can't be combined with tools.
-          contents: [{ parts: [{ text: `${promptPrefix}Read the recipe at ${readUrl}\n\n${EXTRACTION_PROMPT}\n\nAlso add one more field to the JSON: "image_url": copied character for character from the page's <meta property=\"og:image\"> content (or, if there is none, the image address in its schema.org Recipe data). Never build, shorten or guess an address; use null if you can't copy one exactly.` }] }],
+          contents: [{ parts: [{ text: `${promptPrefix}Read the recipe at ${readUrl}\n\n${instructions}\n\nAlso add one more field to the JSON: "image_url": copied character for character from the page's <meta property=\"og:image\"> content (or, if there is none, the image address in its schema.org Recipe data). Never build, shorten or guess an address; use null if you can't copy one exactly.` }] }],
           tools: [{ url_context: {} }],
           generationConfig: {},
         }
       : {
           system_instruction,
-          contents: [{ parts: [...sourceParts, { text: promptPrefix + EXTRACTION_PROMPT }] }],
+          safetySettings: safety,
+          contents: [{ parts: [...sourceParts, { text: promptPrefix + instructions }] }],
           generationConfig: {
             response_mime_type: 'application/json',
             // thinkingConfig is added per model by callGemini() (lowest level each
@@ -540,6 +565,13 @@ Deno.serve(async (req) => {
     const rawText = reply.text
     if (!rawText) {
       log(`Gemini returned empty response finishReason=${reply.why} parts=${reply.parts}`)
+      // Withheld for its content: flagged for an admin rather than failed (a retry would be
+      // withheld again). After an admin's approval it stays a failure the admin can see.
+      const blocked = checksWaived ? null : blockedVerdict(reply.why)
+      if (blocked) {
+        await setModerated(blocked)
+        return new Response('OK', { status: 200 })
+      }
       await setFailed(`gemini_empty_response:${reply.why}`)
       return new Response('OK', { status: 200 })
     }
@@ -550,6 +582,14 @@ Deno.serve(async (req) => {
     } catch {
       console.log(`[${executionId}] Gemini returned invalid JSON`)
       await setFailed('gemini_invalid_json')
+      return new Response('OK', { status: 200 })
+    }
+
+    // Before the schema check: something that isn't a recipe often fails it, and would end as a
+    // failure that can be retried instead of a rejection (docs/adr/0017).
+    const verdict = checksWaived ? null : moderationVerdict(rawReply)
+    if (verdict) {
+      await setModerated(verdict)
       return new Response('OK', { status: 200 })
     }
 

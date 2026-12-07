@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FileText, ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon } from 'lucide-react'
+import { FileText, ShieldAlert, ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabase'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +26,8 @@ function getInitials(fullName, email) {
 export default function UserMenu() {
   const { session, signOut, isAdmin, adminMode, toggleAdminMode, unitPrefs, updateUnitPref } = useAuth()
   const [imgError, setImgError] = useState(false)
+  // Flagged uploads waiting for an admin (ADR 0017), counted each time an admin opens the menu.
+  const [flaggedCount, setFlaggedCount] = useState(null)
   const navigate = useNavigate()
   const user = session?.user
   const avatarUrl = user?.user_metadata?.avatar_url
@@ -33,7 +36,16 @@ export default function UserMenu() {
   const initials = getInitials(fullName, email)
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={async (open) => {
+        if (!open || !isAdmin) return
+        const { count, error } = await supabase
+          .from('recipes')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'flagged')
+        setFlaggedCount(error ? null : count)
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <button aria-label="Account menu: units, admin, settings, sign out" className={`cursor-pointer rounded-full w-11 h-11 shrink-0 overflow-hidden border border-input transition-opacity hover:opacity-80 focus:outline-none focus:ring-offset-2 ${adminMode ? 'ring-2 ring-primary ring-offset-2' : 'focus:ring-2 focus:ring-primary'}`}>
           {avatarUrl && !imgError ? (
@@ -62,6 +74,12 @@ export default function UserMenu() {
           <DropdownMenuItem className="cursor-pointer gap-2" onClick={toggleAdminMode}>
             <ShieldCheck className={`h-4 w-4 ${adminMode ? 'text-primary-text' : 'text-muted-foreground'}`} />
             <span>Admin mode {adminMode ? 'on' : 'off'}</span>
+          </DropdownMenuItem>
+        )}
+        {isAdmin && (
+          <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => navigate('/admin/review')}>
+            <ShieldAlert className={`h-4 w-4 ${flaggedCount > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
+            <span>Review uploads{flaggedCount > 0 ? ` (${flaggedCount})` : ''}</span>
           </DropdownMenuItem>
         )}
         {isAdmin && <DropdownMenuSeparator />}

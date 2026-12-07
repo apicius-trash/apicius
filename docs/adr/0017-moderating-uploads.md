@@ -1,6 +1,6 @@
 # 0017. Moderating uploaded content: check at upload, report afterwards
 
-- Status: Proposed — open questions below need Chris and David
+- Status: Accepted (2026-12-07) — see Decisions on the open questions; question 4 still needs legal advice
 - Date: 2026-12-06
 - Deciders: Chris, David
 - Related: ADR 0008 (shared catalogue), ADR 0011 (groups), ADR 0012 (food map), ADR 0013 (cookbook photos), ADR 0016 (prompt injection), terms of use (migration 20261203000001)
@@ -27,10 +27,12 @@ Two layers, because neither is enough alone: **automatic checks at upload** catc
 1. **What belongs in the catalogue**: recipes. *Open question 1* settles the edges.
 2. **Checks at upload**, all in Gemini replies we already ask for:
    - `is_recipe`: false ends as `rejected` with `not_a_recipe`;
-   - explicit safety settings (block medium and above: sexual, harassment, hate, dangerous); a block, or `content_ok: false` for the pages or photos, ends as `rejected` with `unsafe_content`;
+   - explicit safety settings (block medium and above: sexual, harassment, hate, dangerous); a block, or `content_ok: false`, ends as `flagged` with `unsafe_content` for an admin to review (rule 3a);
    - `personal_data`: names with addresses, phone numbers, email addresses, order or account numbers (a recipe author or brand does not count); true ends as `rejected` with `personal_data` and asks for a clean copy;
    - none of these is retried.
-3. **Rejected uploads lose their files.** `unsafe_content` and `personal_data` files are deleted straight away (subject to *open question 4*), the others with the existing 48-hour cleanup, which is extended to `rejected`.
+3. **Rejected uploads lose their files** with the existing 48-hour cleanup, which is extended to `rejected`. `personal_data` files are deleted straight away.
+   - 3a. **Unsafe content is never deleted automatically.** A `flagged` upload is readable by admins only (its row and its files) and its uploader sees "Under review" and cannot delete it. An admin **approves** it (read again without the content checks), **removes** it (files deleted at once, the uploader sees "Removed"), or puts it **on hold** (`held`: files kept, never cleaned up, the uploader still sees "Under review"; for content that must be reported, *open question 4*). Admins decide on the **Review uploads** page (`/admin/review`, in the account menu with the number waiting); in admin mode a flagged card in the catalogue links there. Every decision goes in the audit log with an optional note.
+   - 3b. **Only `ready` recipes are readable by others**, in the database, not only in the app: any other status is readable by its uploader and admins only.
 4. **Nothing shows to others before it is checked.** Recipes already work this way. Food photos follow: visible to their owner only until `suggest-dish` (or a check alongside it) has passed them.
 5. **A PDF someone else made reaches other users only as pictures** (proposed answer to *open question 2*). A PDF is a program-like file: it can carry scripts, launch actions, attached files, links that look like part of the recipe, and data aimed at bugs in PDF readers. In the app it is shown by the browser's own viewer on Supabase's domain, which keeps it away from the app, but anyone can download it and open it in a full PDF reader. So:
    - at upload, the browser draws every page as a JPEG with `pdf.js` (it already draws the cover and step pictures), stored beside the PDF like cookbook photos (`pages/<uploader>/<recipe>/<n>.jpg`); everyone but the uploader sees those pictures. Pictures carry no scripts, links, attachments or hidden details (this is often called content disarm and reconstruction);
@@ -39,7 +41,7 @@ Two layers, because neither is enough alone: **automatic checks at upload** catc
 6. **Report button** on recipes, food photos and comments: one report per person per item, with a reason (not a recipe, explicit, illegal, personal data, copyright, other). Stored in a table only the reporter (insert) and admins (read) can reach. An item is **hidden automatically** after reports from *N* different people (*open question 3*) until an admin decides. The uploader is told what was removed and why.
 7. **Admin queue**: reported and auto-hidden items, with keep, remove, and remove-and-suspend-account. Every decision is recorded in the audit log (`private.audit_events`).
 8. **Terms of use and privacy page** say what is checked automatically, that Gemini also looks for personal data, how to report, and what happens on removal.
-9. **Built in steps**, each its own PR: (a) this ADR; (b) PDF hardening: `isEvalSupported: false` and the `%PDF` check before upload (needs no open question); (c) `is_recipe`, safety settings, `not_a_recipe` / `unsafe_content`, and cleanup of rejected files; (d) PDFs as pictures for everyone but the uploader, and the personal-data check; (e) image checks and food photos hidden until checked; (f) reports, auto-hide and the admin queue; (g) terms and privacy page. (c) and (d) need answers to open questions 1, 2 and 4; (f) needs 3 and 5.
+9. **Built in steps**, each its own PR: (a) this ADR; (b) PDF hardening: `isEvalSupported: false` and the `%PDF` check before upload (needs no open question); (c) `is_recipe`, safety settings, `not_a_recipe` / `unsafe_content`, cleanup of rejected files, the read lockdown (3b) and the admin review of flagged uploads (3a), the first part of the admin queue; (d) PDFs as pictures for everyone but the uploader, and the personal-data check; (e) image checks and food photos hidden until checked; (f) reports, auto-hide and the admin queue; (g) terms and privacy page. (c) and (d) need answers to open questions 1, 2 and 4; (f) needs 3 and 5.
 
 ## Open questions
 
@@ -48,6 +50,14 @@ Two layers, because neither is enough alone: **automatic checks at upload** catc
 3. **How many reports hide an item?** *Suggestion*: 2 different people, or 1 report of illegal content; admins can always hide at once.
 4. **Illegal content.** Child sexual abuse material must not be simply deleted: keep it out of sight, record it, and report it to the authorities (in the Netherlands: the Meldpunt Kinderporno / Offlimits). Other illegal content: remove and record. *Check with someone who knows the law*: whether the EU Digital Services Act applies to a small invite-only app like this, and if so what it requires (a notice-and-action route, a statement of reasons to the uploader).
 5. **Who reviews reports, and how fast?** *Suggestion*: admins (`user_roles.is_admin`), with an email to admins on each new report.
+
+## Decisions on the open questions (2026-12-07)
+
+1. **What counts as a recipe**: ingredients and steps for something to eat or drink (drinks, sauces and baby food included); meal plans are not.
+2. **Who may open the original PDF**: not decided yet; needed before step (d). Page pictures were felt to be messy to build. The alternative under consideration: everyone but the uploader and admins sees only the extracted recipe (with its cover and step pictures).
+3. **How many reports hide an item**: one report hides it until an admin decides.
+4. **Illegal content**: still needs legal advice. Meanwhile unsafe content is never deleted automatically (rule 3a): an admin decides, and can hold an upload so it is kept out of sight while it is reported.
+5. **Who reviews**: admins (`user_roles.is_admin`), with an email to admins on each new report (step f).
 
 ## Consequences
 
