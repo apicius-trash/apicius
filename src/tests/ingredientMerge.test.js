@@ -391,16 +391,16 @@ describe('mergeIngredients: shopping list of 7 Dec', () => {
 })
 
 describe('groupSameIngredient (one shopping-list line per ingredient, 7 Dec)', () => {
-  it('shows chicken breast by weight and by the piece as one line: 0.5 lb + 2', () => {
+  it('shows the same ingredient in two kinds of unit as one line: 1 tbsp + 2', () => {
     const items = merge([
-      { id: 'a', ingredients: [ing('boneless, skinless chicken breast', 0.5, 'lb')] },
-      { id: 'b', ingredients: [ing('chicken breast with Mediterranean spices', 2)] },
+      { id: 'a', ingredients: [ing('garlic', 1, 'tbsp')] },
+      { id: 'b', ingredients: [ing('garlic', 2)] },
     ])
-    expect(items).toHaveLength(2) // still two amounts: weights and pieces don't add up
+    expect(items).toHaveLength(2) // still two amounts: volume and pieces don't add up
     const groups = groupSameIngredient(items)
     expect(groups).toHaveLength(1)
     expect(groups[0].items).toHaveLength(2)
-    expect(groups[0].amountText).toBe('0.5 lb + 2')
+    expect(groups[0].amountText).toBe('1 tbsp + 2')
   })
 
   it('leaves single items alone', () => {
@@ -423,7 +423,7 @@ describe('groupSameIngredient names', () => {
   it('uses the plain ingredient name when the spellings differ', () => {
     const items = merge([
       { id: 'a', ingredients: [ing('boneless, skinless chicken breast', 0.5, 'lb')] },
-      { id: 'b', ingredients: [ing('chicken breast with Mediterranean spices', 2)] },
+      { id: 'b', ingredients: [ing('chicken breast with Mediterranean spices', 0.25, 'lb')] },
     ])
     expect(groupSameIngredient(items)[0].name).toBe('chicken breast')
   })
@@ -438,5 +438,27 @@ describe('lime zest line', () => {
     const items = merge([{ id: 'a', ingredients: [{ name: 'lime zest', quantity: 0.67, unit: 'tsp', preparation: 'grated' }] }])
     expect(items[0].name).toBe('lime')
     expect(items[0].preparation).toBeNull()
+  })
+})
+
+// 7 Dec 2026 (Chris): "0.5 lb + 2" chicken breasts should be one weight.
+describe('chicken breast counted in pieces', () => {
+  it('counts each breast as about 225 g, so pieces and weights add up', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('boneless, skinless chicken breast', 0.5, 'lb')] },
+      { id: 'b', ingredients: [ing('chicken breast with Mediterranean spices', 2)] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].unit).toBe('lb')
+    expect(items[0].computedQty).toBeCloseTo(0.5 + 450 / 453.6, 2)
+    expect(items[0].name).toBe('chicken breast')
+  })
+  it('shows a recipe that only counts breasts by weight too', () => {
+    const items = merge([{ id: 'a', ingredients: [ing('chicken breasts', 2)] }])
+    expect(items[0]).toMatchObject({ unit: 'g', computedQty: 450 })
+  })
+  it('leaves thighs and other cuts as they are', () => {
+    const items = merge([{ id: 'a', ingredients: [ing('chicken thighs', 4)] }])
+    expect(items[0]).toMatchObject({ unit: null, computedQty: 4 })
   })
 })

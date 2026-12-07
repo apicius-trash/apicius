@@ -74,6 +74,15 @@ function nameKey(name) {
   return words.join(' ')
 }
 
+// A name's wording, ignoring case, punctuation, a plural last word and synonyms: two names
+// with the same wording are the same spelling ("Sweet Potato" / "sweet potatoes").
+function wording(name) {
+  const words = cleanName(name).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean)
+    .map(w => WORD_SYNONYMS[w] ?? w)
+  if (words.length) words[words.length - 1] = singular(words[words.length - 1])
+  return words.join(' ')
+}
+
 /**
  * The name part of a merged line's key: the same for every spelling the shopping
  * list merges ("Olive Oil", "olive oils"), different for different cuts and kinds
@@ -151,6 +160,9 @@ function isFreshHerb(key) {
   return HERBS.has(words[words.length - 1]) && !words.includes('dried') && !words.includes('ground')
 }
 
+// Things counted in pieces that are bought by weight (7 Dec 2026): grams per piece.
+const PIECE_GRAMS = { 'chicken breast': 225 }
+
 // One recipe ingredient as the shopping list counts it: salt and pepper without amounts,
 // zest as fruit (flagged, see mergeIngredients), fresh herbs by volume as grams.
 function asBought(ing) {
@@ -165,6 +177,11 @@ function asBought(ing) {
       : measured ? null
       : ing.quantity
     return [{ ...ing, name: fruit, quantity: fruits, unit: null, preparation: null, zest: true }]
+  }
+
+  if (PIECE_GRAMS[key] && ing.quantity != null && !normalizeUnit(ing.unit)
+      && PLAIN_COUNT_UNITS.has((ing.unit ?? '').trim().toLowerCase())) {
+    return [{ ...ing, quantity: ing.quantity * PIECE_GRAMS[key], unit: 'g' }]
   }
 
   if (isFreshHerb(key) && ing.quantity != null) {
@@ -208,11 +225,13 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
           toBase: unit.toBase,   // the group's unit, for converting later contributions
           type: unit.type ?? null,
           system: unit.system ?? null,
+          spellings: new Set(),
           plainQty: 0,   // zest and juice share fruit: the line needs the larger of the two
           zestQty: null,
         })
       }
       const group = groups.get(key)
+      group.spellings.add(wording(ing.name))
 
       // Express this recipe's amount in the group's unit (e.g. 6 tsp → 2 tbsp).
       const toGroupUnit = (qty) => (qty == null ? null : (qty * unit.toBase) / group.toBase)
@@ -245,7 +264,10 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
         group.computedQty = zest == null || group.plainQty == null ? null : Math.max(group.plainQty, zest)
       }
       if (group.type) convertToPreferred(group, prefs)
-      const { toBase, type, system, plainQty, zestQty, ...item } = group
+      // Several spellings on one line ("boneless, skinless chicken breast", "chicken breast with
+      // … spices"): show the plain name they share (7 Dec 2026).
+      if (group.spellings.size > 1) group.name = nameKey(group.name)
+      const { toBase, type, system, plainQty, zestQty, spellings, ...item } = group
       return item
     })
     .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
