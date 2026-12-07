@@ -9,6 +9,8 @@
 // ourselves, we let pdf.js render the whole first page to a <canvas> and crop
 // the top portion, which is where HelloFresh puts the photo.
 import * as pdfjsLib from 'pdfjs-dist'
+import { findImageRectsOnPage } from '@/lib/pdfStepImages'
+import { rankCoverCandidates } from '@/lib/pdfCoverPick'
 
 // eslint-disable-next-line import/no-unresolved
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -49,8 +51,8 @@ const BLANK_SAMPLE_TOP_RATIO = 0.4 // skip the top of the crop (title/logo/heade
 const BLANK_SAMPLE_STEP_PX = 4 // sample every 4th pixel (in RGBA units) for speed
 const BLANK_STDDEV_THRESHOLD = 10 // luminance std-dev below this reads as "flat"
 
-function isCropSuspiciouslyBlank(cropCanvas) {
-  const sampleTop = Math.round(cropCanvas.height * BLANK_SAMPLE_TOP_RATIO)
+function isCropSuspiciouslyBlank(cropCanvas, topRatio = BLANK_SAMPLE_TOP_RATIO) {
+  const sampleTop = Math.round(cropCanvas.height * topRatio)
   const sampleHeight = cropCanvas.height - sampleTop
   if (sampleHeight <= 0) return false
 
@@ -74,43 +76,88 @@ function isCropSuspiciouslyBlank(cropCanvas) {
   return Math.sqrt(variance) < BLANK_STDDEV_THRESHOLD
 }
 
+// Pages searched for the dish photo. HelloFresh puts it on page 1; other PDFs sometimes a
+// little later. Capped so a long cookbook PDF doesn't take ages.
+const MAX_PAGES_SEARCHED = 3
+
+async function renderPage(pdf, pageNumber) {
+  const page = await pdf.getPage(pageNumber)
+  const viewport = page.getViewport({ scale: RENDER_SCALE })
+  const canvas = document.createElement('canvas')
+  canvas.width = viewport.width
+  canvas.height = viewport.height
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+  return { page, viewport, canvas }
+}
+
+function crop(pageCanvas, x, y, width, height) {
+  const out = document.createElement('canvas')
+  out.width = width
+  out.height = height
+  out.getContext('2d').drawImage(pageCanvas, x, y, width, height, 0, 0, width, height)
+  return out
+}
+
+function cropRect(pageCanvas, rect) {
+  const x = Math.max(0, Math.round(rect.x0))
+  const y = Math.max(0, Math.round(rect.y0))
+  const width = Math.min(pageCanvas.width, Math.round(rect.x1)) - x
+  const height = Math.min(pageCanvas.height, Math.round(rect.y1)) - y
+  if (width <= 0 || height <= 0) return null
+  return crop(pageCanvas, x, y, width, height)
+}
+
+const toJpeg = (canvas) => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY))
+
 /**
- * Renders page 1 of a PDF (given as an ArrayBuffer) to a cropped JPEG Blob.
- * Returns null (never throws) if rendering fails for any reason — cover
- * generation is a nice-to-have and should never block an upload or a backfill.
+ * Makes a cover JPEG Blob for a PDF (given as an ArrayBuffer), trying in order (7 Dec 2026):
+ *   1. the dish photo printed in the PDF — the largest photo-shaped image on the first
+ *      few pages (the next largest if a crop comes out blank);
+ *   2. the top of page 1 (where HelloFresh puts its photo), as before;
+ *   3. the whole of page 1.
+ * Returns null (never throws) if rendering fails for any reason — cover generation is a
+ * nice-to-have and should never block an upload or a backfill.
  */
 export async function renderPdfCoverBlob(arrayBuffer, { cropRatio = DEFAULT_CROP_RATIO } = {}) {
   try {
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, wasmUrl: PDFJS_WASM_URL }).promise
-    const page = await pdf.getPage(1)
-    const viewport = page.getViewport({ scale: RENDER_SCALE })
+    const pageCount = Math.min(pdf.numPages, MAX_PAGES_SEARCHED)
 
-    const pageCanvas = document.createElement('canvas')
-    pageCanvas.width = viewport.width
-    pageCanvas.height = viewport.height
-    const pageCtx = pageCanvas.getContext('2d')
-
-    await page.render({ canvasContext: pageCtx, viewport }).promise
-
-    const cropHeight = Math.max(1, Math.round(pageCanvas.height * cropRatio))
-    const cropCanvas = document.createElement('canvas')
-    cropCanvas.width = pageCanvas.width
-    cropCanvas.height = cropHeight
-    cropCanvas.getContext('2d').drawImage(
-      pageCanvas,
-      0, 0, pageCanvas.width, cropHeight,
-      0, 0, pageCanvas.width, cropHeight,
-    )
-
-    if (isCropSuspiciouslyBlank(cropCanvas)) {
-      console.warn('Cover generation produced a suspiciously blank crop, skipping it')
-      return null
+    const rendered = []
+    const rectsByPage = []
+    for (let n = 1; n <= pageCount; n++) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const r = await renderPage(pdf, n)
+        // eslint-disable-next-line no-await-in-loop
+        const ops = await r.page.getOperatorList()
+        rendered.push(r)
+        rectsByPage.push(findImageRectsOnPage(ops, r.viewport))
+      } catch (err) {
+        console.warn(`Cover: couldn't read page ${n}:`, err)
+        rendered.push(null)
+        rectsByPage.push([])
+      }
     }
 
-    const blob = await new Promise(resolve =>
-      cropCanvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY)
-    )
-    return blob
+    for (const { page, rect } of rankCoverCandidates(rectsByPage)) {
+      const pageCanvas = rendered[page - 1]?.canvas
+      const photo = pageCanvas && cropRect(pageCanvas, rect)
+      if (photo && !isCropSuspiciouslyBlank(photo, 0)) {
+        // eslint-disable-next-line no-await-in-loop
+        const blob = await toJpeg(photo)
+        if (blob) return blob
+      }
+    }
+
+    const first = rendered[0]?.canvas
+    if (!first) return null
+
+    const top = crop(first, 0, 0, first.width, Math.max(1, Math.round(first.height * cropRatio)))
+    if (!isCropSuspiciouslyBlank(top)) return await toJpeg(top)
+
+    console.warn('Cover: no dish photo found and the top of page 1 is blank; using the whole page')
+    return await toJpeg(first)
   } catch (err) {
     console.warn('Cover generation failed, continuing without a cover:', err)
     return null

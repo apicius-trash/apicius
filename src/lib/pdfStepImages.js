@@ -77,10 +77,11 @@ const IMAGE_OPS = new Set(
   ].filter(op => typeof op === 'number')
 )
 
-// Walks a page's operator list and returns each plausible step-photo's
+// Walks a page's operator list and returns each plausible step-photo's (also used by
+// pdfCover.js to find the dish photo)
 // on-page rectangle, in canvas-pixel coordinates. Unsorted, already
 // filtered down by size to exclude decorative elements.
-function findImageRectsOnPage(operatorList, viewport) {
+export function findImageRectsOnPage(operatorList, viewport) {
   const { fnArray, argsArray } = operatorList
   const stack = [IDENTITY]
   const rects = []
