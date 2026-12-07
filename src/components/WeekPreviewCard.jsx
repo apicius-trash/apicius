@@ -133,7 +133,7 @@ function ChangeRow({ change, mapping, onMap, onUndo, children }) {
           {ACTION_LABEL[change.action] ?? change.action}
         </span>
         {change.productId != null
-          ? <ProductThumb src={change.imageUrl} className="h-10 w-10 rounded-[10px]" />
+          ? <ProductThumb src={change.imageUrl} enlargeable label={change.title ?? change.text} className="h-10 w-10 rounded-[10px]" />
           : <span className="w-10 shrink-0" aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-medium">{change.title}</p>
@@ -344,7 +344,7 @@ export default function WeekPreviewCard({ shoppingList, ingredientMappings }) {
                       <li key={key} className="py-2.5">
                         <div className="flex items-center gap-3">
                           {l.productId != null
-                            ? <ProductThumb src={l.imageUrl} className="h-10 w-10 rounded-[10px]" />
+                            ? <ProductThumb src={l.imageUrl} enlargeable label={l.title ?? l.text} className="h-10 w-10 rounded-[10px]" />
                             : <span className="w-10 shrink-0" aria-hidden="true" />}
                           <div className="min-w-0 flex-1">
                             <p className="text-[15px]">{l.title}</p>

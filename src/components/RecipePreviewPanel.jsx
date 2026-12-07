@@ -638,13 +638,13 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
               ))}
             </div>
           )}
-          <div className="flex gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
             {onToggle && (
               <button
                 type="button"
                 aria-pressed={inList}
                 onClick={handleToggle}
-                className={`flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] text-base font-bold transition-opacity hover:opacity-90 ${
+                className={`flex h-[52px] flex-[1_1_auto] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-base font-bold transition-opacity hover:opacity-90 ${
                   inList ? 'bg-secondary text-secondary-foreground' : 'bg-primary text-primary-foreground'
                 }`}
               >
@@ -656,7 +656,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
                 type="button"
                 aria-expanded={sharing}
                 onClick={() => setSharing(s => !s)}
-                className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-input bg-card px-5 text-base font-semibold hover:bg-accent transition-colors"
+                className="flex h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-input bg-card px-5 text-base font-semibold hover:bg-accent transition-colors"
               >
                 <Share2 className="h-5 w-5" aria-hidden="true" /> Share
               </button>
@@ -665,7 +665,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-input bg-card px-5 text-base font-semibold hover:bg-accent transition-colors"
+                className="flex h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-input bg-card px-5 text-base font-semibold hover:bg-accent transition-colors"
               >
                 <Pencil className="h-5 w-5" aria-hidden="true" /> Edit
               </button>
