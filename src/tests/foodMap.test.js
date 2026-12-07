@@ -1,6 +1,6 @@
 // Food map, phase F2 (docs/adr/0012): which photos show, and how they become map points.
 import { describe, it, expect } from 'vitest'
-import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures } from '@/lib/foodMap'
+import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures, newFromFriends, latestPhotoLines, mapSummaryText } from '@/lib/foodMap'
 
 const me = 'u-me'
 const photo = (id, owner, lat, lon, extra = {}) => ({ id, owner_id: owner, lat, lon, place_name: `P${lat},${lon}`, visibility: 'friends', group_id: null, created_at: `2026-11-${10 + Number(id.slice(1))}T00:00:00Z`, ...extra })
@@ -107,5 +107,50 @@ describe('mapGestures (bug 6 Dec: on phones the map trapped scrolling)', () => {
   it('on computers the map keeps normal mouse and trackpad gestures', () => {
     expect(mapGestures({ touch: false })).toEqual({ cooperativeGestures: false })
     expect(mapGestures()).toEqual({ cooperativeGestures: false })
+  })
+})
+
+// 7 Dec 2026: a map preview and "New from friends" at the top of the Social tab.
+describe('newFromFriends', () => {
+  const named = [
+    ...photos,
+    photo('p6', 'u-bob', 35.68, 139.69),
+    photo('p7', 'u-cy', 41.9, 12.5),
+  ]
+  it('the newest photos from other people, not mine, three by default', () => {
+    expect(newFromFriends(named, me).map(p => p.id)).toEqual(['p7', 'p6', 'p3'])
+  })
+  it('skips photos without a place, and takes a different limit', () => {
+    expect(newFromFriends(named, me, 5).map(p => p.id)).toEqual(['p7', 'p6', 'p3', 'p2'])
+  })
+  it('nothing when only my photos are there (or nothing at all)', () => {
+    expect(newFromFriends([photo('p1', me, 1, 1)], me)).toEqual([])
+    expect(newFromFriends(null, me)).toEqual([])
+  })
+})
+
+describe('latestPhotoLines', () => {
+  const base = { owner_name: 'Ann', place_name: 'Rome', taken_on: '2026-06-12' }
+  it('the dish as the title, then who, where and when', () => {
+    expect(latestPhotoLines({ ...base, dish_name: 'Carbonara' })).toEqual({ title: 'Carbonara', detail: 'Ann · Rome · 2026-06-12' })
+  })
+  it('the place as the title when there is no dish, so it is not said twice', () => {
+    expect(latestPhotoLines(base)).toEqual({ title: 'Rome', detail: 'Ann · 2026-06-12' })
+  })
+  it('a plain title when there is neither, and no date when there is none', () => {
+    expect(latestPhotoLines({ owner_name: 'Ann' })).toEqual({ title: 'Food photo', detail: 'Ann' })
+  })
+})
+
+describe('mapSummaryText', () => {
+  it('counts photos with a place and the people who took them', () => {
+    expect(mapSummaryText(photos)).toBe('4 photos from 2 people')
+  })
+  it('singular for one', () => {
+    expect(mapSummaryText([photo('p1', me, 1, 1)])).toBe('1 photo from 1 person')
+  })
+  it('nothing for nothing', () => {
+    expect(mapSummaryText([])).toBe('')
+    expect(mapSummaryText(null)).toBe('')
   })
 })

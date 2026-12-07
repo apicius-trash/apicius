@@ -8,6 +8,7 @@ import { useSocial } from '@/hooks/useSocial'
 import { useGroups } from '@/hooks/useGroups'
 import GroupsCard from '@/components/GroupsCard'
 import FoodPhotosCard from '@/components/FoodPhotosCard'
+import SocialMapPreview from '@/components/SocialMapPreview'
 import CommentAlertsCard from '@/components/CommentAlertsCard'
 import FriendAlertsCard from '@/components/FriendAlertsCard'
 import { useSharedWithMe } from '@/hooks/useShares'
@@ -299,6 +300,8 @@ export default function Social() {
       </div>
 
       {error && <p className="text-destructive">{error}</p>}
+
+      <SocialMapPreview />
 
       <div className="flex flex-wrap items-start gap-7">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-7">
