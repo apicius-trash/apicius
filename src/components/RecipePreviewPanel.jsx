@@ -12,6 +12,7 @@ import SharePanel from '@/components/SharePanel'
 import RecipeEditSheet, { updateNutrition } from '@/components/RecipeEditSheet'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
+import RecipePhotoStrip from '@/components/RecipePhotoStrip'
 import { CookbookPagesView, CookbookSourceLine } from '@/components/CookbookSource'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { applySwap, swapModesFor } from '@/lib/proteinSwap'
@@ -607,6 +608,8 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
               </span>
             )}
           </div>
+          {/* Food map photos of this dish; an edited copy shows its original's (ADR 0015). */}
+          <RecipePhotoStrip recipeId={recipe.is_copy && recipe.copied_from ? recipe.copied_from : recipe.id} />
           <div className="flex flex-col gap-2">
             {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{eyebrow}</p>}
             <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05] tracking-[-0.01em]">{name}</h1>
