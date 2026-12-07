@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import IngredientMapForm from '@/components/IngredientMapForm'
 import ProductThumb from '@/components/ProductThumb'
 import { toMappingRow } from '@/lib/ingredientMappings'
-import { pickSuggestion, unmappedLines } from '@/lib/mappingSuggestions'
+import { lineNeed, pickSuggestion, unmappedLines } from '@/lib/mappingSuggestions'
 
 const euro = (price) => (price == null ? null : `€${Number(price).toFixed(2)}`)
 
@@ -132,6 +132,9 @@ export default function SuggestMappingsPanel({ preview, ingredientMappings, onCl
                         : <span className="w-20 shrink-0" aria-hidden="true" />}
                     <div className="min-w-0 flex-[1_1_200px]">
                       <p className="text-[15px] font-medium">{item.name}</p>
+                      {lineNeed(preview, item.name) && (
+                        <p className="text-[13px] text-foreground/80">{lineNeed(preview, item.name).text}</p>
+                      )}
                       <p className={`text-[13px] ${noMatch ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
                         {item.error ? `Couldn't look this up: ${item.error}`
                           : p ? <>→ {[p.title, p.salesUnitSize, euro(p.price)].filter(Boolean).join(' · ')}</>

@@ -41,6 +41,22 @@ export function unmappedLines(preview, { skip = [] } = {}) {
 }
 
 /**
+ * What a free-text recipe line on the preview is for (7 Dec 2026), shown with its suggestion:
+ * the amount the recipes need (the preview line's detail, after ticks and adjustments) and the
+ * recipes it comes from. → { amount, recipes, text } or null when the line isn't on the preview.
+ */
+export function lineNeed(preview, name) {
+  const key = normalize(name)
+  const line = [...(preview?.changes ?? []), ...(preview?.onListAlready ?? [])]
+    .find(l => l.productId == null && normalize(l.text) === key)
+  if (!line) return null
+  const amount = line.detail || null
+  const recipes = [...new Set(line.recipes ?? [])]
+  const text = [amount ? `Needed: ${amount}` : null, recipes.length ? `for ${recipes.join(', ')}` : null].filter(Boolean).join(' · ')
+  return { amount, recipes, text: text.charAt(0).toUpperCase() + text.slice(1) }
+}
+
+/**
  * The product to suggest from one search ({ products, searchedFor }, as retailer-products
  * returns it; searchedFor[0] is the Dutch term). Prefers a product whose name has every
  * whole word of that term, then AH's own brand, then AH's order. Returns { product, sure }
