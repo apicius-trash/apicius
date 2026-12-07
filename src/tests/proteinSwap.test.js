@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap } from '@/lib/proteinSwap'
+import { SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon } from '@/lib/proteinSwap'
 
 // A recipe's ingredients as the app loads them (amounts for the recipe's own servings).
 const ing = (id, name, quantity, unit = null, extra = {}) => ({
@@ -170,5 +170,21 @@ describe('swapIngredientsMap', () => {
   it('does not change the map it was given', () => {
     swapIngredientsMap([{ recipe_id: 'r1', servings: 2, swap_id: 's1', swap_mode: 'half' }], map, { s1: toVeg })
     expect(map.r1).toBe(recipe.ingredients)
+  })
+})
+
+// 7 Dec 2026: an animation while Gemini looks for swaps — the old protein on the left,
+// the new one on the right, with dots travelling between them.
+describe('swapThinkingIcon', () => {
+  it('drumstick to leaf for all vegetarian, leaf to drumstick for all with meat', () => {
+    expect(swapThinkingIcon('to_vegetarian', 'all')).toEqual({ from: 'drumstick', to: 'leaf' })
+    expect(swapThinkingIcon('to_meat', 'all')).toEqual({ from: 'leaf', to: 'drumstick' })
+  })
+  it('half & half ends on both, starting from the recipe\'s own protein', () => {
+    expect(swapThinkingIcon('to_vegetarian', 'half')).toEqual({ from: 'drumstick', to: 'both' })
+    expect(swapThinkingIcon('to_meat', 'half')).toEqual({ from: 'leaf', to: 'both' })
+  })
+  it('nothing for the original', () => {
+    expect(swapThinkingIcon('to_vegetarian', 'original')).toBeNull()
   })
 })
