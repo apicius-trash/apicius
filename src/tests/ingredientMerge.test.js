@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeIngredients, ingredientKey } from '@/lib/ingredientMerge'
+import { mergeIngredients, ingredientKey, groupSameIngredient } from '@/lib/ingredientMerge'
 
 // Each recipe serves 2 and is selected at 2 servings unless a test says otherwise.
 function merge(recipes, prefs) {
@@ -286,5 +286,126 @@ describe('ingredientKey: name variants (1 Dec)', () => {
   it('keeps roasted and plain cashews apart', () => {
     expect(ingredientKey('roasted cashews')).not.toBe(ingredientKey('cashews'))
     expect(ingredientKey('cashewnoten')).toBe(ingredientKey('cashew nuts'))
+  })
+})
+
+// Chris's shopping list of 7 Dec 2026: lines that should have added up.
+describe('mergeIngredients: shopping list of 7 Dec', () => {
+  const line = (items, name) => items.find(i => ingredientKey(i.name) === ingredientKey(name))
+
+  it('merges "extra virgin" and "extra-virgin" olive oil, but keeps plain olive oil apart', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('extra virgin olive oil', 4, 'tbsp'), ing('olive oil', 4, 'tbsp')] },
+      { id: 'b', ingredients: [ing('extra-virgin olive oil', 2, 'tbsp')] },
+    ])
+    expect(items).toHaveLength(2)
+    expect(line(items, 'extra virgin olive oil')).toMatchObject({ unit: 'tbsp', computedQty: 6 })
+    expect(line(items, 'olive oil')).toMatchObject({ computedQty: 4 })
+  })
+
+  it('adds low-sodium and regular vegetable broth, converting pints and cups', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('low-sodium vegetable broth', 1.67, 'pint')] },
+      { id: 'b', ingredients: [ing('vegetable broth', 2.25, 'cup')] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].unit).toBe('pint')
+    expect(items[0].computedQty).toBeCloseTo(1.67 + 2.25 / 2, 2)
+  })
+
+  it('reads "boneless, skinless chicken breast" and "chicken breast with Mediterranean spices" as chicken breast', () => {
+    expect(ingredientKey('boneless, skinless chicken breast')).toBe('chicken breast')
+    expect(ingredientKey('chicken breast with Mediterranean spices')).toBe('chicken breast')
+    expect(ingredientKey('chicken thighs')).not.toBe('chicken breast')
+  })
+
+  it('counts lime zest as limes (about 2 tsp of zest per lime), rounded up', () => {
+    const items = merge([{ id: 'a', ingredients: [ing('lime zest', 0.67, 'tsp')] }])
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ name: 'lime', unit: null, computedQty: 1 })
+  })
+
+  it('zest and juice share limes: the larger count, not the sum', () => {
+    const one = merge([
+      { id: 'a', ingredients: [ing('lime zest', 0.67, 'tsp')] },
+      { id: 'b', ingredients: [ing('lime', 1)] },
+    ])
+    expect(one).toHaveLength(1)
+    expect(one[0].computedQty).toBe(1)
+    const three = merge([
+      { id: 'a', ingredients: [ing('lime zest', 6, 'tsp')] },
+      { id: 'b', ingredients: [ing('lime', 2)] },
+    ])
+    expect(three[0].computedQty).toBe(3)
+    // Limes for juice in two recipes still add up
+    const juice = merge([
+      { id: 'a', ingredients: [ing('lime', 1)] },
+      { id: 'b', ingredients: [ing('lime', 1)] },
+    ])
+    expect(juice[0].computedQty).toBe(2)
+  })
+
+  it('turns fresh herbs measured by volume into weight (1 cup chopped ≈ 30 g) so they add up', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('fresh flat-leaf parsley', 0.71, 'oz')] },
+      { id: 'b', ingredients: [ing('fresh parsley', 0.25, 'cup')] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].unit).toBe('oz')
+    expect(items[0].computedQty).toBeCloseTo(0.71 + 7.5 / 28.3495, 2)
+  })
+
+  it('keeps dried parsley apart from fresh', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('fresh parsley', 0.25, 'cup')] },
+      { id: 'b', ingredients: [ing('dried parsley', 1, 'tsp')] },
+    ])
+    expect(items).toHaveLength(2)
+  })
+
+  it('merges adobo sauce with chipotle peppers in adobo sauce', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('adobo sauce', 0.67, 'tbsp')] },
+      { id: 'b', ingredients: [ing('chipotle peppers in adobo sauce', 1.33, 'tbsp')] },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0].computedQty).toBeCloseTo(2, 5)
+  })
+
+  it('makes one "salt" and one "black pepper" line, without amounts', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('salt', null), ing('black pepper', null)] },
+      { id: 'b', ingredients: [ing('pepper and salt', null)] },
+      { id: 'c', ingredients: [ing('salt', 1, 'tsp'), ing('Salt & Pepper', null)] },
+    ])
+    expect(items.map(i => [i.name, i.computedQty, i.unit])).toEqual([['black pepper', null, null], ['salt', null, null]])
+  })
+
+  it('keeps plant-based butter and milk, and salted vs unsalted butter, apart', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('plant-based butter', 4, 'tbsp'), ing('plant-based milk', 2, 'tbsp')] },
+      { id: 'b', ingredients: [ing('unsalted butter', 5.33, 'tbsp'), ing('milk', 1.33, 'cup'), ing('salted butter', 1, 'tbsp')] },
+    ])
+    expect(items).toHaveLength(5)
+  })
+})
+
+describe('groupSameIngredient (one shopping-list line per ingredient, 7 Dec)', () => {
+  it('shows chicken breast by weight and by the piece as one line: 0.5 lb + 2', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('boneless, skinless chicken breast', 0.5, 'lb')] },
+      { id: 'b', ingredients: [ing('chicken breast with Mediterranean spices', 2)] },
+    ])
+    expect(items).toHaveLength(2) // still two amounts: weights and pieces don't add up
+    const groups = groupSameIngredient(items)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].items).toHaveLength(2)
+    expect(groups[0].amountText).toBe('0.5 lb + 2')
+  })
+
+  it('leaves single items alone', () => {
+    const items = merge([{ id: 'a', ingredients: [ing('honey', 4, 'tsp'), ing('lemon', 2)] }])
+    const groups = groupSameIngredient(items)
+    expect(groups.map(g => [g.name, g.items.length, g.amountText])).toEqual([['honey', 1, '4 tsp'], ['lemon', 1, '2']])
   })
 })

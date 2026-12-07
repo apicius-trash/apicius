@@ -12,7 +12,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { saveWeekRecipes } from '@/hooks/useWeekRecipes'
 import { useAuth } from '@/context/AuthContext'
-import { mergeIngredients } from '@/lib/ingredientMerge'
+import { mergeIngredients, groupSameIngredient } from '@/lib/ingredientMerge'
 import { matchSummary } from '@/lib/ingredientMappings'
 import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 import { SWAP_MODES, swapIngredientsMap } from '@/lib/proteinSwap'
@@ -274,7 +274,17 @@ export default function ShoppingListPanel({ shoppingList }) {
       .catch(() => toast.error('Could not copy to clipboard'))
   }
 
-  const groupedItems = groupByAisle(sortedItems.filter(item => !isChecked(item)))
+  // One line per ingredient (7 Dec 2026): amounts that can't be added up ("0.5 lb" of chicken
+  // breast and "2" spiced breasts) are shown together; the line is listed once, at its first
+  // member still to buy, and ticking it ticks every member.
+  const sameIngredient = new Map(
+    groupSameIngredient(mergedItems).filter(g => g.items.length > 1).flatMap(g => g.items.map(it => [it.key, g]))
+  )
+  const isHiddenMember = (item) => {
+    const g = sameIngredient.get(item.key)
+    return Boolean(g) && g.items.find(m => !isChecked(m))?.key !== item.key
+  }
+  const groupedItems = groupByAisle(sortedItems.filter(item => !isChecked(item) && !isHiddenMember(item)))
   const checkedItems = sortedItems.filter(item => isChecked(item))
   const openCount = sortedItems.length - checkedItems.length
   // "3 of 12 matched": items still to buy that the AH order sends as products (or skips
@@ -353,7 +363,34 @@ export default function ShoppingListPanel({ shoppingList }) {
     )
   }
 
+  function renderSameIngredient(group) {
+    const members = group.items.filter(m => !isChecked(m))
+    const amount = members
+      .filter(m => m.computedQty !== null)
+      .map(m => `${formatQty(getBuyQty(m))}${m.unit ? ` ${m.unit}` : ''}`)
+      .join(' + ')
+    const recipes = [...new Set(members.flatMap(m => m.contributions.map(c => c.recipeName)))]
+    return (
+      <div key={`same:${group.key}`} className="flex items-center gap-3.5 border-t border-border py-2.5">
+        <button
+          type="button"
+          aria-pressed="false"
+          aria-label={`Already have ${group.name}`}
+          onClick={() => { members.forEach(m => setAdjustedQty(m.key, 0, m.computedQty)); setEditingKey(null) }}
+          className="h-7 w-7 shrink-0 rounded-lg border-2 border-input hover:border-secondary transition-colors"
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-base font-medium">{group.name}</span>
+          <span className="truncate text-[13px] text-muted-foreground">for {recipes.join(', ')}</span>
+        </div>
+        {amount && <span className="shrink-0 text-right font-semibold text-primary-text tabular-nums">{amount}</span>}
+      </div>
+    )
+  }
+
   function renderItem(item) {
+    const sameGroup = sameIngredient.get(item.key)
+    if (sameGroup && !isChecked(item)) return renderSameIngredient(sameGroup)
     const buyQty = getBuyQty(item)
     const checked = isChecked(item)
     const isEditing = editingKey === item.key

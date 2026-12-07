@@ -28,6 +28,12 @@ const WORD_SYNONYMS = { veggie: 'vegetable', veggies: 'vegetables', cilantro: 'c
 // Gemini half-translating the Dutch "cashewnoten").
 const PHRASE_SYNONYMS = [
   [/\bcashew\s?nuts?\b|\bcashewnot(?:es|en)\b|\bcashews?\b/g, 'cashew'],
+  // 7 Dec 2026 (Chris's shopping list): words that don't change what is bought.
+  [/\b(?:low|reduced) (?:sodium|salt)\b/g, ''],                       // low-sodium vegetable broth
+  [/\bflat leaf\b/g, ''],                                             // fresh flat-leaf parsley
+  [/\bwith [a-z ]*?(?:spices?|seasonings?|herbs)\b.*$/g, ''],         // chicken breast with Mediterranean spices
+  // The sauce from a can of chipotles in adobo
+  [/^(?:chipotle peppers? in )?adobo(?: sauce)?$|^chipotle peppers? in adobo(?: sauce)?$/g, 'chipotle pepper in adobo'],
 ]
 
 // Words that don't change what is bought: "boneless skinless chicken breast" is chicken breast.
@@ -60,7 +66,7 @@ function singular(word) {
 const cleanName = (name) => (name ?? '').trim().replace(/\s+/g, ' ')
 
 function nameKey(name) {
-  let text = cleanName(name).toLowerCase().replace(/,/g, ' ')
+  let text = cleanName(name).toLowerCase().replace(/[,-]/g, ' ').replace(/&/g, ' and ').replace(/\s+/g, ' ').trim()
   for (const [pattern, replacement] of PHRASE_SYNONYMS) text = text.replace(pattern, replacement)
   let words = text.split(' ').filter(w => w && !IGNORED_WORDS.has(w)).map(w => WORD_SYNONYMS[w] ?? w)
   if (words.length) words[words.length - 1] = singular(words[words.length - 1])
@@ -127,6 +133,47 @@ function readUnit(rawUnit, prefs) {
   return { key: `count:${countUnit}`, label: countUnit, toBase: 1 }
 }
 
+// Salt and pepper are pantry lines without amounts: "pepper and salt" is both (7 Dec 2026).
+const PANTRY = { salt: ['salt'], 'black pepper': ['black pepper'], 'ground black pepper': ['black pepper'] }
+for (const both of ['salt and pepper', 'pepper and salt', 'salt and black pepper', 'black pepper and salt']) PANTRY[both] = ['salt', 'black pepper']
+
+// Citrus zest is bought as whole fruit: about 2 tsp (10 mL) of zest per lime or lemon.
+const ZEST_ML_PER_FRUIT = 10
+function zestFruit(key) {
+  const m = key.match(/^(lime|lemon|orange) zest$/) ?? key.match(/^zest of (?:a |an |\d+ )?(lime|lemon|orange)$/)
+  return m ? m[1] : null
+}
+
+// Fresh herbs measured by volume are bought by weight: 1 cup chopped ≈ 30 g (240 mL).
+const HERB_G_PER_ML = 30 / 240
+function isFreshHerb(key) {
+  const words = key.split(' ')
+  return HERBS.has(words[words.length - 1]) && !words.includes('dried') && !words.includes('ground')
+}
+
+// One recipe ingredient as the shopping list counts it: salt and pepper without amounts,
+// zest as fruit (flagged, see mergeIngredients), fresh herbs by volume as grams.
+function asBought(ing) {
+  const key = nameKey(ing.name)
+  if (PANTRY[key]) return PANTRY[key].map(name => ({ ...ing, name, quantity: null, unit: null }))
+
+  const fruit = zestFruit(key)
+  if (fruit) {
+    const measured = normalizeUnit(ing.unit)
+    const fruits = ing.quantity == null ? null
+      : measured?.type === 'volume' ? (ing.quantity * measured.toBase) / ZEST_ML_PER_FRUIT
+      : measured ? null
+      : ing.quantity
+    return [{ ...ing, name: fruit, quantity: fruits, unit: null, zest: true }]
+  }
+
+  if (isFreshHerb(key) && ing.quantity != null) {
+    const measured = normalizeUnit(ing.unit)
+    if (measured?.type === 'volume') return [{ ...ing, quantity: ing.quantity * measured.toBase * HERB_G_PER_ML, unit: 'g' }]
+  }
+  return [ing]
+}
+
 /**
  * Scales and merges ingredients from multiple recipe selections.
  *
@@ -146,7 +193,7 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
     const baseServings = recipe?.servings ?? 1
     const scaleFactor = baseServings > 0 ? selectedServings / baseServings : 1
 
-    for (const ing of ingredients) {
+    for (const ing of ingredients.flatMap(asBought)) {
       const unit = readUnit(ing.unit, prefs)
       const key = `${nameKey(ing.name)}|${unit.key}`
 
@@ -161,6 +208,8 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
           toBase: unit.toBase,   // the group's unit, for converting later contributions
           type: unit.type ?? null,
           system: unit.system ?? null,
+          plainQty: 0,   // zest and juice share fruit: the line needs the larger of the two
+          zestQty: null,
         })
       }
       const group = groups.get(key)
@@ -170,6 +219,11 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
       const baseQty = toGroupUnit(ing.quantity)
       const scaledQty = baseQty == null ? null : baseQty * scaleFactor
 
+      if (ing.zest) {
+        group.zestQty = scaledQty != null && group.zestQty !== undefined ? (group.zestQty ?? 0) + scaledQty : undefined
+      } else {
+        group.plainQty = scaledQty != null && group.plainQty != null ? group.plainQty + scaledQty : null
+      }
       group.computedQty = scaledQty != null && group.computedQty != null ? group.computedQty + scaledQty : null
 
       group.contributions.push({
@@ -185,9 +239,34 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
 
   return Array.from(groups.values())
     .map(group => {
+      if (group.zestQty !== null) {
+        // Zest needs whole fruit (rounded up); juice and zest can come from the same fruit.
+        const zest = group.zestQty === undefined ? null : Math.ceil(group.zestQty - 1e-9)
+        group.computedQty = zest == null || group.plainQty == null ? null : Math.max(group.plainQty, zest)
+      }
       if (group.type) convertToPreferred(group, prefs)
-      const { toBase, type, system, ...item } = group
+      const { toBase, type, system, plainQty, zestQty, ...item } = group
       return item
     })
     .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+}
+
+const formatQty = (qty) => parseFloat(qty.toFixed(2))
+
+/**
+ * One shopping-list line per ingredient (7 Dec 2026): merged items with the same name but
+ * amounts that can't be added (weight and pieces: "0.5 lb" + "2") are shown together.
+ * → [{ key, name, items, amountText }] in first-seen order; amountText is null without amounts.
+ */
+export function groupSameIngredient(items) {
+  const groups = new Map()
+  for (const item of items ?? []) {
+    const key = nameKey(item.name)
+    if (!groups.has(key)) groups.set(key, { key, name: item.name, items: [] })
+    groups.get(key).items.push(item)
+  }
+  return [...groups.values()].map(g => {
+    const amounts = g.items.filter(i => i.computedQty != null).map(i => `${formatQty(i.computedQty)}${i.unit ? ` ${i.unit}` : ''}`)
+    return { ...g, amountText: amounts.length ? amounts.join(' + ') : null }
+  })
 }
