@@ -64,7 +64,9 @@ export default function SocialMapPreview() {
       <div className="flex flex-col gap-4 md:flex-row">
         <Link to="/social/map" aria-label="Open the food map"
           className="group relative block h-[220px] w-full overflow-hidden rounded-[14px] border border-border md:h-[260px] md:flex-[3]">
-          <div ref={box} className="pointer-events-none absolute inset-0" />
+          <div className="pointer-events-none absolute inset-0">
+            <div ref={box} className="h-full w-full" />
+          </div>
           <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1.5 text-sm font-semibold text-primary-text shadow group-hover:underline">
             <MapPin className="h-4 w-4" /> Open the map
           </span>
