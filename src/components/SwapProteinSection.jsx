@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
 import { SWAP_MODES } from '@/lib/proteinSwap'
 import { useRecipeSwapOptions } from '@/hooks/useRecipeSwaps'
+import SwapThinking from '@/components/SwapThinking'
 
 const segment = (active) =>
   `h-9 rounded-full px-4 text-sm font-semibold transition-colors ${
@@ -55,7 +56,11 @@ export default function SwapProteinSection({ recipe, modes, choice, onChange, in
               {direction === 'to_vegetarian' && ' Stock and other shared bases go vegetarian for the whole dish.'}
             </p>
           )}
-          {loading && <p className="text-sm text-muted-foreground" aria-live="polite">Asking Gemini for ideas… this can take up to a minute the first time.</p>}
+          {loading && (
+            <SwapThinking direction={direction} mode={choice.mode}>
+              Asking Gemini for ideas… this can take up to a minute the first time.
+            </SwapThinking>
+          )}
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}{' '}
