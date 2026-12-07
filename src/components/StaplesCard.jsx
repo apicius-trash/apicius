@@ -104,7 +104,7 @@ function StapleForm({ initial, onSave, onCancel, searchProducts }) {
             {results.map((p) => (
               <li key={p.externalId}>
                 <button type="button" onClick={() => pick(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent">
-                  <ProductThumb src={p.imageUrl} className="h-20 w-20 rounded-[10px]" />
+                  <ProductThumb src={p.imageUrl} enlargeable label={p.title} className="h-20 w-20 rounded-[10px]" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{p.title}</span>
                     <span className="block text-xs text-muted-foreground">{[p.salesUnitSize, euro(p.price)].filter(Boolean).join(' · ')}</span>

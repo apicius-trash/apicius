@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Check, Home, Loader2, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Check, Home, Loader2, Sparkles, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import IngredientMapForm from '@/components/IngredientMapForm'
@@ -44,8 +44,16 @@ export default function SuggestMappingsPanel({ preview, ingredientMappings, onCl
     if (!result.ok) { toast.error(result.message); return false }
     const message = await ingredientMappings.save(result.row)
     if (message) { toast.error(`Could not save the mapping for ${item.name}: ${message}`); return false }
-    update(item.name, { status })
+    update(item.name, { status, key: result.row.ingredient_key })
     return true
+  }
+
+  // Unmap, right next to "Mapped" / "Always at home" (7 Dec 2026): the item is open again.
+  async function unmap(item) {
+    const message = await ingredientMappings.remove(item.key)
+    if (message) { toast.error(`Could not unmap ${item.name}: ${message}`); return }
+    update(item.name, { status: 'open', key: null })
+    toast.success(`${item.name} is no longer mapped`)
   }
 
   async function acceptAllSure() {
@@ -119,7 +127,7 @@ export default function SuggestMappingsPanel({ preview, ingredientMappings, onCl
               return (
                 <li key={item.name} className={`px-4 py-3 ${noMatch ? 'bg-destructive/5' : ''}`}>
                   <div className="flex flex-wrap items-center gap-3">
-                    {p ? <ProductThumb src={p.imageUrl} className={item.status === 'open' ? 'h-20 w-20 rounded-[10px]' : 'h-10 w-10 rounded-[10px]'} />
+                    {p ? <ProductThumb src={p.imageUrl} enlargeable label={p.title} className={item.status === 'open' ? 'h-20 w-20 rounded-[10px]' : 'h-10 w-10 rounded-[10px]'} />
                       : noMatch ? <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[10px] bg-destructive/15 text-destructive"><AlertTriangle className="h-4 w-4" aria-hidden="true" /></span>
                         : <span className="w-20 shrink-0" aria-hidden="true" />}
                     <div className="min-w-0 flex-[1_1_200px]">
@@ -138,8 +146,16 @@ export default function SuggestMappingsPanel({ preview, ingredientMappings, onCl
                         </p>
                       )}
                     </div>
-                    {item.status === 'accepted' && <span className="text-sm font-semibold text-secondary">Mapped</span>}
-                    {item.status === 'athome' && <span className="text-sm font-semibold text-secondary">Always at home</span>}
+                    {(item.status === 'accepted' || item.status === 'athome') && (
+                      <span className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-secondary">{item.status === 'accepted' ? 'Mapped' : 'Always at home'}</span>
+                        {item.key && (
+                          <Button size="sm" variant="ghost" className={ghostPill} disabled={busy} onClick={() => unmap(item)} aria-label={`Unmap ${item.name}`}>
+                            <Undo2 className="h-3.5 w-3.5" /> Unmap
+                          </Button>
+                        )}
+                      </span>
+                    )}
                     {item.status === 'skipped' && <span className="text-sm text-muted-foreground">Skipped</span>}
                     {item.status === 'open' && (
                       <div className="flex flex-wrap gap-1.5">
@@ -166,7 +182,7 @@ export default function SuggestMappingsPanel({ preview, ingredientMappings, onCl
                       searchProducts={ingredientMappings.searchProducts}
                       onSave={async (row) => {
                         const message = await ingredientMappings.save(row)
-                        if (!message) update(item.name, { status: row.pantry ? 'athome' : 'accepted' })
+                        if (!message) update(item.name, { status: row.pantry ? 'athome' : 'accepted', key: row.ingredient_key })
                         return message
                       }}
                       onUndo={null}
