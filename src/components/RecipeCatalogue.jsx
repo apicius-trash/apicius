@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Trash2, RotateCcw, Loader2, RefreshCw, ShieldAlert } from 'lucide-react'
+import { FileText, Trash2, RotateCcw, Loader2, RefreshCw, ShieldAlert, ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
@@ -204,6 +204,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   // when someone else uploaded them. See inProgressIdsToCheck().
   const [reparseWatch, setReparseWatch] = useState(() => new Set())
   const [backfilling, setBackfilling] = useState(false)
+  const [redoingCover, setRedoingCover] = useState(null)
   const [viewMode, setViewModeRaw] = useState(loadViewMode)
   const [ownerFilter, setOwnerFilterRaw] = useState(loadOwnerFilter)
   const friendIds = useFriendIds()
@@ -481,6 +482,32 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   const cookStats = useCookStats(recipes.filter(r => r.status === 'ready').map(r => r.id))
   const recipesMissingCovers = recipes.filter(r => r.status === 'ready' && !r.cover_path && r.storage_path)
 
+  // Makes a cover from a PDF recipe's file and sets it (admin). Throws on failure.
+  async function makeCover(recipe) {
+    const { data: pdfBlob, error: downloadError } = await supabase.storage
+      .from('recipe-pdfs')
+      .download(recipe.storage_path)
+    if (downloadError || !pdfBlob) throw downloadError ?? new Error('download failed')
+
+    const arrayBuffer = await pdfBlob.arrayBuffer()
+    const coverBlob = await renderPdfCoverBlob(arrayBuffer)
+    if (!coverBlob) throw new Error('render failed')
+
+    // Uploaded under the *current* (admin) user's own path so this satisfies
+    // the standard "own path" storage policy — no special admin storage
+    // policy needed. Ownership of the recipe itself is unaffected.
+    const coverStoragePath = `covers/${session.user.id}/${crypto.randomUUID()}.jpg`
+    const { error: uploadError } = await supabase.storage
+      .from('recipe-pdfs')
+      .upload(coverStoragePath, coverBlob, { contentType: 'image/jpeg' })
+    if (uploadError) throw uploadError
+
+    const { error: setCoverError } = await supabase.functions.invoke('admin-set-cover', {
+      body: { recipeId: recipe.id, coverPath: coverStoragePath },
+    })
+    if (setCoverError) throw setCoverError
+  }
+
   async function handleBackfillCovers() {
     const targets = recipesMissingCovers
     if (targets.length === 0) return
@@ -492,29 +519,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
 
     for (const recipe of targets) {
       try {
-        const { data: pdfBlob, error: downloadError } = await supabase.storage
-          .from('recipe-pdfs')
-          .download(recipe.storage_path)
-        if (downloadError || !pdfBlob) throw downloadError ?? new Error('download failed')
-
-        const arrayBuffer = await pdfBlob.arrayBuffer()
-        const coverBlob = await renderPdfCoverBlob(arrayBuffer)
-        if (!coverBlob) throw new Error('render failed')
-
-        // Uploaded under the *current* (admin) user's own path so this satisfies
-        // the standard "own path" storage policy — no special admin storage
-        // policy needed. Ownership of the recipe itself is unaffected.
-        const coverStoragePath = `covers/${session.user.id}/${crypto.randomUUID()}.jpg`
-        const { error: uploadError } = await supabase.storage
-          .from('recipe-pdfs')
-          .upload(coverStoragePath, coverBlob, { contentType: 'image/jpeg' })
-        if (uploadError) throw uploadError
-
-        const { error: setCoverError } = await supabase.functions.invoke('admin-set-cover', {
-          body: { recipeId: recipe.id, coverPath: coverStoragePath },
-        })
-        if (setCoverError) throw setCoverError
-
+        await makeCover(recipe)
         succeeded++
       } catch (err) {
         console.warn(`Backfill failed for recipe ${recipe.id}:`, err)
@@ -527,6 +532,23 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
     toast.success(`Generated ${succeeded} of ${targets.length} covers.`, { id: toastId })
     setBackfilling(false)
     fetchRecipes()
+  }
+
+  // 7 Dec 2026: redo one PDF recipe's cover with the dish-photo finder (admin), e.g. a
+  // recipe whose old cover was cropped from the top of page 1.
+  async function handleRedoCover(recipe, e) {
+    e?.stopPropagation()
+    setRedoingCover(recipe.id)
+    try {
+      await makeCover(recipe)
+      toast.success('Cover updated')
+      fetchRecipes()
+    } catch (err) {
+      console.warn(`Redo cover failed for recipe ${recipe.id}:`, err)
+      toast.error("Couldn't make a new cover from this PDF.")
+    } finally {
+      setRedoingCover(null)
+    }
   }
 
   // ingredientMatches already contains only recipes matching every
@@ -808,6 +830,21 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                   <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-secondary px-2 py-1 text-xs font-semibold text-secondary-foreground">
                     {recipe.protein_source}
                   </span>
+                )}
+                {adminMode && !recipe.is_copy && recipe.storage_path && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={redoingCover === recipe.id}
+                    onClick={(e) => handleRedoCover(recipe, e)}
+                    className="absolute bottom-2 right-12 h-8 w-8 bg-card/90 shadow-sm text-muted-foreground hover:text-primary-text"
+                    title="Redo cover from the PDF (admin)"
+                    aria-label="Redo cover from the PDF (admin)"
+                  >
+                    {redoingCover === recipe.id
+                      ? <Loader2 className="h-4 w-4 animate-spin" />
+                      : <ImageIcon className="h-4 w-4" />}
+                  </Button>
                 )}
                 {adminMode && !recipe.is_copy && (
                   <Button

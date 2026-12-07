@@ -11,6 +11,7 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import { findImageRectsOnPage } from '@/lib/pdfStepImages'
 import { rankCoverCandidates } from '@/lib/pdfCoverPick'
+import { imageRgba } from '@/lib/pdfImageData'
 
 // eslint-disable-next-line import/no-unresolved
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -107,12 +108,52 @@ function cropRect(pageCanvas, rect) {
   return crop(pageCanvas, x, y, width, height)
 }
 
+// Largest side of a cover taken from a whole image; bigger photos are scaled down.
+const MAX_COVER_PX = 1400
+
+// The whole decoded image behind an on-page rectangle, drawn on a canvas — or null when
+// pdf.js can't hand it over (the caller then crops what shows on the page).
+async function wholeImage(page, objId) {
+  if (!objId) return null
+  const store = objId.startsWith('g_') ? page.commonObjs : page.objs
+  const img = await new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), 3000)
+    try {
+      store.get(objId, (value) => { clearTimeout(timer); resolve(value) })
+    } catch {
+      clearTimeout(timer)
+      resolve(null)
+    }
+  })
+  if (!img?.width || !img?.height) return null
+
+  const scale = Math.min(1, MAX_COVER_PX / Math.max(img.width, img.height))
+  const out = document.createElement('canvas')
+  out.width = Math.max(1, Math.round(img.width * scale))
+  out.height = Math.max(1, Math.round(img.height * scale))
+  const ctx = out.getContext('2d')
+
+  if (img.bitmap) {
+    ctx.drawImage(img.bitmap, 0, 0, out.width, out.height)
+    return out
+  }
+  const rgba = imageRgba(img)
+  if (!rgba) return null
+  const full = document.createElement('canvas')
+  full.width = img.width
+  full.height = img.height
+  full.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0)
+  ctx.drawImage(full, 0, 0, out.width, out.height)
+  return out
+}
+
 const toJpeg = (canvas) => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY))
 
 /**
  * Makes a cover JPEG Blob for a PDF (given as an ArrayBuffer), trying in order (7 Dec 2026):
  *   1. the dish photo printed in the PDF — the largest photo-shaped image on the first
- *      few pages (the next largest if a crop comes out blank);
+ *      few pages, taken whole even when it runs across a page break (the next largest if
+ *      it comes out blank);
  *   2. the top of page 1 (where HelloFresh puts its photo), as before;
  *   3. the whole of page 1.
  * Returns null (never throws) if rendering fails for any reason — cover generation is a
@@ -141,8 +182,11 @@ export async function renderPdfCoverBlob(arrayBuffer, { cropRatio = DEFAULT_CROP
     }
 
     for (const { page, rect } of rankCoverCandidates(rectsByPage)) {
-      const pageCanvas = rendered[page - 1]?.canvas
-      const photo = pageCanvas && cropRect(pageCanvas, rect)
+      const r = rendered[page - 1]
+      if (!r) continue
+      // The whole image first (a photo split across a page break), else what shows here.
+      // eslint-disable-next-line no-await-in-loop
+      const photo = (await wholeImage(r.page, rect.objId).catch(() => null)) ?? cropRect(r.canvas, rect)
       if (photo && !isCropSuspiciouslyBlank(photo, 0)) {
         // eslint-disable-next-line no-await-in-loop
         const blob = await toJpeg(photo)
