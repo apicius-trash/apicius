@@ -102,3 +102,31 @@ export function planDueStaples(staples, runDate) {
 
   return { due, clearSkip }
 }
+
+/**
+ * The next week a staple will be ordered after the week containing runDate (7 Dec 2026), as
+ * that week's Monday 'YYYY-MM-DD'. update: what this week's run changes on the staple
+ * (planWeek's stapleUpdates: last_added_on, covered_until, skip_next). Uses checkStaple(), so
+ * cadence, skip and stock-up cover count the same way the weekly run counts them. Null for a
+ * paused staple, an invalid date, or nothing within two years.
+ */
+export function nextDueWeek(staple, runDate, update = {}) {
+  const runMs = parseDate(runDate)
+  if (runMs == null || staple?.active === false) return null
+  const after = { ...staple, ...update }
+  if (update.skip_next === undefined && staple?.skip_next) after.skip_next = false // a skip is used up this week
+  let week = mondayOf(runMs)
+  for (let i = 0; i < 104; i++) {
+    week += 7 * DAY_MS
+    if (checkStaple(after, formatDate(week)).due) return formatDate(week)
+  }
+  return null
+}
+
+/** "every 4 weeks · next: week of 23 Nov" (next: nextDueWeek()'s Monday, or null). */
+export function nextDueText(next, cadenceWeeks) {
+  const cadence = cadenceWeeks > 1 ? `every ${cadenceWeeks} weeks` : 'every week'
+  if (!next) return cadence
+  const day = new Date(`${next}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return `${cadence} · next: week of ${day}`
+}
