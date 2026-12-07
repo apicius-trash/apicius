@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, BookOpen, Loader2, MapPin, X } from 'lucide-react'
-import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl'
-import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import { layers, namedFlavor } from '@protomaps/basemaps'
+import { KEY, MapLibreMap, NavigationControl, addPhotoLayers, mapStyle } from '@/components/foodMapView'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useGroups } from '@/hooks/useGroups'
 import { useTheme } from '@/hooks/useTheme'
@@ -21,63 +18,6 @@ import { photoRecipes } from '@/hooks/useFoodPhotos'
 // protomaps/basemaps-assets), so only Protomaps sees which areas are viewed. Places merge
 // into a number bubble when zoomed out; tapping a place lists its photos; tapping a photo
 // opens it with whose it is, the place and the date.
-
-const KEY = import.meta.env.VITE_PROTOMAPS_KEY
-
-// MapLibre 6 has no default export and loads its worker from next to its own file, which
-// doesn't exist once Vite bundles it; so the worker file is shipped as an asset of ours.
-setWorkerUrl(mapWorkerUrl)
-const PIN = '#E39B4B'          // saffron, as the app's primary colour
-const PIN_TEXT = '#2B1D12'     // espresso
-
-function mapStyle(dark) {
-  const flavor = dark ? 'dark' : 'light'
-  return {
-    version: 8,
-    glyphs: `${window.location.origin}/map-assets/fonts/{fontstack}/{range}.pbf`,
-    sprite: `${window.location.origin}/map-assets/sprites/v4/${flavor}`,
-    sources: {
-      protomaps: {
-        type: 'vector',
-        url: `https://api.protomaps.com/tiles/v4.json?key=${KEY}`,
-        attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>',
-      },
-    },
-    layers: layers('protomaps', namedFlavor(flavor), { lang: 'en' }),
-  }
-}
-
-function addPhotoLayers(map, data) {
-  map.addSource('places', {
-    type: 'geojson',
-    data,
-    cluster: true,
-    clusterRadius: 44,
-    clusterMaxZoom: 11,
-    clusterProperties: { photos: ['+', ['get', 'count']] },
-  })
-  map.addLayer({
-    id: 'clusters', type: 'circle', source: 'places', filter: ['has', 'point_count'],
-    paint: {
-      'circle-color': PIN, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2,
-      'circle-radius': ['step', ['get', 'photos'], 16, 10, 20, 50, 26],
-    },
-  })
-  map.addLayer({
-    id: 'cluster-count', type: 'symbol', source: 'places', filter: ['has', 'point_count'],
-    layout: { 'text-field': ['to-string', ['get', 'photos']], 'text-font': ['Noto Sans Medium'], 'text-size': 13 },
-    paint: { 'text-color': PIN_TEXT },
-  })
-  map.addLayer({
-    id: 'place', type: 'circle', source: 'places', filter: ['!', ['has', 'point_count']],
-    paint: { 'circle-color': PIN, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-radius': 13 },
-  })
-  map.addLayer({
-    id: 'place-count', type: 'symbol', source: 'places', filter: ['!', ['has', 'point_count']],
-    layout: { 'text-field': ['to-string', ['get', 'count']], 'text-font': ['Noto Sans Medium'], 'text-size': 12 },
-    paint: { 'text-color': PIN_TEXT },
-  })
-}
 
 // Thumbnails for the place that was tapped.
 function PlacePanel({ photos, onOpen, onClose }) {
@@ -195,6 +135,17 @@ export default function FoodMap() {
   const [open, setOpen] = useState(null)         // photo
   const box = useRef(null)
   const mapRef = useRef(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // Coming from a photo on the Social tab: open that photo once the photos are in.
+  useEffect(() => {
+    const id = location.state?.openPhotoId
+    if (!id || loading) return
+    const p = photos.find(x => x.id === id)
+    if (p) setOpen(p)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location, loading, photos, navigate])
 
   const people = useMemo(() => mapPeople(photos, me), [photos, me])
   const options = useMemo(() => mapFilterOptions(groups, people), [groups, people])

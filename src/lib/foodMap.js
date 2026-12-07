@@ -89,3 +89,27 @@ export function mapBounds(photos) {
 export function mapGestures({ touch = false } = {}) {
   return { cooperativeGestures: Boolean(touch) }
 }
+
+/** The newest photos from other people (friends and groups), for the Social tab; not mine. */
+export function newFromFriends(photos, me, limit = 3) {
+  return (photos ?? [])
+    .filter(p => hasPlace(p) && p.owner_id !== me)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .slice(0, limit)
+}
+
+/** A photo's lines in a list: the dish (else the place) as the title, then who, where and when. */
+export function latestPhotoLines(p) {
+  const title = p.dish_name || p.place_name || 'Food photo'
+  const detail = [p.owner_name, p.dish_name ? p.place_name : null, p.taken_on].filter(Boolean).join(' · ')
+  return { title, detail }
+}
+
+/** "142 photos from 9 people", counting photos with a place; '' when there are none. */
+export function mapSummaryText(photos) {
+  const list = (photos ?? []).filter(hasPlace)
+  if (!list.length) return ''
+  const people = new Set(list.map(p => p.owner_id)).size
+  return `${list.length} ${list.length === 1 ? 'photo' : 'photos'} from ${people} ${people === 1 ? 'person' : 'people'}`
+}
+
