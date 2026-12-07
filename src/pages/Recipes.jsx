@@ -53,6 +53,14 @@ export default function Recipes() {
     navigate(location.pathname, { replace: true, state: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedTab])
+  // The logo or the Recipes tab, pressed while a recipe is open (AppShell): back to the grid.
+  const askedHome = location.state?.home
+  useEffect(() => {
+    if (!askedHome) return
+    setSelectedRecipe(null); setWeekRow(null)
+    navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
   const openRecipeId = location.state?.openRecipeId
   useEffect(() => {
     if (!openRecipeId) return

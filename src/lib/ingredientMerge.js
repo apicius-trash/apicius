@@ -164,7 +164,7 @@ function asBought(ing) {
       : measured?.type === 'volume' ? (ing.quantity * measured.toBase) / ZEST_ML_PER_FRUIT
       : measured ? null
       : ing.quantity
-    return [{ ...ing, name: fruit, quantity: fruits, unit: null, zest: true }]
+    return [{ ...ing, name: fruit, quantity: fruits, unit: null, preparation: null, zest: true }]
   }
 
   if (isFreshHerb(key) && ing.quantity != null) {
@@ -266,7 +266,15 @@ export function groupSameIngredient(items) {
     groups.get(key).items.push(item)
   }
   return [...groups.values()].map(g => {
+    // Several spellings ("boneless, skinless chicken breast", "chicken breast with … spices"):
+    // show the plain ingredient name they share.
+    if (new Set(g.items.map(i => i.name.toLowerCase())).size > 1) g = { ...g, name: g.key }
     const amounts = g.items.filter(i => i.computedQty != null).map(i => `${formatQty(i.computedQty)}${i.unit ? ` ${i.unit}` : ''}`)
     return { ...g, amountText: amounts.length ? amounts.join(' + ') : null }
   })
+}
+
+/** A name as the shopping list shows it (7 Dec 2026): no stray or doubled commas, single spaces. */
+export function shoppingName(name) {
+  return cleanName(name).replace(/\s*,(\s*,)+/g, ',').replace(/\s+,/g, ',').replace(/[,\s]+$/, '').replace(/^[,\s]+/, '')
 }

@@ -12,7 +12,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { saveWeekRecipes } from '@/hooks/useWeekRecipes'
 import { useAuth } from '@/context/AuthContext'
-import { mergeIngredients, groupSameIngredient } from '@/lib/ingredientMerge'
+import { mergeIngredients, groupSameIngredient, shoppingName } from '@/lib/ingredientMerge'
 import { matchSummary } from '@/lib/ingredientMappings'
 import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 import { SWAP_MODES, swapIngredientsMap } from '@/lib/proteinSwap'
@@ -262,10 +262,11 @@ export default function ShoppingListPanel({ shoppingList }) {
       .filter(item => !isChecked(item))
       .map(item => {
         const qty = getBuyQty(item)
-        if (qty === null) return item.name
+        const name = shoppingName(item.name)
+        if (qty === null) return name
         const rounded = formatQty(qty)
-        if (item.unit) return `${item.name} (${rounded} ${item.unit})`
-        return `${item.name} (${rounded})`
+        if (item.unit) return `${name} (${rounded} ${item.unit})`
+        return `${name} (${rounded})`
       })
 
     navigator.clipboard
@@ -380,7 +381,7 @@ export default function ShoppingListPanel({ shoppingList }) {
           className="h-7 w-7 shrink-0 rounded-lg border-2 border-input hover:border-secondary transition-colors"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-base font-medium">{group.name}</span>
+          <span className="text-base font-medium">{shoppingName(group.name)}</span>
           <span className="truncate text-[13px] text-muted-foreground">for {recipes.join(', ')}</span>
         </div>
         {amount && <span className="shrink-0 text-right font-semibold text-primary-text tabular-nums">{amount}</span>}
@@ -394,7 +395,8 @@ export default function ShoppingListPanel({ shoppingList }) {
     const buyQty = getBuyQty(item)
     const checked = isChecked(item)
     const isEditing = editingKey === item.key
-    const label = `${item.name}${item.preparation ? `, ${item.preparation}` : ''}`
+    // Only what to buy: preparation notes ("rinsed and drained", "grated") stay on the recipe.
+    const label = shoppingName(item.name)
     const qtyText = item.computedQty !== null ? `${formatQty(buyQty)}${item.unit ? ` ${item.unit}` : ''}` : null
 
     if (checked) {

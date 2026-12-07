@@ -18,6 +18,10 @@ import ApiciusMark from '@/components/ApiciusMark'
 
 // The four main tabs. `short` is the phone tab-bar label, where the full
 // name doesn't fit.
+// The logo and the Recipes tab always go back to the recipe grid, even when a recipe is open
+// on the Recipes page (it is a panel there, not its own page): Recipes.jsx closes it.
+const HOME = { home: true }
+
 const TABS = [
   { to: '/recipes', label: 'Recipes', short: 'Recipes', icon: BookOpen },
   { to: '/shopping', label: 'Shopping', short: 'Shopping', icon: ShoppingBasket },
@@ -48,7 +52,7 @@ export default function AppShell() {
     <div className="h-dvh flex flex-col bg-background text-foreground">
       <header className="shrink-0 border-b border-border bg-header text-header-foreground">
         <div className="mx-auto flex max-w-[1200px] items-center gap-2 sm:gap-3 lg:gap-4 px-4 lg:px-6 py-3">
-          <Link to="/recipes" className="flex min-w-0 items-center gap-2.5 text-header-title hover:opacity-80 transition-opacity">
+          <Link to="/recipes" state={HOME} className="flex min-w-0 items-center gap-2.5 text-header-title hover:opacity-80 transition-opacity">
             <ApiciusMark className="h-[34px] w-auto shrink-0" />
             <span className="truncate font-display text-lg sm:text-[21px] font-bold">Apicius</span>
           </Link>
@@ -58,6 +62,7 @@ export default function AppShell() {
               <NavLink
                 key={to}
                 to={to}
+                state={to === '/recipes' ? HOME : undefined}
                 className={({ isActive }) =>
                   `rounded-full px-3.5 py-2.5 text-[15px] transition-colors ${
                     isActive
@@ -129,6 +134,7 @@ export default function AppShell() {
           <NavLink
             key={to}
             to={to}
+            state={to === '/recipes' ? HOME : undefined}
             className={({ isActive }) =>
               `flex flex-1 flex-col items-center justify-center gap-1 min-h-14 text-xs transition-colors ${
                 isActive ? 'text-primary-text font-semibold' : 'text-muted-foreground font-medium'

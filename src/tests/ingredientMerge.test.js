@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeIngredients, ingredientKey, groupSameIngredient } from '@/lib/ingredientMerge'
+import { mergeIngredients, ingredientKey, groupSameIngredient, shoppingName } from '@/lib/ingredientMerge'
 
 // Each recipe serves 2 and is selected at 2 servings unless a test says otherwise.
 function merge(recipes, prefs) {
@@ -407,5 +407,36 @@ describe('groupSameIngredient (one shopping-list line per ingredient, 7 Dec)', (
     const items = merge([{ id: 'a', ingredients: [ing('honey', 4, 'tsp'), ing('lemon', 2)] }])
     const groups = groupSameIngredient(items)
     expect(groups.map(g => [g.name, g.items.length, g.amountText])).toEqual([['honey', 1, '4 tsp'], ['lemon', 1, '2']])
+  })
+})
+
+// Screenshots of 7 Dec 2026: the list showed preparation notes and stray commas.
+describe('shoppingName (what the shopping list shows)', () => {
+  it('tidies stray commas and spaces', () => {
+    expect(shoppingName('lime, ')).toBe('lime')
+    expect(shoppingName('lime, , grated')).toBe('lime, grated')
+    expect(shoppingName('  canned chickpeas,  rinsed and drained ')).toBe('canned chickpeas, rinsed and drained')
+  })
+})
+
+describe('groupSameIngredient names', () => {
+  it('uses the plain ingredient name when the spellings differ', () => {
+    const items = merge([
+      { id: 'a', ingredients: [ing('boneless, skinless chicken breast', 0.5, 'lb')] },
+      { id: 'b', ingredients: [ing('chicken breast with Mediterranean spices', 2)] },
+    ])
+    expect(groupSameIngredient(items)[0].name).toBe('chicken breast')
+  })
+  it('keeps the recipe\'s wording when there is one spelling', () => {
+    const items = merge([{ id: 'a', ingredients: [ing('Garlic clove', 3), ing('garlic clove', 1, 'tsp')] }])
+    expect(groupSameIngredient(items)[0].name).toBe('Garlic clove')
+  })
+})
+
+describe('lime zest line', () => {
+  it('is called "lime", without the zest\'s preparation', () => {
+    const items = merge([{ id: 'a', ingredients: [{ name: 'lime zest', quantity: 0.67, unit: 'tsp', preparation: 'grated' }] }])
+    expect(items[0].name).toBe('lime')
+    expect(items[0].preparation).toBeNull()
   })
 })
