@@ -2,10 +2,11 @@
 //
 // POST { photoId } → { pages: [{ title, url }] (≤3), suggestionsHtml: string | null }
 //
-// Owner only, for a photo with a dish. Asks Gemini with Google Search grounding for recipe pages
+// For a photo with a dish that the caller may see (their own, a friend's or a group's: the photo
+// is read with the caller's own login, so the food_photos RLS decides; 7 Dec 2026). Asks Gemini with Google Search grounding for recipe pages
 // for the dish (name, cuisine, country; nothing about the person, the photo or its place) and
 // returns up to 3 pages as Google gave them, with Google's Search Suggestions to show alongside
-// (Gemini API terms). Nothing is stored, and the app never fetches these links: the owner opens
+// (Gemini API terms). Nothing is stored, and the app never fetches these links: the person opens
 // one and imports it by pasting its link into the existing link import. Limit: 50 searches per
 // person a day (public.use_recipe_search). Logs hold counts and timing, never the dish.
 
@@ -76,11 +77,15 @@ Deno.serve(async (req) => {
   const photoId = typeof body.photoId === 'string' && /^[0-9a-f-]{36}$/i.test(body.photoId) ? body.photoId : ''
   if (!photoId) return fail(400, 'bad_request', 'Something went wrong. Try again.')
 
-  const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
-  const { data: photo } = await db.from('food_photos')
+  // Read as the caller, not the service role: RLS returns only photos they may see.
+  const { data: photo } = await supabaseAuth.from('food_photos')
     .select('owner_id, dish_name, dish_cuisine, dish_country').eq('id', photoId).maybeSingle()
-  if (!photo || photo.owner_id !== user.id) return fail(404, 'not_found', 'That photo is no longer there.')
-  if (!photo.dish_name) return fail(422, 'no_dish', 'Pick or type the dish first.')
+  if (!photo) return fail(404, 'not_found', 'That photo is no longer there.')
+  if (!photo.dish_name) {
+    return fail(422, 'no_dish', photo.owner_id === user.id ? 'Pick or type the dish first.' : 'This photo has no dish yet.')
+  }
+
+  const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
 
   const { data: allowed, error: limitError } = await db.rpc('use_recipe_search', { p_user: user.id, p_limit: PER_USER_PER_DAY })
   if (limitError) { console.error(`find-recipes: limit failed — ${limitError.message}`); return fail(500, 'failed', 'Something went wrong. Try again.') }
