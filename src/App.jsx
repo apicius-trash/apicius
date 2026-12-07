@@ -16,6 +16,7 @@ const FoodMap = lazyPage(() => import('./pages/FoodMap'))
 const PrivacyPolicy = lazyPage(() => import('./pages/PrivacyPolicy'))
 const TermsOfUse = lazyPage(() => import('./pages/TermsOfUse'))
 const Settings = lazyPage(() => import('./pages/Settings'))
+const Review = lazyPage(() => import('./pages/Review'))
 
 export default function App() {
   useNewVersionNotice()
@@ -43,6 +44,7 @@ export default function App() {
               <Route path="/social" element={<Social />} />
               <Route path="/social/map" element={<FoodMap />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/admin/review" element={<Review />} />
             </Route>
             {/* Old address of the Recipes page (bookmarks, the installed app). */}
             <Route path="/home" element={<Navigate to="/recipes" replace />} />

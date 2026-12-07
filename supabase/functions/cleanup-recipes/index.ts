@@ -16,17 +16,22 @@ Deno.serve(async (req) => {
   const now = new Date()
   const iso = now.toISOString()
 
-  // 1. Failed job cleanup: delete storage + DB for recipes failed > 48 hours ago
+  // 1. Failed and rejected cleanup: delete storage + DB for recipes that failed or were rejected
+  // (duplicate, not a recipe, or removed by an admin: docs/adr/0017) > 48 hours ago. Flagged and
+  // held recipes wait for an admin and are never cleaned up here.
   const cutoff48h = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString()
   const { data: failedRecipes } = await supabase
     .from('recipes')
-    .select('id, storage_path, cover_path, page_images, page_photos')
-    .eq('status', 'failed')
+    .select('id, storage_path, cover_path, page_images, page_photos, recipe_step_images(storage_path)')
+    .in('status', ['failed', 'rejected'])
     .lt('processing_completed_at', cutoff48h)
 
   let cleaned = 0
   for (const recipe of failedRecipes ?? []) {
-    const paths = [recipe.storage_path, recipe.cover_path, ...(recipe.page_images ?? []), ...(recipe.page_photos ?? [])].filter(Boolean)
+    const stepPaths = (recipe.recipe_step_images ?? []).map((s: { storage_path: string }) => s.storage_path)
+    const paths = [
+      recipe.storage_path, recipe.cover_path, ...(recipe.page_images ?? []), ...(recipe.page_photos ?? []), ...stepPaths,
+    ].filter(Boolean)
     if (paths.length > 0) {
       await supabase.storage.from('recipe-pdfs').remove(paths)
     }
