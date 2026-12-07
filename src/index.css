@@ -124,3 +124,17 @@
   pointer-events: auto !important;
   z-index: 2147483647 !important;
 }
+
+/* Protein swap "thinking" dots (SwapThinking.jsx): travel left to right, fading in and out. */
+@keyframes swap-dot-travel {
+  0% { left: 0; opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { left: calc(100% - 0.5rem); opacity: 0; }
+}
+.swap-dot { animation: swap-dot-travel 1.5s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .swap-dot { animation: none; opacity: 0.6; }
+  .swap-dot:nth-child(2) { left: calc(50% - 0.25rem); }
+  .swap-dot:nth-child(3) { left: calc(100% - 0.5rem); }
+}

@@ -96,7 +96,8 @@ export function swapIngredientsMap(selections, ingredientsMap, swapsById) {
 
 /** The icon shown while Gemini looks for swaps (7 Dec 2026): 'leaf' | 'drumstick' | 'split' | null. */
 export function swapThinkingIcon(direction, mode) {
-  if (mode === 'half') return 'split'
-  if (mode !== 'all') return null
-  return direction === 'to_meat' ? 'drumstick' : 'leaf'
+  if (mode !== 'all' && mode !== 'half') return null
+  const from = direction === 'to_meat' ? 'leaf' : 'drumstick'
+  if (mode === 'half') return { from, to: 'both' }
+  return { from, to: direction === 'to_meat' ? 'drumstick' : 'leaf' }
 }
