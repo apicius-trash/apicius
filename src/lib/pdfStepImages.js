@@ -108,6 +108,9 @@ export function findImageRectsOnPage(operatorList, viewport) {
       const vxs = viewportCorners.map(c => c[0])
       const vys = viewportCorners.map(c => c[1])
       rects.push({
+        // pdf.js's id for the decoded image (paintImageXObject only), so pdfCover.js can
+        // take the whole image rather than the part that shows on this page.
+        objId: fn === pdfjsLib.OPS.paintImageXObject && typeof argsArray[i][0] === 'string' ? argsArray[i][0] : null,
         x0: Math.min(...vxs),
         y0: Math.min(...vys),
         x1: Math.max(...vxs),
