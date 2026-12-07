@@ -173,15 +173,16 @@ describe('swapIngredientsMap', () => {
   })
 })
 
-// 7 Dec 2026: an animation while Gemini looks for swaps.
+// 7 Dec 2026: an animation while Gemini looks for swaps — the old protein on the left,
+// the new one on the right, with dots travelling between them.
 describe('swapThinkingIcon', () => {
-  it('a leaf for all vegetarian, a drumstick for all with meat', () => {
-    expect(swapThinkingIcon('to_vegetarian', 'all')).toBe('leaf')
-    expect(swapThinkingIcon('to_meat', 'all')).toBe('drumstick')
+  it('drumstick to leaf for all vegetarian, leaf to drumstick for all with meat', () => {
+    expect(swapThinkingIcon('to_vegetarian', 'all')).toEqual({ from: 'drumstick', to: 'leaf' })
+    expect(swapThinkingIcon('to_meat', 'all')).toEqual({ from: 'leaf', to: 'drumstick' })
   })
-  it('half leaf, half drumstick for half & half, either way', () => {
-    expect(swapThinkingIcon('to_vegetarian', 'half')).toBe('split')
-    expect(swapThinkingIcon('to_meat', 'half')).toBe('split')
+  it('half & half ends on both, starting from the recipe\'s own protein', () => {
+    expect(swapThinkingIcon('to_vegetarian', 'half')).toEqual({ from: 'drumstick', to: 'both' })
+    expect(swapThinkingIcon('to_meat', 'half')).toEqual({ from: 'leaf', to: 'both' })
   })
   it('nothing for the original', () => {
     expect(swapThinkingIcon('to_vegetarian', 'original')).toBeNull()
