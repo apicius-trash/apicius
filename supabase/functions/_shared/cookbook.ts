@@ -1,6 +1,8 @@
 // Cookbook photos (docs/adr/0013): the pure parts shared by the app (upload screen, recipe
 // view) and parse-recipe. No network, no storage.
 
+import { cleanText, isPlainText, tidyTyped } from './recipeOutput.ts'
+
 /** Photos one cookbook recipe can have (ADR 0013 point 1). */
 export const MAX_COOKBOOK_PHOTOS = 4
 
@@ -28,12 +30,14 @@ Also add two more fields to the JSON:
 const PLACEHOLDER = /^(null|none|unknown|n\/a|-)$/i
 const PAGE = /^[0-9ivxlcdm]{1,6}([–-][0-9ivxlcdm]{1,6})?$/i
 
-const tidy = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '')
+// Typed or pasted text: invisible characters dropped silently (docs/adr/0016).
+const tidy = (v: unknown): string => (typeof v === 'string' ? tidyTyped(v) : '')
 
 /** The book and page Gemini read, cleaned: { title, page }, each null when missing or not sensible. */
 export function cleanCookbookSource(raw: unknown): { title: string | null; page: string | null } {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
-  const title = tidy(r.cookbook_title)
+  // Gemini reads the title off the photos, so it is cleaned like all recipe text (docs/adr/0016).
+  const title = cleanText(r.cookbook_title) ?? ''
   const pageRaw = typeof r.cookbook_page === 'number' && Number.isInteger(r.cookbook_page) && r.cookbook_page > 0
     ? String(r.cookbook_page)
     : tidy(r.cookbook_page)
@@ -64,6 +68,7 @@ export function checkCookbookSourceEdit(title: unknown, page: unknown):
   const t = tidy(title)
   const p = tidy(page)
   if (t.length > 120) return { ok: false, message: 'Keep the book title under 120 characters.' }
+  if (!isPlainText(t)) return { ok: false, message: 'Remove links and code from the book title.' }
   if (p && (p.length > 10 || !PAGE.test(p))) return { ok: false, message: 'Use a page number, like 189 or 42–43.' }
   return { ok: true, title: t || null, page: p || null }
 }

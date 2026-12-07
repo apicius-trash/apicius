@@ -62,6 +62,21 @@ describe('checkSwapOptions', () => {
     expect(o.steps_half).toHaveLength(2)
   })
 
+  it('removes links, markup and hidden characters from every text (ADR 0016)', () => {
+    const [o] = checkSwapOptions({ options: [option({
+      title: '<b>Tofu</b> instead of chicken https://spam.example',
+      summary: 'Silken tofu‮ soaks up the broth. www.spam.example',
+      changes: [{ kind: 'portion', replaces: ['Chicken thighs'], add: { name: 'Firm tofu <script>alert(1)</script>', canonical_name: 'tofu', quantity: 300, unit: 'g', preparation: '<i>cubed</i>' } }],
+      steps_all: ['Simmer the stock. javascript:alert(1)', 'https://spam.example'],
+      steps_half: ['<b>Simmer</b> the stock.'],
+    })] }, NAMES)
+    expect(o.title).toBe('Tofu instead of chicken')
+    expect(o.summary).toBe('Silken tofu soaks up the broth.')
+    expect(o.changes[0].add).toMatchObject({ name: 'Firm tofu', preparation: 'cubed' })
+    expect(o.steps_all).toEqual(['Simmer the stock.'])
+    expect(o.steps_half).toEqual(['Simmer the stock.'])
+  })
+
   it('drops a change that names an ingredient the recipe does not have', () => {
     const [o] = checkSwapOptions({ options: [option({ changes: [...option().changes, { kind: 'portion', replaces: ['Beef'], add: { name: 'Seitan' } }] })] }, NAMES)
     expect(o.changes).toHaveLength(2)

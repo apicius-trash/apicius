@@ -2,6 +2,8 @@
 // its thumbnail, without Google Search grounding; the owner picks one or types their own.
 // Pure: used by the suggest-dish Edge Function and the app.
 
+import { cleanText, isPlainText, tidyTyped } from './recipeOutput.ts'
+
 export const MAX_DISH_SUGGESTIONS = 3
 const MAX_NAME = 80
 const MAX_CUISINE = 40
@@ -25,8 +27,10 @@ export function dishPrompt(place: string | null | undefined): string {
 
 export type Dish = { name: string; cuisine: string | null; country: string | null; confidence: number | null }
 
-const tidy = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '')
-const capped = (v: unknown, max: number): string | null => { const t = tidy(v); return t && t.length <= max ? t : null }
+// Typed or pasted text: invisible characters dropped silently (docs/adr/0016).
+const tidy = (v: unknown): string => (typeof v === 'string' ? tidyTyped(v) : '')
+// Gemini's words, shown to everyone who may see the photo: cleaned like recipe text (docs/adr/0016).
+const capped = (v: unknown, max: number): string | null => { const t = cleanText(v); return t && t.length <= max ? t : null }
 
 /** Gemini's reply → up to 3 clean suggestions, most likely first; [] for no food or a broken reply. */
 export function checkDishSuggestions(reply: unknown): Dish[] {
@@ -61,6 +65,7 @@ export function checkDishChoice(input: { name?: unknown; cuisine?: unknown; coun
   if (name.length > MAX_NAME) return { ok: false, message: `Keep the dish name under ${MAX_NAME} characters.` }
   if (cuisine.length > MAX_CUISINE) return { ok: false, message: `Keep the cuisine under ${MAX_CUISINE} characters.` }
   if (country.length > MAX_COUNTRY) return { ok: false, message: `Keep the country under ${MAX_COUNTRY} characters.` }
+  if (![name, cuisine, country].every(isPlainText)) return { ok: false, message: 'Remove links and code from the dish.' }
   return { ok: true, name, cuisine: cuisine || null, country: country || null }
 }
 

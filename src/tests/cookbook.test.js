@@ -48,6 +48,11 @@ describe('cleanCookbookSource', () => {
   it('keeps a tidy title and page', () => {
     expect(cleanCookbookSource({ cookbook_title: '  The   Food Lab ', cookbook_page: ' 189 ' })).toEqual({ title: 'The Food Lab', page: '189' })
   })
+  it('cleans the title like other recipe text: no links, markup or hidden characters (ADR 0016)', () => {
+    expect(cleanCookbookSource({ cookbook_title: '<b>Jerusalem</b> https://spam.example‮', cookbook_page: '189' }))
+      .toEqual({ title: 'Jerusalem', page: '189' })
+    expect(cleanCookbookSource({ cookbook_title: '<script>alert(1)</script>www.spam.example', cookbook_page: null }).title).toBeNull()
+  })
   it('takes a page number given as a number, or a page range', () => {
     expect(cleanCookbookSource({ cookbook_title: 'Jerusalem', cookbook_page: 42 }).page).toBe('42')
     expect(cleanCookbookSource({ cookbook_title: 'Jerusalem', cookbook_page: '42–43' }).page).toBe('42–43')
@@ -84,6 +89,14 @@ describe('cookbookSourceLabel', () => {
 describe('checkCookbookSourceEdit', () => {
   it('tidies what was typed', () => {
     expect(checkCookbookSourceEdit('  Salt  Fat Acid Heat ', ' 212 ')).toEqual({ ok: true, title: 'Salt Fat Acid Heat', page: '212' })
+  })
+  it('refuses a typed title with links or code (ADR 0016)', () => {
+    for (const title of ['Jerusalem www.spam.example', '<b>Jerusalem</b>']) {
+      expect(checkCookbookSourceEdit(title, '189')).toEqual({ ok: false, message: 'Remove links and code from the book title.' })
+    }
+  })
+  it('accepts a pasted title, silently dropping characters nobody can see', () => {
+    expect(checkCookbookSourceEdit('Jerusalem‮ Cookbook​', '﻿189')).toEqual({ ok: true, title: 'Jerusalem Cookbook', page: '189' })
   })
   it('lets either be left empty to clear it', () => {
     expect(checkCookbookSourceEdit('', '')).toEqual({ ok: true, title: null, page: null })
