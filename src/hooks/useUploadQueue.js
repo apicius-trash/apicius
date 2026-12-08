@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
-import { computeContentHash } from '@/lib/pdfUtils'
+import { computeContentHash, hasPdfHeader } from '@/lib/pdfUtils'
 import { renderPdfCoverBlob } from '@/lib/pdfCover'
 import { extractStepImageBlobs } from '@/lib/pdfStepImages'
 
@@ -24,11 +24,8 @@ async function validateAndPrepare(file) {
   if (!sanitizedName) return { error: 'Filename contains only unsupported characters' }
 
   const arrayBuffer = await file.arrayBuffer()
-  const bytes = new Uint8Array(arrayBuffer)
 
-  if (bytes[0] !== 0x25 || bytes[1] !== 0x50 || bytes[2] !== 0x44 || bytes[3] !== 0x46) {
-    return { error: 'Not a valid PDF file' }
-  }
+  if (!hasPdfHeader(arrayBuffer)) return { error: 'Not a valid PDF file' }
 
   const contentHash = await computeContentHash(arrayBuffer)
   return { sanitizedName, contentHash }

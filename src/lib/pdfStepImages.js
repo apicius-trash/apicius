@@ -19,6 +19,7 @@
 // actual pixels are cropped from a single render of the whole page, the
 // same way the cover thumbnail is cropped from page 1.
 import * as pdfjsLib from 'pdfjs-dist'
+import { PDFJS_SAFE_OPTIONS } from '@/lib/pdfUtils'
 
 // eslint-disable-next-line import/no-unresolved
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -155,7 +156,7 @@ function sortIntoReadingOrder(rects) {
  */
 export async function extractStepImageBlobs(arrayBuffer) {
   try {
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, wasmUrl: PDFJS_WASM_URL }).promise
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, wasmUrl: PDFJS_WASM_URL, ...PDFJS_SAFE_OPTIONS }).promise
     if (pdf.numPages < STEPS_PAGE_NUMBER) return []
 
     const page = await pdf.getPage(STEPS_PAGE_NUMBER)
