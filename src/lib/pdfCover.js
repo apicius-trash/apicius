@@ -12,6 +12,7 @@ import * as pdfjsLib from 'pdfjs-dist'
 import { findImageRectsOnPage } from '@/lib/pdfStepImages'
 import { rankCoverCandidates } from '@/lib/pdfCoverPick'
 import { imageRgba } from '@/lib/pdfImageData'
+import { PDFJS_SAFE_OPTIONS } from '@/lib/pdfUtils'
 
 // eslint-disable-next-line import/no-unresolved
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -161,7 +162,7 @@ const toJpeg = (canvas) => new Promise(resolve => canvas.toBlob(resolve, 'image/
  */
 export async function renderPdfCoverBlob(arrayBuffer, { cropRatio = DEFAULT_CROP_RATIO } = {}) {
   try {
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, wasmUrl: PDFJS_WASM_URL }).promise
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, wasmUrl: PDFJS_WASM_URL, ...PDFJS_SAFE_OPTIONS }).promise
     const pageCount = Math.min(pdf.numPages, MAX_PAGES_SEARCHED)
 
     const rendered = []
