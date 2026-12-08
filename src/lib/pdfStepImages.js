@@ -20,6 +20,7 @@
 // same way the cover thumbnail is cropped from page 1.
 import * as pdfjsLib from 'pdfjs-dist'
 import { PDFJS_SAFE_OPTIONS } from '@/lib/pdfUtils'
+import { dropHeroImages } from '@/lib/pdfStepPick'
 
 // eslint-disable-next-line import/no-unresolved
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -170,7 +171,7 @@ export async function extractStepImageBlobs(arrayBuffer) {
 
     const operatorList = await page.getOperatorList()
     const rects = findImageRectsOnPage(operatorList, viewport)
-    const ordered = sortIntoReadingOrder(rects)
+    const ordered = sortIntoReadingOrder(dropHeroImages(rects))
 
     const blobs = []
     for (const rect of ordered) {
