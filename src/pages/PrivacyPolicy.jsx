@@ -118,6 +118,12 @@ export default function PrivacyPolicy() {
               recipe until an admin decides to keep it or remove it. You can send up to 10 reports a day. Reports are
               deleted with the recipe or your account.
             </p>
+            <p className="mt-2">
+              You can report the same way someone else&apos;s food photo or public comment. We store the same things,
+              only admins can see them, and the owner is not told who reported. A reported photo or comment is hidden
+              from everyone except its owner and the admins until an admin decides to keep it or remove it. The same
+              limit of 10 reports a day covers all reports. Reports are deleted with the photo, the comment or your account.
+            </p>
           </section>
 
           <section>

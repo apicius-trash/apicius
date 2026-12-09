@@ -16,7 +16,7 @@ export function useRecipeComments(recipeId, thread) {
   const load = useCallback(async () => {
     if (!recipeId || !thread) { setComments([]); return }
     let query = supabase.from(isPublic ? 'recipe_comments' : 'recipe_group_comments')
-      .select('id, author, body, created_at').eq('recipe_id', recipeId)
+      .select(isPublic ? 'id, author, body, created_at, hidden_at' : 'id, author, body, created_at').eq('recipe_id', recipeId)
     if (!isPublic) query = query.eq('group_id', thread)
     const { data, error: loadError } = await query.order('created_at').limit(200)
     if (loadError) { setError(loadError.message); setComments([]); return }
@@ -50,5 +50,5 @@ export function useRecipeComments(recipeId, thread) {
     return null
   }, [isPublic, load])
 
-  return { comments, error, add, remove }
+  return { comments, error, add, remove, reload: load }
 }
