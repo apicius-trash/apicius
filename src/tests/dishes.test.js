@@ -19,6 +19,10 @@ describe('DISH_PROMPT', () => {
     expect(DISH_PROMPT).toMatch(/only the food/i)
     expect(DISH_PROMPT).toMatch(/people/i)
   })
+  it('asks whether the photo is acceptable, for the safety check (ADR 0017 step e)', () => {
+    expect(DISH_PROMPT).toMatch(/"content_ok"/)
+    expect(DISH_PROMPT).toMatch(/sexual|nudity/i)
+  })
 })
 
 describe('checkDishSuggestions', () => {

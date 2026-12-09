@@ -130,7 +130,7 @@ export default function PrivacyPolicy() {
               with another or your own, or remove it. When you ask for recipes for a photo&apos;s dish, only the dish
               (name, cuisine, country) is sent to Gemini, which searches Google for recipe pages; Google keeps that
               search for up to 30 days to build the results. The results are shown to you and not stored. A recipe you
-              add for a photo is linked to it, and whoever can see the photo sees that link.
+              add for a photo is linked to it, and whoever can see the photo sees that link. The same look also checks the photo for nudity, sexual content, graphic violence and hateful symbols. Until that check has passed, only you can see the photo. If it is flagged, an admin reviews it and you see &quot;Under review&quot;.
             </p>
             <p className="mt-2">
               When you open a photo that someone else took, we note that you viewed it, once, so the photo can show how
