@@ -15,6 +15,7 @@ Friends upload food photos. The app reads where each photo was taken, shows the 
 | Location: nearest city (default) or exact spot (if chosen) | Photo EXIF, or the owner's pin | Yes | Owner + chosen audience |
 | Exact GPS from the file when city-level is chosen | Photo EXIF | **No** (read in the browser only) | Nobody |
 | Date taken | Photo EXIF | Yes (date only, no time) | Owner + chosen audience |
+| Who opened a photo (since 9 Dec 2026) and how many | Viewer's browser (opening a photo in the map or on a recipe page) | Yes: viewer, photo and time; the number is kept on the photo. The owner's own opens are not recorded | The number: owner + chosen audience. Who viewed: **nobody** (no one can read it; deleted with the photo or the viewer's account) |
 | Dish: Gemini's most likely suggestion as an "AI estimate" (since 1 Dec 2026), or the uploader's choice from the top 3 (or their own name), cuisine, country | Gemini (image recognition with the place name as a hint, no search grounding) + uploader's choice | Yes (the dish; the 3 suggestions are kept, owner-only, until the uploader keeps or replaces the estimate) | Owner + chosen audience |
 | Thumbnail and the photo's place name sent for recognition | Upload; place name from the photo's city or the spot the owner chose (never coordinates) | Sent to Gemini, not stored there by us | Google (processor) |
 | Dish name sent to find recipes; up to 3 recipe pages shown | Uploader's chosen dish | Sent to Gemini with Google Search grounding; the results are shown, not stored | Google (processor) |

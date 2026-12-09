@@ -17,7 +17,7 @@ export function useFoodMap() {
   const load = useCallback(async () => {
     if (!me) return
     const { data, error: e } = await supabase.from('food_photos')
-      .select('id, owner_id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from')
+      .select('id, owner_id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count')
       .not('lat', 'is', null)
       .order('created_at', { ascending: false })
       .limit(5000)
@@ -44,4 +44,16 @@ export async function signedUrls(paths) {
   if (!paths.length) return {}
   const { data } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600)
   return Object.fromEntries((data ?? []).filter(s => s.signedUrl).map(s => [s.path, s.signedUrl]))
+}
+
+/**
+ * Records that I opened a photo (once per person; the owner's own opens are not counted, and the
+ * database refuses a photo I may not see). Never blocks or fails what the person is doing.
+ */
+export async function recordPhotoView(photoId) {
+  try {
+    await supabase.rpc('record_food_photo_view', { p_photo: photoId })
+  } catch {
+    // best effort
+  }
 }

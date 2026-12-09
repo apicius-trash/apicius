@@ -14,7 +14,7 @@ export default function PrivacyPolicy() {
         <CardHeader>
           <CardTitle className="text-2xl">Privacy Policy</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Last updated: November 2026 · See also the <Link to="/terms" className="underline">Terms of use</Link>
+            Last updated: December 2026 · See also the <Link to="/terms" className="underline">Terms of use</Link>
           </p>
         </CardHeader>
         <CardContent className="space-y-6 text-sm text-foreground leading-relaxed">
@@ -131,6 +131,12 @@ export default function PrivacyPolicy() {
               (name, cuisine, country) is sent to Gemini, which searches Google for recipe pages; Google keeps that
               search for up to 30 days to build the results. The results are shown to you and not stored. A recipe you
               add for a photo is linked to it, and whoever can see the photo sees that link.
+            </p>
+            <p className="mt-2">
+              When you open a photo that someone else took, we note that you viewed it, once, so the photo can show how
+              many people have viewed it (for example &quot;Viewed by 3 people&quot;). Everyone who can see the photo sees
+              that number. Nobody, not even the photo&apos;s owner, can see who the people are. Your own views of your
+              own photos are not counted. These notes are deleted with the photo or your account.
             </p>
             <p className="mt-2">
               The place is the nearest city unless you choose an exact spot (for example a restaurant). To find the

@@ -1,6 +1,6 @@
 // Food map, phase F2 (docs/adr/0012): which photos show, and how they become map points.
 import { describe, it, expect } from 'vitest'
-import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures, newFromFriends, latestPhotoLines, mapSummaryText } from '@/lib/foodMap'
+import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures, newFromFriends, latestPhotoLines, mapSummaryText, viewCountText, shouldRecordView } from '@/lib/foodMap'
 
 const me = 'u-me'
 const photo = (id, owner, lat, lon, extra = {}) => ({ id, owner_id: owner, lat, lon, place_name: `P${lat},${lon}`, visibility: 'friends', group_id: null, created_at: `2026-11-${10 + Number(id.slice(1))}T00:00:00Z`, ...extra })
@@ -152,5 +152,32 @@ describe('mapSummaryText', () => {
   it('nothing for nothing', () => {
     expect(mapSummaryText([])).toBe('')
     expect(mapSummaryText(null)).toBe('')
+  })
+})
+
+describe('viewCountText', () => {
+  it('says how many people viewed the photo', () => {
+    expect(viewCountText(3)).toBe('Viewed by 3 people')
+  })
+  it('singular for one', () => {
+    expect(viewCountText(1)).toBe('Viewed by 1 person')
+  })
+  it('nothing for none, or when the count is not known', () => {
+    expect(viewCountText(0)).toBe('')
+    expect(viewCountText(null)).toBe('')
+    expect(viewCountText(undefined)).toBe('')
+  })
+})
+
+describe('shouldRecordView', () => {
+  it('records a view of someone else\'s photo', () => {
+    expect(shouldRecordView({ id: 'p2', owner_id: 'u-ann' }, me)).toBe(true)
+  })
+  it('does not record the owner opening their own photo', () => {
+    expect(shouldRecordView({ id: 'p1', owner_id: me }, me)).toBe(false)
+  })
+  it('does not record without a photo or without knowing who I am', () => {
+    expect(shouldRecordView(null, me)).toBe(false)
+    expect(shouldRecordView({ id: 'p2', owner_id: 'u-ann' }, null)).toBe(false)
   })
 })

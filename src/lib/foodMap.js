@@ -113,3 +113,14 @@ export function mapSummaryText(photos) {
   return `${list.length} ${list.length === 1 ? 'photo' : 'photos'} from ${people} ${people === 1 ? 'person' : 'people'}`
 }
 
+
+/** "Viewed by 3 people" for a photo's view count; '' for none or an unknown count. */
+export function viewCountText(count) {
+  if (!Number.isFinite(count) || count < 1) return ''
+  return `Viewed by ${count} ${count === 1 ? 'person' : 'people'}`
+}
+
+/** Whether opening this photo should record a view: someone else's photo, and I am known. */
+export function shouldRecordView(photo, me) {
+  return Boolean(photo && me && photo.owner_id !== me)
+}
