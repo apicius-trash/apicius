@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   moderationVerdict, blockedVerdict, safetySettings, cleanReviewNote, REVIEW_NOTE_MAX, photoVerdict,
+  IMAGE_CHECK_PROMPT, batchImages, combineVerdicts, imageAction,
 } from '../../supabase/functions/_shared/moderation.ts'
 
 describe('moderationVerdict', () => {
@@ -111,5 +112,53 @@ describe('photoVerdict', () => {
 
   it('never passes a photo just because the reply is missing the field', () => {
     expect(photoVerdict({ dishes: [{ name: 'Soup' }] }, null)).toBe('unclear')
+  })
+})
+
+// Images fetched from a recipe site (ADR 0017 step e, part 3): the cover and step photos of one
+// import go to Gemini together before they are kept.
+describe('IMAGE_CHECK_PROMPT', () => {
+  it('asks only whether the images are acceptable, as JSON', () => {
+    expect(IMAGE_CHECK_PROMPT).toMatch(/"content_ok"/)
+    expect(IMAGE_CHECK_PROMPT).toMatch(/nudity|sexual/i)
+    expect(IMAGE_CHECK_PROMPT).toMatch(/JSON/)
+  })
+})
+
+describe('batchImages', () => {
+  it('groups images in order so no call is over the size or count limit', () => {
+    expect(batchImages([5, 5, 5], 10, 10)).toEqual([[0, 1], [2]])
+    expect(batchImages([1, 1, 1, 1, 1], 100, 2)).toEqual([[0, 1], [2, 3], [4]])
+  })
+
+  it('sends an image bigger than the limit on its own', () => {
+    expect(batchImages([3, 50, 3], 10, 10)).toEqual([[0], [1], [2]])
+  })
+
+  it('returns nothing for no images', () => {
+    expect(batchImages([], 10, 10)).toEqual([])
+  })
+})
+
+describe('combineVerdicts', () => {
+  it('is flagged if any batch was flagged, even when another was unclear', () => {
+    expect(combineVerdicts(['ok', 'flagged', 'unclear'])).toBe('flagged')
+  })
+
+  it('is unclear if any batch was unclear and none was flagged', () => {
+    expect(combineVerdicts(['ok', 'unclear'])).toBe('unclear')
+  })
+
+  it('is ok only when every batch was ok, or there was nothing to check', () => {
+    expect(combineVerdicts(['ok', 'ok'])).toBe('ok')
+    expect(combineVerdicts([])).toBe('ok')
+  })
+})
+
+describe('imageAction', () => {
+  it('keeps checked images, flags the recipe for flagged ones, and discards unchecked ones', () => {
+    expect(imageAction('ok')).toBe('keep')
+    expect(imageAction('flagged')).toBe('flag')
+    expect(imageAction('unclear')).toBe('discard')
   })
 })

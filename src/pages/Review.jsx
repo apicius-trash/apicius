@@ -25,7 +25,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 
 function ReviewItem({ recipe, uploader, busy, onOpen, onDecide }) {
   const held = recipe.status === 'held'
-  const canOpen = recipe.storage_path || recipe.page_photos?.length > 0
+  const canOpen = recipe.storage_path || recipe.page_photos?.length > 0 || recipe.cover_path || recipe.page_images?.length > 0
   const when = recipe.processing_completed_at ? dateFormat.format(new Date(recipe.processing_completed_at)) : null
   return (
     <Card>
@@ -87,7 +87,7 @@ function ReviewList() {
     setLoading(true)
     const { data, error } = await supabase
       .from('recipes')
-      .select('id, filename, status, uploaded_by, storage_path, page_photos, source_url, processing_completed_at')
+      .select('id, filename, status, uploaded_by, storage_path, page_photos, cover_path, page_images, source_url, processing_completed_at')
       .in('status', ['flagged', 'held'])
     if (error) {
       toast.error(`Could not load the review list: ${error.message}`)
@@ -109,7 +109,10 @@ function ReviewList() {
 
   // Opens the PDF, or each cookbook page photo, in a new tab.
   async function handleOpen(recipe) {
-    const paths = recipe.storage_path ? [recipe.storage_path] : (recipe.page_photos ?? [])
+    // A PDF, or cookbook photos, or (a link import whose images were flagged) its cover and page photos.
+    const paths = recipe.storage_path ? [recipe.storage_path]
+      : recipe.page_photos?.length ? recipe.page_photos
+        : [recipe.cover_path, ...(recipe.page_images ?? [])].filter(Boolean)
     // Opened before the await, so the browser doesn't block them as pop-ups.
     const tabs = paths.map(() => window.open('about:blank', '_blank'))
     const { data, error } = await supabase.storage.from('recipe-pdfs').createSignedUrls(paths, 60)

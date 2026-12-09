@@ -3,7 +3,10 @@ import { extractRecipeData, helloFreshStepImages, linkFilename, pagePhotos, page
 import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
-import { blockedVerdict, moderationVerdict, safetySettings } from '../_shared/moderation.ts'
+import {
+  IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings,
+  type PhotoVerdict,
+} from '../_shared/moderation.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -195,6 +198,40 @@ function readGeminiReply(result: any): { text: string; why: string; parts: numbe
     .trim()
   const why = candidate?.finishReason ?? result?.promptFeedback?.blockReason ?? 'unknown'
   return { text, why, parts: parts.length }
+}
+
+// The images fetched from a recipe site are sent to Gemini together, a few calls at most, before
+// they are kept (docs/adr/0017 step e, part 3). A call that fails or gives no clear answer is 'unclear'.
+const IMAGE_CHECK_MAX_BYTES = 12 * 1024 * 1024
+const IMAGE_CHECK_MAX_IMAGES = 8
+const IMAGE_CHECK_BUDGET_MS = 40_000
+
+async function checkFetchedImages(
+  images: { bytes: Uint8Array; type: string }[],
+  log: (msg: string) => void,
+): Promise<PhotoVerdict> {
+  const verdicts: PhotoVerdict[] = []
+  for (const batch of batchImages(images.map((i) => i.bytes.length), IMAGE_CHECK_MAX_BYTES, IMAGE_CHECK_MAX_IMAGES)) {
+    try {
+      const res = await callGemini({
+        safetySettings: safetySettings(false),
+        contents: [{ parts: [
+          ...batch.map((i) => ({ inline_data: { mime_type: images[i].type, data: uint8ToBase64(images[i].bytes) } })),
+          { text: IMAGE_CHECK_PROMPT },
+        ] }],
+        generationConfig: { response_mime_type: 'application/json' },
+      }, log, { budgetMs: IMAGE_CHECK_BUDGET_MS })
+      if (!res.ok) { await res.body?.cancel(); verdicts.push('unclear'); continue }
+      const reply = readGeminiReply(await res.json())
+      let parsed: unknown = null
+      if (reply.text) { try { parsed = JSON.parse(jsonPart(reply.text)) } catch { parsed = null } }
+      verdicts.push(photoVerdict(parsed, reply.why))
+    } catch (err) {
+      log(`image check failed: ${(err as Error).message}`)
+      verdicts.push('unclear')
+    }
+  }
+  return combineVerdicts(verdicts)
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -663,6 +700,8 @@ Deno.serve(async (req) => {
 
     // A link recipe's cover: the page's main photo, stored once like a PDF's cover.
     let coverPath: string | null = null
+    // Everything fetched from the site, kept in memory for the safety check below.
+    const fetchedImages: { path: string; bytes: Uint8Array; type: string }[] = []
     if (imageRaw && pageUrl) {
       try {
         const img = await safeFetch(new URL(imageRaw, pageUrl).href, {
@@ -671,7 +710,7 @@ Deno.serve(async (req) => {
         const path = `covers/${claimed.uploaded_by ?? 'unknown'}/${crypto.randomUUID()}.${IMAGE_TYPES[img.type]}`
         const { error: coverError } = await supabase.storage.from('recipe-pdfs').upload(path, img.bytes, { contentType: img.type })
         if (coverError) log(`cover not stored: ${coverError.message}`)
-        else coverPath = path
+        else { coverPath = path; fetchedImages.push({ path, bytes: img.bytes, type: img.type }) }
       } catch (err) {
         let host = '?'
         try { const u = new URL(imageRaw, pageUrl); host = `${u.hostname}${u.pathname.slice(0, 120)}` } catch { /* keep ? */ }
@@ -692,6 +731,7 @@ Deno.serve(async (req) => {
           const path = `steps/${claimed.uploaded_by ?? 'unknown'}/${crypto.randomUUID()}.${IMAGE_TYPES[img.type]}`
           const { error } = await supabase.storage.from('recipe-pdfs').upload(path, img.bytes, { contentType: img.type })
           if (error) { log(`photo not stored: ${error.message}`); return null }
+          fetchedImages.push({ path, bytes: img.bytes, type: img.type })
           return path
         } catch (err) {
           log(`photo not stored: ${err instanceof LinkError ? err.code : (err as Error).message}`)
@@ -728,6 +768,24 @@ Deno.serve(async (req) => {
       log(`link photos stored: ${linkPhotos.stepRows.length} step, ${pagePaths.length} page`)
     }
 
+    // The images fetched from the site are checked before they are kept (docs/adr/0017 step e,
+    // part 3). Flagged: the recipe goes to an admin, images kept and readable by admins only.
+    // Unclear: nothing unchecked is kept (a Reparse can fetch the images again; photos from an
+    // earlier parse stay).
+    let imagesFlagged = false
+    if (!checksWaived && fetchedImages.length > 0) {
+      const imageVerdict = await checkFetchedImages(fetchedImages, log)
+      const action = imageAction(imageVerdict)
+      log(`link images check: ${imageVerdict} (${fetchedImages.length} images)`)
+      if (action === 'discard') {
+        await supabase.storage.from('recipe-pdfs').remove(fetchedImages.map((f) => f.path))
+        coverPath = null
+        linkPhotos = null
+      } else if (action === 'flag') {
+        imagesFlagged = true
+      }
+    }
+
     // Cookbook photos: the book and page Gemini read, unless the uploader already set them.
     const cookbook = isCookbook ? cleanCookbookSource(rawReply) : null
     console.log(`[${executionId}] updating recipe to ready`)
@@ -751,7 +809,8 @@ Deno.serve(async (req) => {
       ...(coverPath ? { cover_path: coverPath } : {}),
       ...(linkPhotos ? { page_images: linkPhotos.pagePaths } : {}),
       ...(cookbook ? { cookbook_title: claimed.cookbook_title ?? cookbook.title, cookbook_page: claimed.cookbook_page ?? cookbook.page } : {}),
-      status: 'ready',
+      status: imagesFlagged ? 'flagged' : 'ready',
+      ...(imagesFlagged ? { rejection_reason: 'unsafe_content' } : {}),
       processing_completed_at: new Date().toISOString(),
     }).eq('id', recipeId)
 
