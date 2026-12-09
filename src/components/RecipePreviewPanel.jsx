@@ -9,6 +9,7 @@ import { canOpenOriginalPdf } from '@/lib/recipeAccess'
 import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
+import ReportRecipe from '@/components/ReportRecipe'
 import SharePanel from '@/components/SharePanel'
 import RecipeEditSheet, { updateNutrition } from '@/components/RecipeEditSheet'
 import SwapProteinSection from '@/components/SwapProteinSection'
@@ -626,6 +627,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
                 {uploader && <FriendButton userId={recipe.uploaded_by} />}
               </div>
             )}
+            <ReportRecipe recipe={recipe} onReported={onClose} />
             {(cooked || householdCooked) && (
               <p className="text-[15px] text-muted-foreground">
                 {[cooked, householdCooked].filter(Boolean).join(' · ')}
