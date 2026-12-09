@@ -10,6 +10,7 @@ import { addPhotoArgs, cellKey, foodPhotoErrorMessage, foodPhotoPaths, lookupCel
 import { addFoodPhoto, getFoodPhotoDefault, photoIdsWithSuggestions, placeSearch, suggestDishesInBackground, useFoodPhotos } from '@/hooks/useFoodPhotos'
 import { photosNeedingDishes } from '@/lib/foodDishes'
 import { photoCheckText } from '@/lib/foodMap'
+import { dropSelected, dropWithoutPlace, groupByDay, placeForSelected, toggleIds } from '@/lib/photoBatch'
 import FoodPhotoEditSheet from '@/components/FoodPhotoEditSheet'
 import BulkUploadHelp from '@/components/BulkUploadHelp'
 import PlacePicker, { Attribution } from '@/components/PlacePicker'
@@ -41,7 +42,7 @@ function Preview({ url, className = 'h-14 w-14' }) {
 
 // One photo without a place in the review list. The preview is 96 px; while a place is being
 // added it shows full width (up to 320 px tall) so you can see which photo you're pinning.
-function NoPlaceRow({ item, onSetPlace, onRemove }) {
+function NoPlaceRow({ item, onSetPlace, onRemove, selected, onToggle }) {
   const [picking, setPicking] = useState(false)
   const [big, setBig] = useState(false)
   // The photo shows full width while it is opened (tap the thumbnail) or getting a place.
@@ -49,6 +50,7 @@ function NoPlaceRow({ item, onSetPlace, onRemove }) {
   return (
     <li className="space-y-2 py-2">
       <div className="flex items-center gap-3">
+        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${item.name}`} className="h-4 w-4 shrink-0 accent-primary" />
         {!open && (
           <button type="button" onClick={() => setBig(true)} aria-label={`Show ${item.name} larger`} className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring">
             <Preview url={item.previewUrl} className="h-24 w-24" />
@@ -140,6 +142,9 @@ export default function FoodPhotosCard({ groups = [] }) {
   const [batch, setBatch] = useState(null) // { items, unreadable, overLimit, visibility }
   // Dish suggestions for photos added before F3 (or whose suggestion failed): ids still to do.
   const [suggested, setSuggested] = useState(null) // Set of photo ids with saved suggestions
+  const [selected, setSelected] = useState(() => new Set()) // ids chosen in the review list
+  const [pickingForSelected, setPickingForSelected] = useState(false)
+  const [confirmingSkip, setConfirmingSkip] = useState(false)
   const [dishProgress, setDishProgress] = useState(null) // { done, total } while suggesting
 
   const groupNames = useMemo(() => Object.fromEntries(groups.map(g => [g.id, g.name])), [groups])
@@ -149,6 +154,7 @@ export default function FoodPhotosCard({ groups = [] }) {
   const previews = useRef([])
   const freePreviews = () => { previews.current.forEach(u => URL.revokeObjectURL(u)); previews.current = [] }
   useEffect(() => freePreviews, [])
+  useEffect(() => { if (!batch) { setSelected(new Set()); setPickingForSelected(false); setConfirmingSkip(false) } }, [batch])
   useEffect(() => { if (me && !dishProgress) photoIdsWithSuggestions().then(setSuggested) }, [me, photos, dishProgress])
   const needDishes = suggested ? photosNeedingDishes(photos, suggested) : []
 
@@ -223,6 +229,17 @@ export default function FoodPhotosCard({ groups = [] }) {
   }
   function placeForAllWithout(place) {
     setBatch(b => ({ ...b, items: b.items.map(i => (!i.fromPhoto && !i.place ? { ...i, place } : i)) }))
+  }
+
+  // Choosing several photos without a place (the logic is in src/lib/photoBatch.js).
+  function placeForChosen(place) {
+    setBatch(b => ({ ...b, items: placeForSelected(b.items, selected, place) }))
+    setSelected(new Set()); setPickingForSelected(false)
+  }
+  function leaveOut(next) {
+    if (!next.length) { cancel(); return }
+    setBatch(b => ({ ...b, items: next }))
+    setSelected(new Set()); setPickingForSelected(false); setConfirmingSkip(false)
   }
 
   function cancel() { setBatch(null); setStep('idle'); freePreviews() }
@@ -337,15 +354,58 @@ export default function FoodPhotosCard({ groups = [] }) {
               <div className="space-y-2">
                 <p className="text-sm font-semibold">Without a place · {withoutPlace.length}</p>
                 <p className="text-[13px] text-muted-foreground">Add a place to put a photo on the map, or add it without one; you can add a place later.</p>
+                <p className="text-[13px] text-muted-foreground">Photos saved from Google Photos or sent through WhatsApp often lose their location. You can add it here.</p>
                 {withoutPlace.length > 1 && (
                   <details className="text-sm">
                     <summary className="cursor-pointer font-semibold text-primary-text">Same place for all of them</summary>
                     <div className="mt-2"><PlacePicker autoFocus={false} onPick={placeForAllWithout} /></div>
                   </details>
                 )}
-                <ul className="divide-y divide-border">
-                  {withoutPlace.map(item => <NoPlaceRow key={item.id} item={item} onSetPlace={(p) => setPlace(item.id, p)} onRemove={() => removeFromBatch(item.id)} />)}
-                </ul>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+                  <label className="inline-flex items-center gap-2 font-semibold">
+                    <input type="checkbox" className="h-4 w-4 accent-primary" checked={withoutPlace.every(i => selected.has(i.id))}
+                      onChange={() => setSelected(toggleIds(selected, withoutPlace.map(i => i.id)))} />
+                    Select all
+                  </label>
+                  {withoutPlace.some(i => !i.place) && (confirmingSkip ? (
+                    <span className="inline-flex items-center gap-2">
+                      Leave out {plural(withoutPlace.filter(i => !i.place).length, 'photo')} without a place?
+                      <Button type="button" size="sm" variant="destructive" className="h-7 rounded-full px-3" onClick={() => leaveOut(dropWithoutPlace(batch.items))}>Yes</Button>
+                      <Button type="button" size="sm" variant="secondary" className="h-7 rounded-full px-3" onClick={() => setConfirmingSkip(false)}>No</Button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmingSkip(true)} className="font-semibold text-muted-foreground underline underline-offset-2 hover:text-destructive">
+                      Don&apos;t add any without a place
+                    </button>
+                  ))}
+                </div>
+                {selected.size > 0 && (
+                  <div className="space-y-2 rounded-[14px] bg-muted p-3">
+                    <p className="text-[13px] font-semibold">{selected.size} selected</p>
+                    <div className="flex flex-wrap gap-3 text-[13px]">
+                      <button type="button" onClick={() => setPickingForSelected(v => !v)} className="font-semibold text-primary-text underline underline-offset-2">Add a place to selected</button>
+                      <button type="button" onClick={() => leaveOut(dropSelected(batch.items, selected))} className="font-semibold text-muted-foreground underline underline-offset-2 hover:text-destructive">Don&apos;t add selected</button>
+                      <button type="button" onClick={() => setSelected(new Set())} className="font-semibold text-muted-foreground underline underline-offset-2">Clear</button>
+                    </div>
+                    {pickingForSelected && <PlacePicker autoFocus={false} onPick={placeForChosen} onCancel={() => setPickingForSelected(false)} />}
+                  </div>
+                )}
+                {groupByDay(withoutPlace).map(group => (
+                  <div key={group.key}>
+                    <label className="flex items-center gap-2 pt-2 text-[13px] font-semibold">
+                      <input type="checkbox" className="h-4 w-4 accent-primary" checked={group.items.every(i => selected.has(i.id))}
+                        onChange={() => setSelected(toggleIds(selected, group.items.map(i => i.id)))} />
+                      {group.label} · {plural(group.items.length, 'photo')}
+                    </label>
+                    <ul className="divide-y divide-border">
+                      {group.items.map(item => (
+                        <NoPlaceRow key={item.id} item={item} selected={selected.has(item.id)}
+                          onToggle={() => setSelected(toggleIds(selected, [item.id]))}
+                          onSetPlace={(p) => setPlace(item.id, p)} onRemove={() => removeFromBatch(item.id)} />
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
             )}
 
