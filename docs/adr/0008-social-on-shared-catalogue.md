@@ -30,3 +30,5 @@ The Social tab was planned as "share recipes with friends and groups". The desig
 - **Private recipes, visible to the uploader's household and the people they share with** (as in the mock-up). Rejected for now: it changes every recipe's access rules, breaks the cross-user duplicate check, and needs a migration for all existing recipes, for little gain in a small invite-only app.
 - **Admin-only invites.** Rejected: the people using the app are the ones who know who to invite.
 - **2026-12-04.** Friend requests can also be sent from a recipe: a button next to the uploader calls `request_friend_user(user id)` (migration 20261204000003), which uses the same rules as `request_friend(email)` (shared in `private.request_friend_between`); `friendship_with(user id)` gives the button's state. Emails stay hidden.
+
+- **2026-12-09.** Originals are no longer opened by everyone: the uploaded PDF can be opened only by its uploader and admins (ADR 0017, step (d)). A share, like the catalogue, shows the extracted recipe, cover and step pictures, not the original PDF.

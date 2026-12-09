@@ -111,7 +111,7 @@ export default function SharePanel({ recipe, onClose }) {
           </div>
           <p className="text-[13px] text-muted-foreground">
             {tooMany ? `That's ${recipients.length} people; one share can reach ${SHARE_RECIPIENTS_MAX}. ` : ''}
-            They see the recipe and its PDF, never your shopping list or AH order.
+            They see the recipe, never your shopping list or AH order.
           </p>
           <div className="flex gap-2">
             <Button onClick={send} disabled={busy || recipients.length === 0 || tooMany || !noteCheck.ok} className="h-11 rounded-full px-5 font-semibold">

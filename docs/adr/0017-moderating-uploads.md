@@ -54,7 +54,7 @@ Two layers, because neither is enough alone: **automatic checks at upload** catc
 ## Decisions on the open questions (2026-12-07)
 
 1. **What counts as a recipe**: ingredients and steps for something to eat or drink (drinks, sauces and baby food included); meal plans are not.
-2. **Who may open the original PDF**: not decided yet; needed before step (d). Page pictures were felt to be messy to build. The alternative under consideration: everyone but the uploader and admins sees only the extracted recipe (with its cover and step pictures).
+2. **Who may open the original PDF** (decided 2026-12-09): only the uploader and admins. Everyone else sees the extracted recipe with its cover and step pictures. Enforced by a storage read policy on `recipes/<uid>/…` (migration 20261209000002) and by the app hiding the PDF tab (`canOpenOriginalPdf` in `src/lib/recipeAccess.js`). Covers, step pictures and cookbook page photos stay readable by signed-in users unless the file is under review.
 3. **How many reports hide an item**: one report hides it until an admin decides.
 4. **Illegal content**: still needs legal advice. Meanwhile unsafe content is never deleted automatically (rule 3a): an admin decides, and can hold an upload so it is kept out of sight while it is reported.
 5. **Who reviews**: admins (`user_roles.is_admin`), with an email to admins on each new report (step f).
