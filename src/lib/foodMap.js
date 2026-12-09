@@ -128,6 +128,7 @@ export function shouldRecordView(photo, me) {
 /** What the owner is told about a photo that others can't see yet (ADR 0017 step e); '' once checked. */
 export function photoCheckText(photo) {
   if (photo?.check_status === 'pending') return 'Checking this photo. Only you can see it until then.'
+  if (photo?.check_status === 'removed') return 'Removed: it broke the terms of use.'
   if (photo?.check_status === 'held') return 'Under review. Only you and the admins can see it.'
   return ''
 }

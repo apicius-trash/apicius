@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
-import { reviewQueue, uploadKind } from '@/lib/uploadReview'
+import { photoReviewQueue, reviewQueue, uploadKind } from '@/lib/uploadReview'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
 // Admins only (docs/adr/0017-moderating-uploads.md): the uploads Gemini flagged, and those an
@@ -174,6 +174,119 @@ function ReviewList() {
   )
 }
 
+const PHOTO_CONFIRM = {
+  approve: 'Approve this photo? It becomes visible to the people the owner shared it with.',
+  remove: 'Remove this photo? Its files are deleted now and the owner is told it broke the terms of use.',
+}
+const PHOTO_DONE = { approve: 'Photo approved.', remove: 'Photo removed.' }
+
+// Food photos Gemini flagged (ADR 0017 step e). A held photo is kept untouched until an admin
+// decides: Approve shows it, Remove deletes its files. The owner sees "Under review" meanwhile.
+function PhotoReviewList() {
+  const [rows, setRows] = useState([])
+  const [names, setNames] = useState({})
+  const [urls, setUrls] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(null)
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('food_photos')
+      .select('id, owner_id, photo_path, thumb_path, created_at, check_status')
+      .eq('check_status', 'held')
+    if (error) {
+      toast.error(`Could not load the held photos: ${error.message}`)
+      setLoading(false)
+      return
+    }
+    const held = photoReviewQueue(data)
+    setRows(held)
+    if (held.length > 0) {
+      const { data: signed } = await supabase.storage.from('food-photos').createSignedUrls(held.map(r => r.thumb_path), 600)
+      setUrls(Object.fromEntries((signed ?? []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])))
+      const ids = [...new Set(held.map(r => r.owner_id))]
+      const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids)
+      setNames(Object.fromEntries((profiles ?? []).map(pr => [pr.id, pr.display_name])))
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  async function open(photo) {
+    // Opened before the await, so the browser doesn't block it as a pop-up.
+    const tab = window.open('about:blank', '_blank')
+    const { data, error } = await supabase.storage.from('food-photos').createSignedUrl(photo.photo_path, 60)
+    if (!tab) return
+    if (error || !data?.signedUrl) { tab.close(); toast.error('Could not open the photo.'); return }
+    tab.opener = null
+    tab.location.href = data.signedUrl
+  }
+
+  async function decide(photo, decision) {
+    if (!window.confirm(PHOTO_CONFIRM[decision])) return
+    let note = null
+    if (decision === 'remove') {
+      const typed = window.prompt('Note for the audit log (optional, for example "reported to Offlimits"):', '')
+      if (typed === null) return
+      note = cleanReviewNote(typed) || null
+    }
+    setBusy(photo.id)
+    const toastId = toast.loading('Saving decision…')
+    try {
+      const { data: files, error } = await supabase.rpc('review_food_photo', { p_photo: photo.id, p_decision: decision, p_note: note })
+      if (error) throw error
+      if (decision === 'remove' && files?.length > 0) {
+        const { error: storageError } = await supabase.storage.from('food-photos').remove(files)
+        if (storageError) console.warn('removed photo files not all deleted', storageError.message)
+      }
+      setRows(prev => prev.filter(r => r.id !== photo.id))
+      toast.success(PHOTO_DONE[decision], { id: toastId })
+    } catch (err) {
+      toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
+      // Another admin may have decided first: show the list as it is now.
+      load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (loading) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No held photos.</p>
+  return (
+    <div className="flex flex-col gap-4">
+      {rows.map(photo => (
+        <Card key={photo.id}>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              {urls[photo.thumb_path]
+                ? <img src={urls[photo.thumb_path]} alt="Held food photo" className="h-28 w-28 shrink-0 rounded-lg object-cover" />
+                : <ShieldAlert className="h-5 w-5 shrink-0 mt-0.5 text-destructive" aria-hidden="true" />}
+              <p className="text-sm text-muted-foreground">
+                Flagged · {names[photo.owner_id] ?? 'Unknown uploader'} · {dateFormat.format(new Date(photo.created_at))}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" className="rounded-full" disabled={busy === photo.id} onClick={() => open(photo)}>
+                <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                Open
+              </Button>
+              <Button variant="outline" size="sm" className="rounded-full" disabled={busy === photo.id} onClick={() => decide(photo, 'approve')}>
+                {busy === photo.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+                Approve
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === photo.id} onClick={() => decide(photo, 'remove')}>
+                <Trash2 className="h-3.5 w-3.5 mr-1" />
+                Remove
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
 export default function Review() {
   const { isAdmin } = useAuth()
   // The admin flag is loaded before the signed-in pages render, so this doesn't bounce an admin.
@@ -193,6 +306,14 @@ export default function Review() {
         </p>
       </div>
       <ReviewList />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Food photos</h2>
+        <p className="text-sm text-muted-foreground">
+          Photos Gemini flagged. They are kept as they are, and only their owner and admins can see them, until you decide.
+          Approve shows the photo; Remove deletes its files.
+        </p>
+      </div>
+      <PhotoReviewList />
     </div>
   )
 }
