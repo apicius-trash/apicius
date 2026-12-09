@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { AiBadge } from '@/components/DishSection'
-import { signedUrls } from '@/hooks/useFoodMap'
+import { recordPhotoView, signedUrls } from '@/hooks/useFoodMap'
+import { useAuth } from '@/context/AuthContext'
 import { useRecipePhotos } from '@/hooks/useRecipePhotos'
 import { dishDetail } from '@/lib/foodDishes'
 import { recipePhotoCaption, recipePhotosLabel, recipePhotoTitle } from '@/lib/recipePhotos'
+import { shouldRecordView, viewCountText } from '@/lib/foodMap'
 
 // Food map photos of this dish, under the recipe's cover (7 Dec 2026). Tap one to see it
 // full size with whose it is, where and when. Hidden when there are none I may see.
@@ -35,7 +37,13 @@ export default function RecipePhotoStrip({ recipeId }) {
 }
 
 function PhotoSheet({ photo, onClose }) {
+  const { session } = useAuth()
+  const me = session?.user?.id
   const [url, setUrl] = useState(null)
+  // Opening someone's photo counts as one view by me (the database ignores repeats).
+  useEffect(() => {
+    if (shouldRecordView(photo, me)) recordPhotoView(photo.id)
+  }, [photo?.id, me]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setUrl(null)
     if (!photo) return undefined
@@ -60,6 +68,7 @@ function PhotoSheet({ photo, onClose }) {
                   {photo.dish_from === 'ai' && <AiBadge />}
                 </p>
               )}
+              {viewCountText(photo.view_count) && <p className="text-[13px] text-muted-foreground">{viewCountText(photo.view_count)}</p>}
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />
                 : <div className="flex h-64 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}

@@ -5,8 +5,8 @@ import { KEY, MapLibreMap, NavigationControl, addPhotoLayers, mapStyle } from '@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useGroups } from '@/hooks/useGroups'
 import { useTheme } from '@/hooks/useTheme'
-import { signedUrls, useFoodMap } from '@/hooks/useFoodMap'
-import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints, mapGestures } from '@/lib/foodMap'
+import { recordPhotoView, signedUrls, useFoodMap } from '@/hooks/useFoodMap'
+import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints, mapGestures, shouldRecordView, viewCountText } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
 import DishSection, { AiBadge } from '@/components/DishSection'
 import FindRecipesSection from '@/components/FindRecipesSection'
@@ -58,8 +58,12 @@ function PlacePanel({ photos, onOpen, onClose }) {
 
 // mine: the photo is the viewer's own; then the sheet has the same Dish (Keep / Replace) and
 // Recipes sections as the photo sheet on the Social tab, and onChanged reloads the map.
-function PhotoSheet({ photo, onClose, mine = false, onChanged }) {
+function PhotoSheet({ photo, onClose, mine = false, onChanged, me }) {
   const navigate = useNavigate()
+  // Opening someone's photo counts as one view by me (the database ignores repeats).
+  useEffect(() => {
+    if (shouldRecordView(photo, me)) recordPhotoView(photo.id)
+  }, [photo?.id, me]) // eslint-disable-line react-hooks/exhaustive-deps
   const [url, setUrl] = useState(null)
   const [recipes, setRecipes] = useState([]) // linked recipes I may see (F4)
   useEffect(() => {
@@ -81,6 +85,7 @@ function PhotoSheet({ photo, onClose, mine = false, onChanged }) {
               <SheetTitle>{photo.owner_name === 'You' ? 'Your photo' : `${photo.owner_name}'s photo`}</SheetTitle>
               <SheetDescription>
                 {photo.place_name}{photo.precision === 'exact' ? '' : ' (city)'}{photo.taken_on ? ` · ${photo.taken_on}` : ''}
+                {viewCountText(photo.view_count) && <span className="block">{viewCountText(photo.view_count)}</span>}
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-3 px-4 pb-6">
@@ -227,6 +232,7 @@ export default function FoodMap() {
       <PhotoSheet
         photo={open && (photos.find(p => p.id === open.id) ?? open)}
         mine={open?.owner_id === me}
+        me={me}
         onChanged={reload}
         onClose={() => setOpen(null)}
       />
