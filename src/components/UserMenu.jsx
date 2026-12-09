@@ -35,7 +35,12 @@ export default function UserMenu() {
       .from('recipes')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'flagged')
-    if (!error) setFlaggedCount(count ?? 0)
+    // Held food photos wait here too (ADR 0017 step e).
+    const { count: photoCount, error: photoError } = await supabase
+      .from('food_photos')
+      .select('id', { count: 'exact', head: true })
+      .eq('check_status', 'held')
+    if (!error) setFlaggedCount((count ?? 0) + (photoError ? 0 : photoCount ?? 0))
   }, [isAdmin])
   useEffect(() => {
     if (!isAdmin) { setFlaggedCount(0); return }

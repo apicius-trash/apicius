@@ -1,6 +1,6 @@
 // The admin review page for flagged uploads (docs/adr/0017): what it lists, in what order.
 import { describe, it, expect } from 'vitest'
-import { reviewQueue, uploadKind } from '@/lib/uploadReview'
+import { reviewQueue, uploadKind, photoReviewQueue } from '@/lib/uploadReview'
 
 const row = (id, status, completed, extra = {}) => ({ id, status, processing_completed_at: completed, ...extra })
 
@@ -40,5 +40,28 @@ describe('uploadKind', () => {
     expect(uploadKind({ page_photos: ['pages/u/r/1.jpg'] })).toBe('1 cookbook photo')
     expect(uploadKind({ source_url: 'https://example.com/soup', page_photos: [] })).toBe('Link')
     expect(uploadKind({})).toBe('Upload')
+  })
+})
+
+// Held food photos (ADR 0017 step e, part 2): listed oldest first so none waits at the bottom.
+describe('photoReviewQueue', () => {
+  const photo = (id, check_status, created_at) => ({ id, check_status, created_at })
+
+  it('lists only held photos, oldest first', () => {
+    const rows = [
+      photo('new', 'held', '2026-12-09T10:00:00Z'),
+      photo('fine', 'ok', '2026-12-01T10:00:00Z'),
+      photo('old', 'held', '2026-12-05T10:00:00Z'),
+      photo('waiting', 'pending', '2026-12-02T10:00:00Z'),
+      photo('gone', 'removed', '2026-12-03T10:00:00Z'),
+    ]
+    expect(photoReviewQueue(rows).map(r => r.id)).toEqual(['old', 'new'])
+  })
+
+  it('does not change the list it was given, and copes with none', () => {
+    const rows = [photo('b', 'held', '2026-12-09T00:00:00Z'), photo('a', 'held', '2026-12-01T00:00:00Z')]
+    photoReviewQueue(rows)
+    expect(rows.map(r => r.id)).toEqual(['b', 'a'])
+    expect(photoReviewQueue(null)).toEqual([])
   })
 })

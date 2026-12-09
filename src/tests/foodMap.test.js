@@ -194,6 +194,10 @@ describe('photoCheckText', () => {
     expect(photoCheckText({ check_status: 'pending' })).toBe('Checking this photo. Only you can see it until then.')
   })
 
+  it('says Removed for a photo an admin removed', () => {
+    expect(photoCheckText({ check_status: 'removed' })).toBe('Removed: it broke the terms of use.')
+  })
+
   it('says Under review for a held photo', () => {
     expect(photoCheckText({ check_status: 'held' })).toBe('Under review. Only you and the admins can see it.')
   })

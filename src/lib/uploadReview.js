@@ -19,3 +19,12 @@ export function uploadKind(recipe) {
   if (recipe.source_url) return 'Link'
   return 'Upload'
 }
+
+// Held food photos (step e, part 2): the photos Gemini flagged, oldest first so none waits at the
+// bottom. Anything else (a photo just approved or removed) drops off the list.
+export function photoReviewQueue(rows) {
+  const time = r => (r.created_at ? Date.parse(r.created_at) : Infinity)
+  return (rows ?? [])
+    .filter(r => r.check_status === 'held')
+    .sort((a, b) => (time(a) === time(b) ? 0 : time(a) - time(b)))
+}
