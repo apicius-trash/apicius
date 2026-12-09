@@ -5,6 +5,7 @@ import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
 import { canAddCover, coverPhotoPath } from '@/lib/recipeCover'
 import { copyLabel, withOriginalFiles } from '@/lib/recipeEdit'
+import { canOpenOriginalPdf } from '@/lib/recipeAccess'
 import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
@@ -509,6 +510,9 @@ export default function RecipePreviewPanel(props) {
 
 function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null, onEdited }) {
   const [tab, setTab] = useState('instructions')
+  const { session: viewSession, isAdmin: viewerIsAdmin } = useAuth()
+  // The original PDF is for its uploader and admins only (ADR 0017); others see the extracted recipe.
+  const canSeePdf = canOpenOriginalPdf(recipe, viewSession?.user?.id, viewerIsAdmin)
   const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
   const pickChoice = useMemo(
     () => (pick?.swap_id ? { mode: pick.swap_mode, swapId: pick.swap_id } : { mode: 'original', swapId: null }),
@@ -692,7 +696,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
             <button role="tab" type="button" aria-selected={tab === 'instructions'} className={segment(tab === 'instructions')} onClick={() => setTab('instructions')}>
               Instructions
             </button>
-            {recipe.storage_path && (
+            {canSeePdf && (
               <button role="tab" type="button" aria-selected={tab === 'pdf'} className={segment(tab === 'pdf')} onClick={() => setTab('pdf')}>
                 Original PDF
               </button>
@@ -716,7 +720,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
               Original page on {sourceHost} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           )}
-          {tab === 'pdf' && recipe.storage_path ? <PdfView recipe={recipe} />
+          {tab === 'pdf' && canSeePdf ? <PdfView recipe={recipe} />
             : tab === 'pages' && recipe.page_photos?.length > 0 ? <CookbookPagesView paths={recipe.page_photos} />
               : <InstructionsView recipe={recipe} swap={activeSwap} pick={pick} onServings={handleServings} inList={inList} />}
           <RecipeComments recipe={recipe} />

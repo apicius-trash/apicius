@@ -32,8 +32,9 @@ export default function TermsOfUse() {
           <section>
             <h2 className="font-semibold text-base mb-2">Who sees what you add</h2>
             <p>
-              The recipe catalogue is shared: every recipe you add, with its PDF, cover, cookbook page photos and
-              comments, can be seen by everyone who uses the app. Food photos are seen only by the people you choose
+              The recipe catalogue is shared: every recipe you add, with its cover, step and cookbook page photos and
+              comments, can be seen by everyone who uses the app. The original PDF can be opened only by you and the
+              app's admins. Food photos are seen only by the people you choose
               (friends, a group, or only you). Your shopping list, staples and Albert Heijn link belong to your
               household.
             </p>

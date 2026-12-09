@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="font-semibold text-base mb-2">Recipes you upload</h2>
             <p>
-              Recipe PDFs you upload are stored on Supabase and shared with the other members of the app. To read a
+              Recipe PDFs you upload are stored on Supabase. The recipe, its cover and step pictures are shared with the other members of the app; the original PDF can be opened only by you and the app's admins. To read a
               recipe (its name, ingredients, steps and nutrition), the PDF is sent to Google's Gemini API. Where a card
               doesn't print nutrition values, Gemini estimates them from the ingredients; estimates are marked as such.
             </p>
@@ -51,14 +51,14 @@ export default function PrivacyPolicy() {
             <p className="mt-2">
               You can also add a recipe from up to 4 photos of cookbook pages. Your browser shrinks them and removes
               everything stored inside the files (such as where and when they were taken) before uploading. The photos
-              are stored with the recipe and, like PDFs, the other members of the app can see them; they are sent to
+              are stored with the recipe and, like the cover, the other members of the app can see them; they are sent to
               Google&apos;s Gemini API to read the recipe and, if printed, the book&apos;s title and page.
             </p>
             <p className="mt-2">
               You can edit a recipe&apos;s name, ingredients and times. On a recipe you added, your edit can replace it
               for everyone. On anyone else&apos;s recipe, your edit is saved as your own copy, stored with your name; only
               you and the people in your household see it, unless you share it with friends. A copy keeps showing the
-              original&apos;s PDF or photos while the original exists.
+              original&apos;s cover and photos while the original exists.
             </p>
           </section>
 
@@ -93,7 +93,7 @@ export default function PrivacyPolicy() {
               you become friends. You can also ask someone who already uses the app to be your friend, and remove a
               friend at any time. Other people using the app can find you by your name to send you a friend request;
               you can turn this off in Settings (Privacy), and they can then only add you by your email. Friends can share a recipe with you, with a short note; a share includes only the
-              recipe and its PDF, never your shopping list, staples or Albert Heijn data. Shares are deleted when the
+              recipe, never your shopping list, staples or Albert Heijn data. Shares are deleted when the
               sender or recipient deletes them or their account.
             </p>
             <p className="mt-2">
