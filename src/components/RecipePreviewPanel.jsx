@@ -510,9 +510,9 @@ export default function RecipePreviewPanel(props) {
 
 function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick = null, onSetSwap, onAddWithSwap, onSetServings, note = null, onEdited }) {
   const [tab, setTab] = useState('instructions')
-  const { session: viewSession, isAdmin: viewerIsAdmin } = useAuth()
+  const { session: viewSession, adminMode: viewerAdminMode } = useAuth()
   // The original PDF is for its uploader and admins only (ADR 0017); others see the extracted recipe.
-  const canSeePdf = canOpenOriginalPdf(recipe, viewSession?.user?.id, viewerIsAdmin)
+  const canSeePdf = canOpenOriginalPdf(recipe, viewSession?.user?.id, viewerAdminMode)
   const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
   const pickChoice = useMemo(
     () => (pick?.swap_id ? { mode: pick.swap_mode, swapId: pick.swap_id } : { mode: 'original', swapId: null }),
