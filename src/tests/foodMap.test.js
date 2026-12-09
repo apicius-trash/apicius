@@ -1,6 +1,6 @@
 // Food map, phase F2 (docs/adr/0012): which photos show, and how they become map points.
 import { describe, it, expect } from 'vitest'
-import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures, newFromFriends, latestPhotoLines, mapSummaryText, viewCountText, shouldRecordView } from '@/lib/foodMap'
+import { mapFilterOptions, filterMapPhotos, placePoints, photosAt, mapBounds, placeKey, mapPeople, mapGestures, newFromFriends, latestPhotoLines, mapSummaryText, viewCountText, shouldRecordView, photoCheckText, photosToCheck } from '@/lib/foodMap'
 
 const me = 'u-me'
 const photo = (id, owner, lat, lon, extra = {}) => ({ id, owner_id: owner, lat, lon, place_name: `P${lat},${lon}`, visibility: 'friends', group_id: null, created_at: `2026-11-${10 + Number(id.slice(1))}T00:00:00Z`, ...extra })
@@ -179,5 +179,40 @@ describe('shouldRecordView', () => {
   it('does not record without a photo or without knowing who I am', () => {
     expect(shouldRecordView(null, me)).toBe(false)
     expect(shouldRecordView({ id: 'p2', owner_id: 'u-ann' }, null)).toBe(false)
+  })
+})
+
+// Moderation (e), ADR 0017: a food photo shows to others only once checked. The owner sees its state.
+describe('photoCheckText', () => {
+  it('says nothing for a checked photo or one with no state', () => {
+    expect(photoCheckText({ check_status: 'ok' })).toBe('')
+    expect(photoCheckText({})).toBe('')
+    expect(photoCheckText(null)).toBe('')
+  })
+
+  it('says Checking for a photo waiting for its check', () => {
+    expect(photoCheckText({ check_status: 'pending' })).toBe('Checking this photo. Only you can see it until then.')
+  })
+
+  it('says Under review for a held photo', () => {
+    expect(photoCheckText({ check_status: 'held' })).toBe('Under review. Only you and the admins can see it.')
+  })
+})
+
+describe('photosToCheck', () => {
+  it('lists my own photos waiting for their check, oldest first', () => {
+    const list = [
+      { id: 'a', owner_id: me, check_status: 'pending', created_at: '2026-12-02T00:00:00Z' },
+      { id: 'b', owner_id: me, check_status: 'ok', created_at: '2026-12-01T00:00:00Z' },
+      { id: 'c', owner_id: me, check_status: 'pending', created_at: '2026-12-01T00:00:00Z' },
+      { id: 'd', owner_id: me, check_status: 'held', created_at: '2026-12-01T00:00:00Z' },
+      { id: 'e', owner_id: 'u-ann', check_status: 'pending', created_at: '2026-12-01T00:00:00Z' },
+    ]
+    expect(photosToCheck(list, me)).toEqual(['c', 'a'])
+  })
+
+  it('returns nothing without a list or without knowing me', () => {
+    expect(photosToCheck(null, me)).toEqual([])
+    expect(photosToCheck([{ id: 'a', owner_id: me, check_status: 'pending' }], null)).toEqual([])
   })
 })

@@ -3,7 +3,7 @@
 // an upload is a recipe and whether its content is acceptable, in the call it already makes.
 import { describe, it, expect } from 'vitest'
 import {
-  moderationVerdict, blockedVerdict, safetySettings, cleanReviewNote, REVIEW_NOTE_MAX,
+  moderationVerdict, blockedVerdict, safetySettings, cleanReviewNote, REVIEW_NOTE_MAX, photoVerdict,
 } from '../../supabase/functions/_shared/moderation.ts'
 
 describe('moderationVerdict', () => {
@@ -79,5 +79,37 @@ describe('cleanReviewNote', () => {
 
   it('cuts a long note to REVIEW_NOTE_MAX characters', () => {
     expect(cleanReviewNote('a'.repeat(REVIEW_NOTE_MAX + 50))).toHaveLength(REVIEW_NOTE_MAX)
+  })
+})
+
+// Food photos (ADR 0017 step e): suggest-dish asks Gemini about the photo too. A photo is shown to
+// others only on 'ok'; 'flagged' is held for an admin; 'unclear' stays hidden and is retried.
+describe('photoVerdict', () => {
+  it('passes a photo Gemini calls acceptable', () => {
+    expect(photoVerdict({ content_ok: true, dishes: [] }, null)).toBe('ok')
+    expect(photoVerdict({ content_ok: 'true' }, null)).toBe('ok')
+  })
+
+  it('flags a photo Gemini calls unacceptable', () => {
+    expect(photoVerdict({ content_ok: false }, null)).toBe('flagged')
+    expect(photoVerdict({ content_ok: ' False ' }, null)).toBe('flagged')
+  })
+
+  it('flags a photo whose reply Gemini withheld for its content', () => {
+    expect(photoVerdict(null, 'SAFETY')).toBe('flagged')
+    expect(photoVerdict(null, 'IMAGE_SAFETY')).toBe('flagged')
+    expect(photoVerdict({ content_ok: true }, 'PROHIBITED_CONTENT')).toBe('flagged')
+  })
+
+  it('is unclear when there is no answer or it does not say', () => {
+    expect(photoVerdict(null, null)).toBe('unclear')
+    expect(photoVerdict(null, 'MAX_TOKENS')).toBe('unclear')
+    expect(photoVerdict({}, null)).toBe('unclear')
+    expect(photoVerdict({ content_ok: 'maybe' }, null)).toBe('unclear')
+    expect(photoVerdict('true', null)).toBe('unclear')
+  })
+
+  it('never passes a photo just because the reply is missing the field', () => {
+    expect(photoVerdict({ dishes: [{ name: 'Soup' }] }, null)).toBe('unclear')
   })
 })

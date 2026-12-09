@@ -124,3 +124,19 @@ export function viewCountText(count) {
 export function shouldRecordView(photo, me) {
   return Boolean(photo && me && photo.owner_id !== me)
 }
+
+/** What the owner is told about a photo that others can't see yet (ADR 0017 step e); '' once checked. */
+export function photoCheckText(photo) {
+  if (photo?.check_status === 'pending') return 'Checking this photo. Only you can see it until then.'
+  if (photo?.check_status === 'held') return 'Under review. Only you and the admins can see it.'
+  return ''
+}
+
+/** Ids of my own photos still waiting for their check, oldest first: the app asks again for these. */
+export function photosToCheck(photos, me) {
+  if (!Array.isArray(photos) || !me) return []
+  return photos
+    .filter(p => p.owner_id === me && p.check_status === 'pending')
+    .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))
+    .map(p => p.id)
+}

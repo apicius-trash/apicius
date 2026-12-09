@@ -9,6 +9,7 @@ import { readPhotoBatch, shrinkPhoto } from '@/lib/photoShrink'
 import { addPhotoArgs, cellKey, foodPhotoErrorMessage, foodPhotoPaths, lookupCells, visibilityLabel } from '@/lib/foodPhotoUpload'
 import { addFoodPhoto, getFoodPhotoDefault, photoIdsWithSuggestions, placeSearch, suggestDishesInBackground, useFoodPhotos } from '@/hooks/useFoodPhotos'
 import { photosNeedingDishes } from '@/lib/foodDishes'
+import { photoCheckText } from '@/lib/foodMap'
 import FoodPhotoEditSheet from '@/components/FoodPhotoEditSheet'
 import BulkUploadHelp from '@/components/BulkUploadHelp'
 import PlacePicker, { Attribution } from '@/components/PlacePicker'
@@ -109,7 +110,7 @@ function PhotoTile({ photo, groupName, onOpen, onDelete }) {
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setConfirming(false)} className="h-8 rounded-full px-3">No</Button>
             </div>
           </div>
-        ) : (
+        ) : photo.check_status === 'held' ? null : (
           <button type="button" onClick={() => setConfirming(true)} aria-label="Delete photo" className="absolute right-1 top-1 rounded-full bg-black/55 p-1.5 text-white hover:bg-black/75">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -122,6 +123,7 @@ function PhotoTile({ photo, groupName, onOpen, onDelete }) {
         </p>
       )}
       <p className={photo.dish_name ? 'truncate text-[11px] text-muted-foreground' : 'truncate text-[12px] font-medium'}>{photo.place_name ?? 'No place'}</p>
+      {photoCheckText(photo) && <p className="text-[11px] font-medium text-primary-text">{photoCheckText(photo)}</p>}
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
         <Icon className="h-3 w-3" aria-hidden="true" />{visibilityLabel(photo.visibility, groupName)}{photo.taken_on ? ` · ${photo.taken_on}` : ''}
       </p>

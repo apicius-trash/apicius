@@ -6,6 +6,7 @@
 //                           null when the reply passes or doesn't say (the other checks decide).
 // blockedVerdict(why)       'unsafe_content' when Gemini withheld its reply for its content, else null.
 // safetySettings(waived)    Gemini's safety settings; waived after an admin approved the upload.
+// photoVerdict(reply, why) 'ok', 'flagged' or 'unclear' for a food photo (ADR 0017 step e).
 // cleanReviewNote(raw)      an admin's note on a decision: plain text, at most REVIEW_NOTE_MAX.
 
 import { cleanText } from './recipeOutput.ts'
@@ -51,6 +52,18 @@ export function blockedVerdict(why: string): Verdict | null {
 export function safetySettings(waived: boolean) {
   const threshold = waived ? 'BLOCK_NONE' : 'BLOCK_MEDIUM_AND_ABOVE'
   return SAFETY_CATEGORIES.map((category) => ({ category, threshold }))
+}
+
+export type PhotoVerdict = 'ok' | 'flagged' | 'unclear'
+
+// A food photo is shown to others only on 'ok'. 'flagged' (Gemini withheld its reply, or says the
+// content is not acceptable) is held for an admin. Anything else, including a missing answer or a
+// missing content_ok, is 'unclear': the photo stays hidden and the check runs again later.
+export function photoVerdict(raw: unknown, why: string | null): PhotoVerdict {
+  if (why && BLOCKED.has(why)) return 'flagged'
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'unclear'
+  const ok = flag((raw as Record<string, unknown>).content_ok)
+  return ok === true ? 'ok' : ok === false ? 'flagged' : 'unclear'
 }
 
 export function cleanReviewNote(raw: unknown): string {

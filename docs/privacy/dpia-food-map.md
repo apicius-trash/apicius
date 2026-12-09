@@ -29,6 +29,7 @@ Data subjects: users who upload; friends and group members who view. Possibly pe
 
 - The map is the feature; a location per photo is necessary. City level is enough for "food around the world", so it is the default; exact spots only by choice.
 - Exact GPS is not kept when it isn't needed (read in the browser, discarded).
+- The same Gemini call also checks the photo for explicit or hateful content (ADR 0017 step (e)); the photo is hidden from others until it passes and a flagged photo is held for an admin (readable by its owner and admins only).
 - Only a thumbnail and the place name already on the photo go to Gemini (never coordinates); only the dish is asked for. An automatic dish is labelled "AI estimate" and the owner can keep, replace or remove it.
 - Lawful basis: contract (providing the feature the user turns on and uses). Each photo is added deliberately; nothing is collected in the background.
 - Retention: until the owner deletes the photo or their account. No copies in logs.

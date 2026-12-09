@@ -13,6 +13,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { checkDishSuggestions, dishPrompt, type Dish } from '../_shared/dishes.ts'
+import { blockedVerdict, photoVerdict, safetySettings } from '../_shared/moderation.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -51,9 +52,12 @@ function jsonPart(text: string): string {
   return start >= 0 && end > start ? text.slice(start, end + 1) : text
 }
 
-// Gemini's parsed JSON reply, or null when every model failed.
-async function askGemini(imageBase64: string, prompt: string): Promise<unknown | null> {
-  if (!GEMINI_API_KEY) return null
+// Gemini's parsed JSON reply (null when every model failed) and, when Gemini withheld its reply for
+// its content, the reason (ADR 0017 step e: that photo is held for an admin).
+type Asked = { reply: unknown | null; why: string | null }
+
+async function askGemini(imageBase64: string, prompt: string): Promise<Asked> {
+  if (!GEMINI_API_KEY) return { reply: null, why: null }
   for (const model of MODELS) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model.id}:generateContent?key=${GEMINI_API_KEY}`, {
@@ -65,6 +69,7 @@ async function askGemini(imageBase64: string, prompt: string): Promise<unknown |
             { inline_data: { mime_type: 'image/jpeg', data: imageBase64 } },
             { text: prompt },
           ] }],
+          safetySettings: safetySettings(false),
           generationConfig: { response_mime_type: 'application/json', temperature: 0.2, thinkingConfig: { thinkingLevel: model.thinkingLevel } },
         }),
       })
@@ -72,18 +77,20 @@ async function askGemini(imageBase64: string, prompt: string): Promise<unknown |
         await res.body?.cancel()
         console.warn(`suggest-dish: Gemini ${model.id} status ${res.status}`)
         if (res.status >= 500 || res.status === 429) continue
-        return null
+        return { reply: null, why: null }
       }
       const data = await res.json()
+      const why = data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason ?? null
+      if (typeof why === 'string' && blockedVerdict(why)) return { reply: null, why }
       const text = (data?.candidates?.[0]?.content?.parts ?? [])
         .filter((p: { text?: unknown; thought?: boolean }) => typeof p?.text === 'string' && !p.thought)
         .map((p: { text: string }) => p.text).join('')
-      try { return JSON.parse(jsonPart(text)) } catch { console.warn(`suggest-dish: ${model.id} gave invalid JSON`); continue }
+      try { return { reply: JSON.parse(jsonPart(text)), why: null } } catch { console.warn(`suggest-dish: ${model.id} gave invalid JSON`); continue }
     } catch (err) {
       console.warn(`suggest-dish: Gemini ${model.id} failed (${(err as Error)?.name})`)
     }
   }
-  return null
+  return { reply: null, why: null }
 }
 
 // Automatic tag (1 Dec 2026): the most likely suggestion becomes the photo's dish, as an AI
@@ -119,13 +126,14 @@ Deno.serve(async (req) => {
 
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
   const { data: photo } = await db.from('food_photos')
-    .select('id, owner_id, thumb_path, place_name, dish_name, dish_from').eq('id', photoId).maybeSingle()
+    .select('id, owner_id, thumb_path, place_name, dish_name, dish_from, check_status').eq('id', photoId).maybeSingle()
   if (!photo || photo.owner_id !== user.id) return fail(404, 'not_found', 'That photo is no longer there.')
 
   if (body.again !== true) {
     const { data: saved } = await db.from('food_photo_dish_suggestions')
       .select('suggestions').eq('photo_id', photoId).maybeSingle()
-    if (saved) {
+    // A photo still waiting for its check is looked at again, whatever was saved.
+    if (saved && photo.check_status !== 'pending') {
       await autoTag(db, photo, saved.suggestions as Dish[])
       return json(200, { suggestions: saved.suggestions })
     }
@@ -141,7 +149,20 @@ Deno.serve(async (req) => {
   if (bytes.length === 0 || bytes.length > MAX_THUMB_BYTES) return fail(422, 'bad_photo', "Couldn't read that photo.")
 
   const started = Date.now()
-  const reply = await askGemini(toBase64(bytes), dishPrompt(photo.place_name))
+  const { reply, why } = await askGemini(toBase64(bytes), dishPrompt(photo.place_name))
+
+  // Safety check (ADR 0017 step e). Only a photo that is still pending is judged: a photo an admin
+  // approved is never held again. 'unclear' leaves it pending (hidden) and the app asks again.
+  if (photo.check_status === 'pending') {
+    const verdict = photoVerdict(reply, why)
+    if (verdict !== 'unclear') {
+      const { error: checkError } = await db.from('food_photos')
+        .update({ check_status: verdict === 'ok' ? 'ok' : 'held' }).eq('id', photoId).eq('check_status', 'pending')
+      if (checkError) { console.error(`suggest-dish: check failed — ${checkError.message}`); return fail(500, 'failed', AGAIN) }
+      console.log(`suggest-dish: photo check ${verdict}`)
+    }
+    if (verdict === 'flagged') return json(200, { suggestions: [], held: true })
+  }
   if (reply === null) return fail(502, 'no_answer', "Couldn't suggest a dish right now. Try again.")
   const suggestions = checkDishSuggestions(reply)
   console.log(`suggest-dish: ${suggestions.length} suggestions in ${Date.now() - started} ms`)

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { linkFilename } from '../../supabase/functions/_shared/recipeLink.ts'
 import { foodPhotoErrorMessage, updatePhotoArgs } from '@/lib/foodPhotoUpload'
+import { photosToCheck } from '@/lib/foodMap'
 import { clearDishArgs, dishErrorMessage, keepDishArgs, setDishArgs } from '@/lib/foodDishes'
 
 const BUCKET = 'food-photos'
@@ -20,7 +21,7 @@ export function useFoodPhotos() {
   const load = useCallback(async () => {
     if (!me) return
     const { data, error: e } = await supabase.from('food_photos')
-      .select('id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count')
+      .select('id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count, check_status')
       .eq('owner_id', me).order('created_at', { ascending: false })
     if (e) { setError(e.message); setLoading(false); return }
     const rows = data ?? []
@@ -35,6 +36,18 @@ export function useFoodPhotos() {
   }, [me])
 
   useEffect(() => { load() }, [load])
+
+  // Photos still waiting for their safety check (ADR 0017 step e, e.g. Gemini was busy): ask again
+  // once per photo each time this page opens, then reload to show the result.
+  const asked = useRef(new Set())
+  useEffect(() => {
+    // Photos added a moment ago are being checked by the upload itself; leave those alone.
+    const settled = photos.filter(p => Date.now() - Date.parse(p.created_at) > 2 * 60 * 1000)
+    const ids = photosToCheck(settled, me).filter(id => !asked.current.has(id))
+    if (!ids.length) return
+    ids.forEach(id => asked.current.add(id))
+    suggestDishesInBackground(ids).then(() => load())
+  }, [photos, me, load])
 
   // Deletes the row first (nobody can see the files after that), then both files.
   const remove = useCallback(async (photo) => {
