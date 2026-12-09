@@ -112,6 +112,12 @@ export default function PrivacyPolicy() {
               the recipe or your account. The person who added a recipe sees new comments on it as alerts on their
               Social tab; we only store when they last looked at their alerts.
             </p>
+            <p className="mt-2">
+              You can report someone else&apos;s recipe, with a reason. We store who reported it, the reason and when; only
+              admins can see it, and the person who added the recipe is not told who reported it. One report hides the
+              recipe until an admin decides to keep it or remove it. You can send up to 10 reports a day. Reports are
+              deleted with the recipe or your account.
+            </p>
           </section>
 
           <section>

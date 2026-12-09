@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { photoReviewQueue, reviewQueue, uploadKind } from '@/lib/uploadReview'
+import { reportReasonCounts } from '@/lib/reports'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
 // Admins only (docs/adr/0017-moderating-uploads.md): the uploads Gemini flagged, and those an
@@ -19,12 +20,19 @@ const CONFIRM = {
   hold: 'Put this upload on hold? Its files are kept and only admins can see it. The uploader still sees "Under review".',
 }
 const DONE = { approve: 'Approved: reading it again.', remove: 'Upload removed.', hold: 'Upload on hold.' }
-const STATUS_AFTER = { approve: 'pending', remove: 'rejected', hold: 'held' }
+const STATUS_AFTER = { approve: 'pending', remove: 'rejected', hold: 'held', keep: 'ready' }
+// A recipe held because someone reported it (ADR 0017 rule 6): keep it, or remove it.
+const REPORT_CONFIRM = {
+  keep: 'Keep this recipe? It is visible to everyone again.',
+  remove: 'Remove this recipe? Its files are deleted now and the uploader is told it broke the terms of use.',
+}
+const REPORT_DONE = { keep: 'Recipe kept.', remove: 'Recipe removed.' }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-function ReviewItem({ recipe, uploader, busy, onOpen, onDecide }) {
+function ReviewItem({ recipe, uploader, reports, busy, onOpen, onDecide }) {
   const held = recipe.status === 'held'
+  const reported = Boolean(recipe.reported_at)
   const canOpen = recipe.storage_path || recipe.page_photos?.length > 0 || recipe.cover_path || recipe.page_images?.length > 0
   const when = recipe.processing_completed_at ? dateFormat.format(new Date(recipe.processing_completed_at)) : null
   return (
@@ -35,9 +43,14 @@ function ReviewItem({ recipe, uploader, busy, onOpen, onDecide }) {
           <div className="flex flex-col gap-1 min-w-0">
             <h2 className="font-semibold leading-snug break-words">{recipe.filename}</h2>
             <p className="text-sm text-muted-foreground">
-              {held ? 'On hold' : 'Flagged'} · {uploadKind(recipe)} · {uploader ?? 'Unknown uploader'}
+              {reported ? 'Reported' : held ? 'On hold' : 'Flagged'} · {uploadKind(recipe)} · {uploader ?? 'Unknown uploader'}
               {when && <> · {when}</>}
             </p>
+            {reported && (
+              <p className="text-sm">
+                {reportReasonCounts(reports).map(r => `${r.label} ×${r.count}`).join(', ') || 'Reported'}
+              </p>
+            )}
             {recipe.source_url && !recipe.storage_path && (
               // Shown as text, not a link: the page may be what was flagged.
               <p className="text-xs text-muted-foreground break-all">{recipe.source_url}</p>
@@ -51,9 +64,9 @@ function ReviewItem({ recipe, uploader, busy, onOpen, onDecide }) {
               Open
             </Button>
           )}
-          <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => onDecide(recipe, 'approve')}>
+          <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => onDecide(recipe, reported ? 'keep' : 'approve')}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
-            Approve
+            {reported ? 'Keep' : 'Approve'}
           </Button>
           {!held && (
             <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => onDecide(recipe, 'hold')}>
@@ -80,6 +93,7 @@ function ReviewItem({ recipe, uploader, busy, onOpen, onDecide }) {
 function ReviewList() {
   const [rows, setRows] = useState([])
   const [names, setNames] = useState({})
+  const [reports, setReports] = useState({}) // recipe id → its open reports
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(null)
 
@@ -87,7 +101,7 @@ function ReviewList() {
     setLoading(true)
     const { data, error } = await supabase
       .from('recipes')
-      .select('id, filename, status, uploaded_by, storage_path, page_photos, cover_path, page_images, source_url, processing_completed_at')
+      .select('id, filename, status, uploaded_by, storage_path, page_photos, cover_path, page_images, source_url, processing_completed_at, reported_at')
       .in('status', ['flagged', 'held'])
     if (error) {
       toast.error(`Could not load the review list: ${error.message}`)
@@ -95,6 +109,13 @@ function ReviewList() {
       return
     }
     setRows(data ?? [])
+    const reportedIds = (data ?? []).filter(r => r.reported_at).map(r => r.id)
+    if (reportedIds.length > 0) {
+      const { data: reps } = await supabase.from('recipe_reports').select('recipe_id, reason').in('recipe_id', reportedIds).is('resolved_at', null)
+      const byRecipe = {}
+      for (const rep of reps ?? []) (byRecipe[rep.recipe_id] ??= []).push(rep)
+      setReports(byRecipe)
+    }
     const ids = [...new Set((data ?? []).map(r => r.uploaded_by).filter(Boolean))]
     if (ids.length > 0) {
       const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids)
@@ -127,9 +148,10 @@ function ReviewList() {
   }
 
   async function handleDecide(recipe, decision) {
-    if (!window.confirm(CONFIRM[decision])) return
+    const reported = Boolean(recipe.reported_at)
+    if (!window.confirm((reported ? REPORT_CONFIRM : CONFIRM)[decision])) return
     let note = null
-    if (decision !== 'approve') {
+    if (decision !== 'approve' && decision !== 'keep') {
       const typed = window.prompt('Note for the audit log (optional, for example "reported to Offlimits"):', '')
       if (typed === null) return
       note = cleanReviewNote(typed) || null
@@ -137,7 +159,9 @@ function ReviewList() {
     setBusy(recipe.id)
     const toastId = toast.loading('Saving decision…')
     try {
-      const { data: files, error } = await supabase.rpc('review_recipe', { p_recipe: recipe.id, p_decision: decision, p_note: note })
+      const { data: files, error } = reported
+        ? await supabase.rpc('review_report', { p_recipe: recipe.id, p_decision: decision, p_note: note })
+        : await supabase.rpc('review_recipe', { p_recipe: recipe.id, p_decision: decision, p_note: note })
       if (error) throw error
       if (decision === 'remove' && files?.length > 0) {
         // Any file left behind here is deleted by the 48-hour cleanup, with the row.
@@ -145,7 +169,7 @@ function ReviewList() {
         if (storageError) console.warn('flagged files not all deleted yet', storageError.message)
       }
       setRows(prev => prev.map(r => (r.id === recipe.id ? { ...r, status: STATUS_AFTER[decision] } : r)))
-      toast.success(DONE[decision], { id: toastId })
+      toast.success((reported ? REPORT_DONE : DONE)[decision], { id: toastId })
     } catch (err) {
       toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
       // Another admin may have decided first: show the list as it is now.
@@ -168,6 +192,7 @@ function ReviewList() {
           key={recipe.id}
           recipe={recipe}
           uploader={names[recipe.uploaded_by]}
+          reports={reports[recipe.id]}
           busy={busy === recipe.id}
           onOpen={handleOpen}
           onDecide={handleDecide}

@@ -34,7 +34,8 @@ export default function UserMenu() {
     const { count, error } = await supabase
       .from('recipes')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'flagged')
+      // Flagged uploads, and recipes held because someone reported them (ADR 0017).
+      .or('status.eq.flagged,and(status.eq.held,reported_at.not.is.null)')
     // Held food photos wait here too (ADR 0017 step e).
     const { count: photoCount, error: photoError } = await supabase
       .from('food_photos')
