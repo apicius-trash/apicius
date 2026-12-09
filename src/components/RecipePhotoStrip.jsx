@@ -1,3 +1,4 @@
+import ReportItem from '@/components/ReportItem'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -72,6 +73,7 @@ function PhotoSheet({ photo, onClose }) {
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />
                 : <div className="flex h-64 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+              <ReportItem kind="photo" item={photo} onReported={onClose} />
             </div>
           </>
         )}

@@ -214,13 +214,14 @@ function PhotoReviewList() {
   const [rows, setRows] = useState([])
   const [names, setNames] = useState({})
   const [urls, setUrls] = useState({})
+  const [reports, setReports] = useState({}) // photo id -> its open reports
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(null)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from('food_photos')
-      .select('id, owner_id, photo_path, thumb_path, created_at, check_status')
+      .select('id, owner_id, photo_path, thumb_path, created_at, check_status, reported_at')
       .eq('check_status', 'held')
     if (error) {
       toast.error(`Could not load the held photos: ${error.message}`)
@@ -235,6 +236,13 @@ function PhotoReviewList() {
       const ids = [...new Set(held.map(r => r.owner_id))]
       const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids)
       setNames(Object.fromEntries((profiles ?? []).map(pr => [pr.id, pr.display_name])))
+      const reportedIds = held.filter(r => r.reported_at).map(r => r.id)
+      if (reportedIds.length > 0) {
+        const { data: reps } = await supabase.from('content_reports').select('photo_id, reason').in('photo_id', reportedIds).is('resolved_at', null)
+        const byPhoto = {}
+        for (const r of reps ?? []) (byPhoto[r.photo_id] ??= []).push(r)
+        setReports(byPhoto)
+      } else setReports({})
     }
     setLoading(false)
   }, [])
@@ -291,7 +299,10 @@ function PhotoReviewList() {
                 ? <img src={urls[photo.thumb_path]} alt="Held food photo" className="h-28 w-28 shrink-0 rounded-lg object-cover" />
                 : <ShieldAlert className="h-5 w-5 shrink-0 mt-0.5 text-destructive" aria-hidden="true" />}
               <p className="text-sm text-muted-foreground">
-                Flagged · {names[photo.owner_id] ?? 'Unknown uploader'} · {dateFormat.format(new Date(photo.created_at))}
+                {photo.reported_at ? 'Reported' : 'Flagged'} · {names[photo.owner_id] ?? 'Unknown uploader'} · {dateFormat.format(new Date(photo.created_at))}
+                {photo.reported_at && (
+                  <span className="block">{reportReasonCounts(reports[photo.id]).map(r => `${r.label} ×${r.count}`).join(', ') || 'Reported'}</span>
+                )}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -304,6 +315,100 @@ function PhotoReviewList() {
                 Approve
               </Button>
               <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === photo.id} onClick={() => decide(photo, 'remove')}>
+                <Trash2 className="h-3.5 w-3.5 mr-1" />
+                Remove
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+const COMMENT_CONFIRM = {
+  keep: 'Keep this comment? It becomes visible to everyone again.',
+  remove: 'Remove this comment? It is deleted now.',
+}
+const COMMENT_DONE = { keep: 'Comment kept.', remove: 'Comment removed.' }
+
+// Public comments someone reported (ADR 0017 rule 6, step f part 2). A reported comment is hidden
+// from everyone but its author and admins until an admin decides: Keep shows it, Remove deletes it.
+function CommentReportList() {
+  const [rows, setRows] = useState([])
+  const [names, setNames] = useState({})
+  const [reports, setReports] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(null)
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('recipe_comments')
+      .select('id, author, body, created_at, hidden_at, recipe_id')
+      .not('hidden_at', 'is', null)
+      .order('hidden_at')
+    if (error) {
+      toast.error(`Could not load the reported comments: ${error.message}`)
+      setLoading(false)
+      return
+    }
+    const list = data ?? []
+    setRows(list)
+    if (list.length > 0) {
+      const ids = [...new Set(list.map(r => r.author))]
+      const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids)
+      setNames(Object.fromEntries((profiles ?? []).map(pr => [pr.id, pr.display_name])))
+      const { data: reps } = await supabase.from('content_reports').select('comment_id, reason').in('comment_id', list.map(r => r.id)).is('resolved_at', null)
+      const byComment = {}
+      for (const r of reps ?? []) (byComment[r.comment_id] ??= []).push(r)
+      setReports(byComment)
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  async function decide(comment, decision) {
+    if (!window.confirm(COMMENT_CONFIRM[decision])) return
+    let note = null
+    if (decision === 'remove') {
+      const typed = window.prompt('Note for the audit log (optional):', '')
+      if (typed === null) return
+      note = cleanReviewNote(typed) || null
+    }
+    setBusy(comment.id)
+    const toastId = toast.loading('Saving decision…')
+    try {
+      const { error } = await supabase.rpc('review_comment_report', { p_comment: comment.id, p_decision: decision, p_note: note })
+      if (error) throw error
+      setRows(prev => prev.filter(r => r.id !== comment.id))
+      toast.success(COMMENT_DONE[decision], { id: toastId })
+    } catch (err) {
+      toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
+      load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (loading) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No reported comments.</p>
+  return (
+    <div className="flex flex-col gap-4">
+      {rows.map(c => (
+        <Card key={c.id}>
+          <CardContent className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">
+              Reported · {names[c.author] ?? 'Unknown author'} · {dateFormat.format(new Date(c.created_at))}
+              <span className="block">{reportReasonCounts(reports[c.id]).map(r => `${r.label} ×${r.count}`).join(', ') || 'Reported'}</span>
+            </p>
+            <p className="whitespace-pre-line text-[15px]">{c.body}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" className="rounded-full" disabled={busy === c.id} onClick={() => decide(c, 'keep')}>
+                {busy === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+                Keep
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === c.id} onClick={() => decide(c, 'remove')}>
                 <Trash2 className="h-3.5 w-3.5 mr-1" />
                 Remove
               </Button>
@@ -337,11 +442,19 @@ export default function Review() {
       <div className="space-y-1 pt-2">
         <h2 className="text-xl font-semibold">Food photos</h2>
         <p className="text-sm text-muted-foreground">
-          Photos Gemini flagged. They are kept as they are, and only their owner and admins can see them, until you decide.
+          Photos Gemini flagged or people reported. They are kept as they are, and only their owner and admins can see them, until you decide.
           Approve shows the photo; Remove deletes its files.
         </p>
       </div>
       <PhotoReviewList />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Reported comments</h2>
+        <p className="text-sm text-muted-foreground">
+          Public comments people reported. Only the author and admins see them until you decide.
+          Keep shows the comment again; Remove deletes it.
+        </p>
+      </div>
+      <CommentReportList />
     </div>
   )
 }

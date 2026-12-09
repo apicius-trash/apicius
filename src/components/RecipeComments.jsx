@@ -4,6 +4,7 @@ import { Loader2, Send, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
+import ReportItem from '@/components/ReportItem'
 import { useGroups } from '@/hooks/useGroups'
 import { useRecipeComments } from '@/hooks/useRecipeComments'
 import { COMMENT_MAX, EVERYONE, canDeleteComment, checkComment, commentThreadOptions } from '@/lib/social'
@@ -24,7 +25,7 @@ export default function RecipeComments({ recipe }) {
   }, [options])
   const group = thread === EVERYONE ? null : groups.find(g => g.id === thread) ?? null
   const label = group?.name ?? 'Everyone'
-  const { comments, error, add, remove } = useRecipeComments(recipe.status === 'ready' ? recipe.id : null, thread)
+  const { comments, error, add, remove, reload } = useRecipeComments(recipe.status === 'ready' ? recipe.id : null, thread)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const check = checkComment(text)
@@ -86,6 +87,8 @@ export default function RecipeComments({ recipe }) {
                 )}
               </div>
               <p className="mt-1 whitespace-pre-line text-[15px]">{c.body}</p>
+              {c.hidden_at && <p className="mt-1 text-[13px] font-semibold text-muted-foreground">Under review. Only you and the admins can see it.</p>}
+              {thread === EVERYONE && <div className="mt-1.5"><ReportItem kind="comment" item={c} onReported={reload} /></div>}
             </li>
           ))}
         </ul>
