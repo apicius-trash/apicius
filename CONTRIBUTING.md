@@ -12,6 +12,7 @@ All changes go through pull requests. No one pushes directly to `main`. This doc
 - [Workflow: GitHub Desktop](#workflow-github-desktop)
 - [Workflow: VS Code](#workflow-vs-code)
 - [What happens when you open a PR](#what-happens-when-you-open-a-pr)
+- [Updating pdf.js](#updating-pdfjs)
 - [Recovery: accidentally committed to main](#recovery-accidentally-committed-to-main)
 - [Recovery: preview migrations blocked](#recovery-preview-migrations-blocked)
 
@@ -211,6 +212,18 @@ The branch must also be **up to date with `main`** before merging. If `main` has
 The preview URL is unique to that branch, stays live indefinitely, and is publicly accessible — your collaborator can open it without a Vercel account.
 
 ---
+
+## Updating pdf.js
+
+`public/pdfjs-wasm/` holds decoder files (JPEG 2000, JBIG2, colour) that the app serves itself, and they must come from the same pdf.js version as `pdfjs-dist` in `package.json`. With files from another version, photos in some PDFs come out blank on the live site while local dev still looks fine.
+
+When `pdfjs-dist` is updated (for example by a Dependabot PR), `npm test` fails in `pdfjsWasm.test.js` and names the file that differs. To fix it:
+
+1. Run `npm install` so `node_modules` has the new version.
+2. Copy everything in `node_modules/pdfjs-dist/wasm/` over `public/pdfjs-wasm/`.
+3. Run `npm test` again; it should pass.
+
+The Content-Security-Policy in `vercel.json` must keep `'wasm-unsafe-eval'` in `script-src`, or the browser refuses to run these decoders. Local dev sends no such header, so this only shows up on a Vercel deployment (preview or live).
 
 ## Recovery: accidentally committed to main
 
