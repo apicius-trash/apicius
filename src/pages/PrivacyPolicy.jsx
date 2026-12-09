@@ -46,7 +46,9 @@ export default function PrivacyPolicy() {
             <p className="mt-2">
               You can also add a recipe by pasting a link. Our server (not your browser) then fetches that page, and
               its recipe or text is sent to Gemini to read it; the recipe site sees our server, not you. The page's main
-              photo is stored as the recipe's cover, and the recipe links back to the original page.
+              photo is stored as the recipe's cover, and the recipe links back to the original page. The photos taken from the
+              page (cover and step photos) are also sent to Gemini to check them for nudity, sexual content, graphic violence
+              and hateful symbols before they are kept; if they are flagged, an admin reviews the recipe.
             </p>
             <p className="mt-2">
               You can also add a recipe from up to 4 photos of cookbook pages. Your browser shrinks them and removes

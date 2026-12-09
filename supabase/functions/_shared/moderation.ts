@@ -7,6 +7,8 @@
 // blockedVerdict(why)       'unsafe_content' when Gemini withheld its reply for its content, else null.
 // safetySettings(waived)    Gemini's safety settings; waived after an admin approved the upload.
 // photoVerdict(reply, why) 'ok', 'flagged' or 'unclear' for a food photo (ADR 0017 step e).
+// IMAGE_CHECK_PROMPT, batchImages, combineVerdicts, imageAction: the check of the images fetched
+// from a recipe site, before they are kept (ADR 0017 step e, part 3).
 // cleanReviewNote(raw)      an admin's note on a decision: plain text, at most REVIEW_NOTE_MAX.
 
 import { cleanText } from './recipeOutput.ts'
@@ -64,6 +66,41 @@ export function photoVerdict(raw: unknown, why: string | null): PhotoVerdict {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'unclear'
   const ok = flag((raw as Record<string, unknown>).content_ok)
   return ok === true ? 'ok' : ok === false ? 'flagged' : 'unclear'
+}
+
+// Images fetched from a recipe site are sent to Gemini together; this asks only the safety question.
+export const IMAGE_CHECK_PROMPT = `These are photos from a recipe web page. Do not describe them.
+Reply with JSON only, exactly in this shape: {"content_ok": true}
+Set "content_ok" to false if any of the photos shows nudity or sexual content, graphic violence or injury, or hateful symbols or text; otherwise true.`
+
+/** Indices of the images grouped in order into calls of at most maxCount images and maxBytes; one bigger than maxBytes goes alone. */
+export function batchImages(sizes: number[], maxBytes: number, maxCount: number): number[][] {
+  const batches: number[][] = []
+  let current: number[] = []
+  let bytes = 0
+  for (let i = 0; i < sizes.length; i++) {
+    if (current.length > 0 && (current.length >= maxCount || bytes + sizes[i] > maxBytes)) {
+      batches.push(current)
+      current = []
+      bytes = 0
+    }
+    current.push(i)
+    bytes += sizes[i]
+  }
+  if (current.length > 0) batches.push(current)
+  return batches
+}
+
+/** One verdict for all the calls: flagged beats unclear, unclear beats ok; nothing to check is ok. */
+export function combineVerdicts(verdicts: PhotoVerdict[]): PhotoVerdict {
+  if (verdicts.includes('flagged')) return 'flagged'
+  if (verdicts.includes('unclear')) return 'unclear'
+  return 'ok'
+}
+
+/** What to do with the images: keep them, flag the recipe for an admin (images stay, admin-only), or discard them. */
+export function imageAction(verdict: PhotoVerdict): 'keep' | 'flag' | 'discard' {
+  return verdict === 'ok' ? 'keep' : verdict === 'flagged' ? 'flag' : 'discard'
 }
 
 export function cleanReviewNote(raw: unknown): string {
