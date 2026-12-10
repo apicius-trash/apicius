@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Flag, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { notifyReport } from '@/hooks/notifyReport'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { canReportComment, canReportPhoto, reportErrorMessage, reportReasonsFor } from '@/lib/reports'
@@ -29,6 +30,7 @@ export default function ReportItem({ kind, item, onReported }) {
     const { error } = await supabase.rpc(k.rpc, { [k.arg]: item.id, p_reason: reason })
     setBusy(false)
     if (error) { toast.error(reportErrorMessage(error.message, k.noun)); return }
+    notifyReport()
     toast.success(`Reported. The ${k.noun} is hidden until an admin has looked at it.`)
     setOpen(false)
     setReason('')

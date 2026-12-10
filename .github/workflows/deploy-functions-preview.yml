@@ -48,5 +48,6 @@ jobs:
           supabase functions deploy suggest-dish --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy find-recipes --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy estimate-nutrition --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
+          supabase functions deploy notify-report --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
