@@ -124,6 +124,14 @@ export default function PrivacyPolicy() {
               from everyone except its owner and the admins until an admin decides to keep it or remove it. The same
               limit of 10 reports a day covers all reports. Reports are deleted with the photo, the comment or your account.
             </p>
+            <p className="mt-2">
+              When an admin removes something that was reported, they may also suspend the account of the person who
+              added it. We store that the account is suspended, who suspended it, when, and an optional note, and we
+              block that account from signing in. Only admins can see this. The suspended person is not emailed; the
+              login page tells them the account is suspended. While an account is suspended, what it added is hidden
+              from everyone except the admins. An admin can lift the suspension, which deletes this record. The record
+              is also deleted with the account.
+            </p>
           </section>
 
           <section>

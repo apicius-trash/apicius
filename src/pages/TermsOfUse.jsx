@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TERMS_VERSION } from '@/lib/terms'
 
-// Terms of use (3 Dec 2026). When this text changes, change TERMS_VERSION in src/lib/terms.js
+// Terms of use (3 Dec 2026; checks, reports and suspension added 10 Dec). When this text changes, change TERMS_VERSION in src/lib/terms.js
 // to the date of the change: everyone is then asked to accept again.
 export default function TermsOfUse() {
   return (
@@ -52,6 +52,23 @@ export default function TermsOfUse() {
             <p className="mt-2">
               Recipes added from a link always point back to the original page. Recipe cards from meal-kit boxes you
               received are fine to add for your own cooking.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">Checks, reports and removal</h2>
+            <p>
+              Uploads are checked automatically by Google&apos;s Gemini for content that is sexual, violent, hateful or
+              dangerous. Anything it flags is kept out of sight until an admin has looked at it. Recipes, food photos and
+              public comments have a Report button: use it for anything that breaks these terms. A reported item is hidden from everyone except its owner and the admins until an admin decides to
+              keep it or remove it, and the admins are emailed that a report was made. The owner is not told who
+              reported it.
+            </p>
+            <p className="mt-2">
+              If an admin removes something because it breaks these terms, the admin may also suspend the account of
+              the person who added it. A suspended account cannot sign in, and what it added is hidden from other
+              people. An admin can lift a suspension. Admins decide case by case; we do not remove or suspend
+              automatically.
             </p>
           </section>
 
