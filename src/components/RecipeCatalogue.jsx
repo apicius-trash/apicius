@@ -92,6 +92,10 @@ const REJECTION_COPY = {
     title: 'Not a recipe',
     text: 'We look for ingredients and steps for something to eat or drink. This upload is removed after 2 days.',
   },
+  personal_data: {
+    title: 'Personal details found',
+    text: 'This upload had someone\'s contact details in it, such as a phone number, email or home address. Its files are already deleted. Upload a copy without them.',
+  },
   removed: {
     title: 'Removed',
     text: 'An admin removed this upload because it breaks the terms of use.',

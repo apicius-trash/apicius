@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { EVERYONE, socialErrorMessage } from '@/lib/social'
+import { findPersonalData, personalDataMessage } from '@/lib/personalData'
 
 // Comments on a recipe, oldest first, with authors' names, for one thread:
 //   EVERYONE  public comments (public.recipe_comments, 4 Dec 2026): every signed-in user reads;
@@ -33,6 +34,8 @@ export function useRecipeComments(recipeId, thread) {
   useEffect(() => { setComments(null); load() }, [load])
 
   const add = useCallback(async (body) => {
+    const found = findPersonalData(body)
+    if (found) return personalDataMessage(found)
     const { error: rpcError } = isPublic
       ? await supabase.rpc('add_recipe_comment', { p_recipe: recipeId, p_body: body })
       : await supabase.rpc('add_group_comment', { p_group: thread, p_recipe: recipeId, p_body: body })

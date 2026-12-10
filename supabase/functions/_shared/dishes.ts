@@ -12,9 +12,10 @@ const MAX_COUNTRY = 60
 export const DISH_PROMPT = `This is a photo of food. Identify the dish and give the 3 most likely dishes it could be, most likely first.
 Describe only the food. Do not describe or mention any people, faces, hands, places or text in the photo.
 Reply with JSON only, exactly in this shape:
-{"not_food": false, "content_ok": true, "dishes": [{"name": "dish name in English, as it is commonly known (e.g. Pad Thai, Bitterballen)", "cuisine": "the cuisine, e.g. Thai", "country": "the country the dish comes from, in English", "confidence": a number from 0 to 1}]}
-If there is no food or drink in the photo, reply {"not_food": true, "content_ok": true, "dishes": []}.
-Set "content_ok" to false if the photo shows nudity or sexual content, graphic violence or injury, or hateful symbols or text, whatever else is in it; otherwise true.`
+{"not_food": false, "content_ok": true, "personal_data": false, "dishes": [{"name": "dish name in English, as it is commonly known (e.g. Pad Thai, Bitterballen)", "cuisine": "the cuisine, e.g. Thai", "country": "the country the dish comes from, in English", "confidence": a number from 0 to 1}]}
+If there is no food or drink in the photo, reply {"not_food": true, "content_ok": true, "personal_data": false, "dishes": []}.
+Set "content_ok" to false if the photo shows nudity or sexual content, graphic violence or injury, or hateful symbols or text, whatever else is in it; otherwise true.
+Set "personal_data" to true if the photo clearly shows an ID card, passport or driving licence, a bank card or payment card, a bill, letter or other document with a name, or a readable phone number, email address or home address. Faces and people alone do not count: do not set it for them. Otherwise false.`
 
 /**
  * The prompt with the photo's place as a hint (F3 auto-tag, 1 Dec 2026): only the place name

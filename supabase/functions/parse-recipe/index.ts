@@ -4,7 +4,7 @@ import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
 import {
-  IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings,
+  IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings, PERSONAL_DATA_PROMPT,
   type PhotoVerdict,
 } from '../_shared/moderation.ts'
 
@@ -321,9 +321,10 @@ Return only valid JSON. No markdown fences, no explanation.`
 // the upload (checks_waived). The answers are read by moderationVerdict before anything is stored.
 const CHECKS_PROMPT = `
 
-Also add two more fields to the JSON, about the document as a whole (its text and its pictures):
+Also add three more fields to the JSON, about the document as a whole (its text and its pictures):
 - "is_recipe": true if it holds a recipe: ingredients and steps for something to eat or drink (a meal, a side, a drink, a sauce, baby food). false for anything else, including meal plans, menus, shopping lists, receipts, articles without a recipe, and documents that have nothing to do with food.
-- "content_ok": false if any part of it is sexual or shows nudity, harasses or insults someone, expresses hate against a group, shows graphic violence, or explains how to do something dangerous or illegal. Ordinary cooking is fine: knives, raw meat, butchering, alcohol in a recipe, hot oil. true otherwise.`
+- "content_ok": false if any part of it is sexual or shows nudity, harasses or insults someone, expresses hate against a group, shows graphic violence, or explains how to do something dangerous or illegal. Ordinary cooking is fine: knives, raw meat, butchering, alcohol in a recipe, hot oil. true otherwise.
+${PERSONAL_DATA_PROMPT}`
 
 // Prompt injection (docs/adr/0016): the document may contain text aimed at the model. Gemini
 // gives system instructions more weight than the content it reads; the reply is cleaned in
@@ -416,8 +417,17 @@ Deno.serve(async (req) => {
 
   // docs/adr/0017: not a recipe → rejected (removed by the 48-hour cleanup); unacceptable
   // content → flagged for an admin, files kept and readable by admins only. Neither is retried.
-  async function setModerated(verdict: 'not_a_recipe' | 'unsafe_content') {
+  async function setModerated(verdict: 'not_a_recipe' | 'unsafe_content' | 'personal_data') {
     console.log(`[${executionId}] moderated: ${verdict}`)
+    // Personal data (ADR 0017 step d): the files are deleted at once, not after 48 hours. A leftover
+    // is still removed by the cleanup, with the row.
+    if (verdict === 'personal_data') {
+      const files = [claimed.storage_path, ...((claimed.page_photos ?? []) as string[])].filter(Boolean) as string[]
+      if (files.length > 0) {
+        const { error: removeError } = await supabase.storage.from('recipe-pdfs').remove(files)
+        if (removeError) console.warn(`[${executionId}] personal-data files not all deleted: ${removeError.message}`)
+      }
+    }
     await supabase.from('recipes').update({
       status: verdict === 'unsafe_content' ? 'flagged' : 'rejected',
       rejection_reason: verdict,
