@@ -143,6 +143,11 @@ describe('recipeCardState', () => {
       .toEqual({ kind: 'rejected', reason: 'removed' })
   })
 
+  it('tells the uploader when an upload held personal data', () => {
+    expect(recipeCardState(recipe('a', 'rejected', ME, { rejection_reason: 'personal_data' }), normal))
+      .toEqual({ kind: 'rejected', reason: 'personal_data' })
+  })
+
   it('treats a rejection without a known reason as a duplicate (older rows)', () => {
     expect(recipeCardState(recipe('a', 'rejected'), normal)).toEqual({ kind: 'rejected', reason: 'duplicate' })
   })

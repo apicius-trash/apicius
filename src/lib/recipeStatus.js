@@ -60,6 +60,7 @@ export function mergeStatusUpdates(recipes, rows) {
 function rejectionKind(reason) {
   if (reason === 'not_a_recipe') return 'not_a_recipe'
   if (reason === 'unsafe_content') return 'removed'
+  if (reason === 'personal_data') return 'personal_data'
   return 'duplicate'
 }
 
@@ -73,6 +74,7 @@ const RETRY_PARSE_LIMIT = 3
  *   { kind: 'pending', canCancel }          Cancel deletes the recipe: uploader only
  *   { kind: 'failed', retryVia }            'retry-parse' (uploader), 'admin-reparse' (admin), or null
  *   { kind: 'rejected', reason }            uploader only; reason is 'duplicate', 'not_a_recipe'
+ *                                           'personal_data' (it held someone's contact details; its files are already deleted)
  *                                           or 'removed' (an admin removed it, docs/adr/0017)
  *   { kind: 'review', canDecide, held }     flagged or held for an admin (docs/adr/0017). The
  *                                           uploader sees "under review" either way; in admin

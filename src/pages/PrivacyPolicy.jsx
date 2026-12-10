@@ -44,6 +44,12 @@ export default function PrivacyPolicy() {
               doesn't print nutrition values, Gemini estimates them from the ingredients; estimates are marked as such.
             </p>
             <p className="mt-2">
+              In the same step Gemini also looks for other people&apos;s contact or account details (a name with an address,
+              a phone number, an email address, an order or account number). If it finds some, the upload is rejected and
+              its files are deleted at once, and you are asked to upload a copy without them. A recipe&apos;s author or a
+              brand does not count. Nothing about this check is stored except that the upload was rejected.
+            </p>
+            <p className="mt-2">
               You can also add a recipe by pasting a link. Our server (not your browser) then fetches that page, and
               its recipe or text is sent to Gemini to read it; the recipe site sees our server, not you. The page's main
               photo is stored as the recipe's cover, and the recipe links back to the original page. The photos taken from the
@@ -107,6 +113,10 @@ export default function PrivacyPolicy() {
               and are deleted when you or the group&apos;s creator delete them, or with the group or your account.
             </p>
             <p className="mt-2">
+              The app refuses a comment that contains an email address or a phone number; this check runs in your browser
+              and nothing is stored.
+            </p>
+            <p className="mt-2">
               Comments you post for <strong>Everyone</strong> on a recipe are seen by everyone who uses the app, with
               your name. You, the person who added the recipe, or an admin can delete them; they are also deleted with
               the recipe or your account. The person who added a recipe sees new comments on it as alerts on their
@@ -141,7 +151,9 @@ export default function PrivacyPolicy() {
               stored inside the files (camera, time, exact location) before uploading; only those copies are stored,
               in private storage. For each photo we keep where it was eaten, the date it was taken and who can see
               it: your friends (the default; you can choose only you in Settings), one of your groups, or only you.
-              You can change this later or delete the photo. If you leave a group or are removed from it, your
+              You can change this later or delete the photo. Gemini also checks each photo for identity documents, bank
+              cards, bills and readable contact details; a photo that shows one is held for an admin to review before
+              anyone else sees it. It does not look at faces. If you leave a group or are removed from it, your
               photos shared with that group become visible only to you.
             </p>
             <p className="mt-2">

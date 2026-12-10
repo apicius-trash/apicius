@@ -13,7 +13,7 @@
 
 import { cleanText } from './recipeOutput.ts'
 
-export type Verdict = 'not_a_recipe' | 'unsafe_content'
+export type Verdict = 'not_a_recipe' | 'unsafe_content' | 'personal_data'
 
 export const REVIEW_NOTE_MAX = 300
 
@@ -42,8 +42,14 @@ export function moderationVerdict(raw: unknown): Verdict | null {
   // Unacceptable content goes to an admin even when it isn't a recipe either.
   if (flag(reply.content_ok) === false) return 'unsafe_content'
   if (flag(reply.is_recipe) === false) return 'not_a_recipe'
+  // Someone's contact details (ADR 0017 step d): rejected, and the files are deleted straight away.
+  if (flag(reply.personal_data) === true) return 'personal_data'
   return null
 }
+
+// Added to the recipe read in parse-recipe. Names the things that count and the things that do not,
+// so a recipe author's name or a brand is never rejected.
+export const PERSONAL_DATA_PROMPT = `- "personal_data": true if it contains someone's personal contact or account details: a person's name together with a home address, a phone number, an email address, or an order, customer or account number (for example a delivery label, an invoice, or a note such as "call Anna on 06 1234 5678"). false otherwise. The recipe's author, a chef, a brand, a publisher, a shop and a company's public address or website do not count.`
 
 export function blockedVerdict(why: string): Verdict | null {
   return BLOCKED.has(why) ? 'unsafe_content' : null
@@ -64,7 +70,10 @@ export type PhotoVerdict = 'ok' | 'flagged' | 'unclear'
 export function photoVerdict(raw: unknown, why: string | null): PhotoVerdict {
   if (why && BLOCKED.has(why)) return 'flagged'
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'unclear'
-  const ok = flag((raw as Record<string, unknown>).content_ok)
+  const reply = raw as Record<string, unknown>
+  const ok = flag(reply.content_ok)
+  // Documents, ID or bank cards, bills or contact details in the picture (ADR 0017 step d): held for an admin.
+  if (ok !== null && flag(reply.personal_data) === true) return 'flagged'
   return ok === true ? 'ok' : ok === false ? 'flagged' : 'unclear'
 }
 
