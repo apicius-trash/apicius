@@ -5,15 +5,15 @@ import { buildReportEmail, cleanRecipients, resendPayload } from '../../supabase
 // It says only that something was reported, and links to Review uploads: no names, reasons or content.
 
 describe('buildReportEmail', () => {
-  it('links to the review page of the app', () => {
+  it('links to the Review uploads page of the app (/admin/review)', () => {
     const mail = buildReportEmail('https://apicius.example')
     expect(mail.subject).toBe('Something was reported in Apicius')
-    expect(mail.text).toContain('https://apicius.example/review')
+    expect(mail.text).toContain('https://apicius.example/admin/review')
   })
 
   it('does not double a trailing slash on the app address', () => {
-    expect(buildReportEmail('https://apicius.example/').text).toContain('https://apicius.example/review')
-    expect(buildReportEmail('https://apicius.example/').text).not.toContain('//review')
+    expect(buildReportEmail('https://apicius.example/').text).toContain('https://apicius.example/admin/review')
+    expect(buildReportEmail('https://apicius.example/').text).not.toContain('//admin/review')
   })
 
   it('carries no names, reasons or content', () => {
