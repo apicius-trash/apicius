@@ -248,7 +248,7 @@ export default function PrivacyPolicy() {
               </a>
               , a hosted PostgreSQL database provider. Data is stored in the EU (West EU, Ireland).
               The app itself is hosted on Vercel, and uploaded recipe PDFs are read by Google's
-              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content.
+              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, we email the address you entered through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
             </p>
           </section>
         </CardContent>

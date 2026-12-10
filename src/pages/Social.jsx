@@ -1,3 +1,4 @@
+import { sendInviteEmail } from '@/hooks/sendInviteEmail'
 import { useEffect, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { Check, Copy, FileText, Loader2, Mail, Plus, Search, UserPlus, X } from 'lucide-react'
@@ -268,10 +269,13 @@ export default function Social() {
   const newInvite = justInvited && openInvites.find((i) => i.email === justInvited)
 
   async function invite(email) {
-    const { message } = await social.invite(email)
+    const { message, data } = await social.invite(email)
     if (message) { toast.error(message); return false }
     setJustInvited(email)
-    toast.success(`${email} can now sign in. Send them the invite so they know.`)
+    const emailed = await sendInviteEmail(data)
+    toast.success(emailed
+      ? `${email} can now sign in. We emailed them an invitation.`
+      : `${email} can now sign in. Send them the invite so they know.`)
     return true
   }
 
