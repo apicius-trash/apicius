@@ -12,7 +12,7 @@ export function buildReportEmail(appUrl: string): ReportEmail {
     text: [
       'Someone reported a recipe, a food photo or a comment. It is hidden until an admin decides.',
       '',
-      `Review it here: ${base}/review`,
+      `Review it here: ${base}/admin/review`,
       '',
       'You get this email because you are an admin of Apicius.',
     ].join('\n'),
