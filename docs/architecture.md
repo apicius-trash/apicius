@@ -164,9 +164,9 @@ Set per Supabase project with `npx supabase secrets set NAME=value --project-ref
 
 Rotation: add `RETAILER_TOKEN_KEY_V2`, re-wrap the data keys, then remove V1 ([ADR 0003](adr/0003-retailer-token-handling.md)).
 
-### Edge Function secrets for admin emails
+### Edge Function secrets for emails
 
-The `notify-report` function emails the admins when something is reported ([ADR 0017](adr/0017-moderating-uploads.md), step f part 3). Set per project like the secrets above; without all three it sends nothing:
+Two functions send email through Resend and share the same three secrets: `notify-report` emails the admins when something is reported ([ADR 0017](adr/0017-moderating-uploads.md), step f part 3), and `send-invite-email` emails an address when a member invites it (one email per invite, with the inviter's name, a login link, the terms and privacy links and a list of features). Set per project like the secrets above; without all three they send nothing:
 
 | Secret | Value |
 |---|---|
