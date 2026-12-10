@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, Check, CirclePause, ExternalLink, Loader2, ShieldAlert, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, CirclePause, ExternalLink, Loader2, ShieldAlert, Trash2, UserX } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -8,6 +8,8 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { photoReviewQueue, reviewQueue, uploadKind } from '@/lib/uploadReview'
 import { reportReasonCounts } from '@/lib/reports'
+import { canOfferSuspend } from '@/lib/suspensions'
+import { suspendUser } from '@/hooks/suspendUser'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
 // Admins only (docs/adr/0017-moderating-uploads.md): the uploads Gemini flagged, and those an
@@ -28,9 +30,17 @@ const REPORT_CONFIRM = {
 }
 const REPORT_DONE = { keep: 'Recipe kept.', remove: 'Recipe removed.' }
 
+const SUSPEND_CONFIRM = 'Remove this and suspend the person who added it? They cannot sign in, and everything they added is hidden from other people, until you lift the suspension here. They are not emailed.'
+
+// Runs after the remove decision has been saved. Resolves a toast message for the admin.
+async function suspendAfterRemove(userId, note, doneText) {
+  const problem = await suspendUser(userId, 'suspend', note)
+  return problem ? { ok: false, text: `${doneText} But could not suspend: ${problem}` } : { ok: true, text: `${doneText} The person is suspended.` }
+}
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-function ReviewItem({ recipe, uploader, reports, busy, onOpen, onDecide }) {
+function ReviewItem({ recipe, uploader, reports, busy, canSuspend, onOpen, onDecide }) {
   const held = recipe.status === 'held'
   const reported = Boolean(recipe.reported_at)
   const canOpen = recipe.storage_path || recipe.page_photos?.length > 0 || recipe.cover_path || recipe.page_images?.length > 0
@@ -84,13 +94,27 @@ function ReviewItem({ recipe, uploader, reports, busy, onOpen, onDecide }) {
             <Trash2 className="h-3.5 w-3.5 mr-1" />
             Remove
           </Button>
+          {canSuspend && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-full text-destructive hover:text-destructive"
+              disabled={busy}
+              onClick={() => onDecide(recipe, 'remove', true)}
+            >
+              <UserX className="h-3.5 w-3.5 mr-1" />
+              Remove and suspend
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
   )
 }
 
-function ReviewList() {
+function ReviewList({ onSuspended }) {
+  const { session } = useAuth()
+  const me = session?.user?.id
   const [rows, setRows] = useState([])
   const [names, setNames] = useState({})
   const [reports, setReports] = useState({}) // recipe id → its open reports
@@ -147,9 +171,9 @@ function ReviewList() {
     if (error) toast.error(`Could not open the upload: ${error.message}`)
   }
 
-  async function handleDecide(recipe, decision) {
+  async function handleDecide(recipe, decision, suspend = false) {
     const reported = Boolean(recipe.reported_at)
-    if (!window.confirm((reported ? REPORT_CONFIRM : CONFIRM)[decision])) return
+    if (!window.confirm(suspend ? SUSPEND_CONFIRM : (reported ? REPORT_CONFIRM : CONFIRM)[decision])) return
     let note = null
     if (decision !== 'approve' && decision !== 'keep') {
       const typed = window.prompt('Note for the audit log (optional, for example "reported to Offlimits"):', '')
@@ -169,7 +193,15 @@ function ReviewList() {
         if (storageError) console.warn('flagged files not all deleted yet', storageError.message)
       }
       setRows(prev => prev.map(r => (r.id === recipe.id ? { ...r, status: STATUS_AFTER[decision] } : r)))
-      toast.success((reported ? REPORT_DONE : DONE)[decision], { id: toastId })
+      const doneText = (reported ? REPORT_DONE : DONE)[decision]
+      if (suspend) {
+        const result = await suspendAfterRemove(recipe.uploaded_by, note, doneText)
+        if (result.ok) toast.success(result.text, { id: toastId })
+        else toast.error(result.text, { id: toastId })
+        onSuspended()
+      } else {
+        toast.success(doneText, { id: toastId })
+      }
     } catch (err) {
       toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
       // Another admin may have decided first: show the list as it is now.
@@ -194,6 +226,7 @@ function ReviewList() {
           uploader={names[recipe.uploaded_by]}
           reports={reports[recipe.id]}
           busy={busy === recipe.id}
+          canSuspend={canOfferSuspend('recipe', recipe, me)}
           onOpen={handleOpen}
           onDecide={handleDecide}
         />
@@ -210,7 +243,9 @@ const PHOTO_DONE = { approve: 'Photo approved.', remove: 'Photo removed.' }
 
 // Food photos Gemini flagged (ADR 0017 step e). A held photo is kept untouched until an admin
 // decides: Approve shows it, Remove deletes its files. The owner sees "Under review" meanwhile.
-function PhotoReviewList() {
+function PhotoReviewList({ onSuspended }) {
+  const { session } = useAuth()
+  const me = session?.user?.id
   const [rows, setRows] = useState([])
   const [names, setNames] = useState({})
   const [urls, setUrls] = useState({})
@@ -259,8 +294,8 @@ function PhotoReviewList() {
     tab.location.href = data.signedUrl
   }
 
-  async function decide(photo, decision) {
-    if (!window.confirm(PHOTO_CONFIRM[decision])) return
+  async function decide(photo, decision, suspend = false) {
+    if (!window.confirm(suspend ? SUSPEND_CONFIRM : PHOTO_CONFIRM[decision])) return
     let note = null
     if (decision === 'remove') {
       const typed = window.prompt('Note for the audit log (optional, for example "reported to Offlimits"):', '')
@@ -277,7 +312,14 @@ function PhotoReviewList() {
         if (storageError) console.warn('removed photo files not all deleted', storageError.message)
       }
       setRows(prev => prev.filter(r => r.id !== photo.id))
-      toast.success(PHOTO_DONE[decision], { id: toastId })
+      if (suspend) {
+        const result = await suspendAfterRemove(photo.owner_id, note, PHOTO_DONE[decision])
+        if (result.ok) toast.success(result.text, { id: toastId })
+        else toast.error(result.text, { id: toastId })
+        onSuspended()
+      } else {
+        toast.success(PHOTO_DONE[decision], { id: toastId })
+      }
     } catch (err) {
       toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
       // Another admin may have decided first: show the list as it is now.
@@ -318,6 +360,12 @@ function PhotoReviewList() {
                 <Trash2 className="h-3.5 w-3.5 mr-1" />
                 Remove
               </Button>
+              {canOfferSuspend('photo', photo, me) && (
+                <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === photo.id} onClick={() => decide(photo, 'remove', true)}>
+                  <UserX className="h-3.5 w-3.5 mr-1" />
+                  Remove and suspend
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -334,7 +382,9 @@ const COMMENT_DONE = { keep: 'Comment kept.', remove: 'Comment removed.' }
 
 // Public comments someone reported (ADR 0017 rule 6, step f part 2). A reported comment is hidden
 // from everyone but its author and admins until an admin decides: Keep shows it, Remove deletes it.
-function CommentReportList() {
+function CommentReportList({ onSuspended }) {
+  const { session } = useAuth()
+  const me = session?.user?.id
   const [rows, setRows] = useState([])
   const [names, setNames] = useState({})
   const [reports, setReports] = useState({})
@@ -368,8 +418,8 @@ function CommentReportList() {
 
   useEffect(() => { load() }, [load])
 
-  async function decide(comment, decision) {
-    if (!window.confirm(COMMENT_CONFIRM[decision])) return
+  async function decide(comment, decision, suspend = false) {
+    if (!window.confirm(suspend ? SUSPEND_CONFIRM : COMMENT_CONFIRM[decision])) return
     let note = null
     if (decision === 'remove') {
       const typed = window.prompt('Note for the audit log (optional):', '')
@@ -382,7 +432,14 @@ function CommentReportList() {
       const { error } = await supabase.rpc('review_comment_report', { p_comment: comment.id, p_decision: decision, p_note: note })
       if (error) throw error
       setRows(prev => prev.filter(r => r.id !== comment.id))
-      toast.success(COMMENT_DONE[decision], { id: toastId })
+      if (suspend) {
+        const result = await suspendAfterRemove(comment.author, note, COMMENT_DONE[decision])
+        if (result.ok) toast.success(result.text, { id: toastId })
+        else toast.error(result.text, { id: toastId })
+        onSuspended()
+      } else {
+        toast.success(COMMENT_DONE[decision], { id: toastId })
+      }
     } catch (err) {
       toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
       load()
@@ -412,6 +469,71 @@ function CommentReportList() {
                 <Trash2 className="h-3.5 w-3.5 mr-1" />
                 Remove
               </Button>
+              {canOfferSuspend('comment', c, me) && (
+                <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === c.id} onClick={() => decide(c, 'remove', true)}>
+                  <UserX className="h-3.5 w-3.5 mr-1" />
+                  Remove and suspend
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+// People an admin suspended (ADR 0017 step f part 3b). Lift lets them sign in again and shows their content again.
+function SuspendedList({ refreshKey }) {
+  const [rows, setRows] = useState([])
+  const [names, setNames] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(null)
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('suspensions').select('user_id, suspended_at, note').order('suspended_at', { ascending: false })
+    if (error) {
+      toast.error(`Could not load the suspended people: ${error.message}`)
+      setLoading(false)
+      return
+    }
+    const list = data ?? []
+    setRows(list)
+    if (list.length > 0) {
+      const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', list.map(r => r.user_id))
+      setNames(Object.fromEntries((profiles ?? []).map(pr => [pr.id, pr.display_name])))
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { load() }, [load, refreshKey])
+
+  async function lift(row) {
+    if (!window.confirm('Lift this suspension? They can sign in again and what they added is visible again.')) return
+    setBusy(row.user_id)
+    const problem = await suspendUser(row.user_id, 'lift')
+    if (problem) toast.error(problem)
+    else toast.success('Suspension lifted.')
+    setBusy(null)
+    load()
+  }
+
+  if (loading) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Nobody is suspended.</p>
+  return (
+    <div className="flex flex-col gap-4">
+      {rows.map(row => (
+        <Card key={row.user_id}>
+          <CardContent className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">
+              {names[row.user_id] ?? 'Unknown person'} · {dateFormat.format(new Date(row.suspended_at))}
+              {row.note && <span className="block">{row.note}</span>}
+            </p>
+            <div>
+              <Button variant="outline" size="sm" className="rounded-full" disabled={busy === row.user_id} onClick={() => lift(row)}>
+                {busy === row.user_id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+                Lift suspension
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -422,6 +544,8 @@ function CommentReportList() {
 
 export default function Review() {
   const { isAdmin } = useAuth()
+  const [suspendedKey, setSuspendedKey] = useState(0)
+  const refreshSuspended = useCallback(() => setSuspendedKey(k => k + 1), [])
   // The admin flag is loaded before the signed-in pages render, so this doesn't bounce an admin.
   if (!isAdmin) return <Navigate to="/recipes" replace />
   return (
@@ -438,7 +562,7 @@ export default function Review() {
           without the content checks; Remove deletes its files; Hold keeps it here.
         </p>
       </div>
-      <ReviewList />
+      <ReviewList onSuspended={refreshSuspended} />
       <div className="space-y-1 pt-2">
         <h2 className="text-xl font-semibold">Food photos</h2>
         <p className="text-sm text-muted-foreground">
@@ -446,7 +570,7 @@ export default function Review() {
           Approve shows the photo; Remove deletes its files.
         </p>
       </div>
-      <PhotoReviewList />
+      <PhotoReviewList onSuspended={refreshSuspended} />
       <div className="space-y-1 pt-2">
         <h2 className="text-xl font-semibold">Reported comments</h2>
         <p className="text-sm text-muted-foreground">
@@ -454,7 +578,15 @@ export default function Review() {
           Keep shows the comment again; Remove deletes it.
         </p>
       </div>
-      <CommentReportList />
+      <CommentReportList onSuspended={refreshSuspended} />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Suspended people</h2>
+        <p className="text-sm text-muted-foreground">
+          Suspended people cannot sign in, and what they added is hidden from everyone but admins. A session that was already open
+          can last up to an hour. Lift a suspension to undo all of it. Suspend someone with Remove and suspend, above.
+        </p>
+      </div>
+      <SuspendedList refreshKey={suspendedKey} />
     </div>
   )
 }
