@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { signInErrorMessage } from '@/lib/suspensions'
 import { supabase } from '@/lib/supabase'
 
 const AuthContext = createContext(null)
@@ -37,7 +38,8 @@ async function fetchUnitPrefs(userId) {
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined)
-  const [authError, setAuthError] = useState(null)
+  // A banned account's Google sign-in comes back to this address with an error in it.
+  const [authError, setAuthError] = useState(() => signInErrorMessage(window.location.search + window.location.hash))
   const [isAdmin, setIsAdmin] = useState(false)
   const [adminMode, setAdminMode] = useState(() => localStorage.getItem('adminMode') === 'true')
   const [unitPrefs, setUnitPrefs] = useState(DEFAULT_UNIT_PREFS)
