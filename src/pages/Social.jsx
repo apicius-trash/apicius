@@ -263,6 +263,7 @@ export default function Social() {
   const openInvites = invites.filter((i) => inviteStatus(i, now) === 'pending')
   const [confirmRemove, setConfirmRemove] = useState(null)
   const [justInvited, setJustInvited] = useState(null)
+  const [emailedTo, setEmailedTo] = useState(null) // the address the app just emailed, if it did
   const { session } = useAuth()
   const inviterName = session?.user?.user_metadata?.full_name
   const messageFor = (i) => inviteMessage({ inviterName, email: i.email, appUrl: window.location.origin, expiresAt: i.expires_at })
@@ -273,6 +274,7 @@ export default function Social() {
     if (message) { toast.error(message); return false }
     setJustInvited(email)
     const emailed = await sendInviteEmail(data)
+    setEmailedTo(emailed ? email : null)
     toast.success(emailed
       ? `${email} can now sign in. We emailed them an invitation.`
       : `${email} can now sign in. Send them the invite so they know.`)
@@ -400,12 +402,16 @@ export default function Social() {
                 disabled={left === 0}
                 hint={left === 0
                   ? 'You have used today’s invites. Try again tomorrow.'
-                  : `Inviting lets them sign in for ${INVITE_DAYS} days. The app doesn’t email them, so send the invite yourself. ${left} left today. You will become friends when they sign in.`}
+                  : `Inviting lets them sign in for ${INVITE_DAYS} days. We email them an invitation with a login link. ${left} left today. You will become friends when they sign in.`}
               />
               {newInvite && (
                 <div className="space-y-2.5 rounded-xl bg-muted p-3">
                   <p className="text-sm">
-                    <span className="font-semibold">Now send {newInvite.email} the invite.</span> The app doesn’t email them.
+                    {emailedTo === newInvite.email ? (
+                      <><span className="font-semibold">We emailed {newInvite.email} an invitation.</span> You can also send it yourself.</>
+                    ) : (
+                      <><span className="font-semibold">Now send {newInvite.email} the invite.</span> We could not email them.</>
+                    )}
                   </p>
                   <InviteActions message={messageFor(newInvite)} size="lg" />
                 </div>
