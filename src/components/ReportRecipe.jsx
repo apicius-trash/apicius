@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Flag, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { notifyReport } from '@/hooks/notifyReport'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { REPORT_REASONS, canReport, reportErrorMessage } from '@/lib/reports'
@@ -23,6 +24,7 @@ export default function ReportRecipe({ recipe, onReported }) {
     const { error } = await supabase.rpc('report_recipe', { p_recipe: recipe.id, p_reason: reason })
     setBusy(false)
     if (error) { toast.error(reportErrorMessage(error.message)); return }
+    notifyReport()
     toast.success('Reported. The recipe is hidden until an admin has looked at it.')
     setOpen(false)
     onReported?.()

@@ -164,6 +164,16 @@ Set per Supabase project with `npx supabase secrets set NAME=value --project-ref
 
 Rotation: add `RETAILER_TOKEN_KEY_V2`, re-wrap the data keys, then remove V1 ([ADR 0003](adr/0003-retailer-token-handling.md)).
 
+### Edge Function secrets for admin emails
+
+The `notify-report` function emails the admins when something is reported ([ADR 0017](adr/0017-moderating-uploads.md), step f part 3). Set per project like the secrets above; without all three it sends nothing:
+
+| Secret | Value |
+|---|---|
+| `RESEND_API_KEY` | A Resend API key with sending access only. A separate key for preview and production |
+| `REPORT_EMAIL_FROM` | The sender, for example `Apicius <reports@your-domain>` (a domain verified in Resend) |
+| `APP_URL` | The site's address for that project (preview URL or the production domain), no trailing slash needed |
+
 ### Data location
 
 Both Supabase projects (production and preview) run in **West EU (Ireland)**, so the database, storage and Edge Functions stay in the EU. Vercel and Gemini are processors outside Supabase — see [record-of-processing.md](privacy/record-of-processing.md).
