@@ -5,6 +5,7 @@ import UserMenu from '@/components/UserMenu'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import TermsGate from '@/components/TermsGate'
 import CookCheckIn from '@/components/CookCheckIn'
+import FriendRequestPrompt from '@/components/FriendRequestPrompt'
 import PDFUploader from '@/components/PDFUploader'
 import { useShoppingList } from '@/hooks/useShoppingList'
 import { useTheme } from '@/hooks/useTheme'
@@ -124,6 +125,8 @@ export default function AppShell() {
               <Outlet context={{ shoppingList, refreshKey }} />
               {/* "It looks like you cooked X" (ADR 0014): asks about possible cooks, on every page. */}
               <CookCheckIn />
+              {/* A waiting friend request, once when the app opens. */}
+              <FriendRequestPrompt />
             </TermsGate>
           </Suspense>
         </ErrorBoundary>
