@@ -15,8 +15,8 @@ const ALL = [A, B, C, D, E]
 const ids = list => list.map(p => p.id)
 
 describe('PHOTO_SORTS', () => {
-  it('offers newest first, oldest first and place A-Z, newest first by default', () => {
-    expect(PHOTO_SORTS.map(s => s.id)).toEqual(['newest', 'oldest', 'place'])
+  it('offers newest, oldest, place, country and continent', () => {
+    expect(PHOTO_SORTS.map(s => s.id)).toEqual(['newest', 'oldest', 'place', 'country', 'continent'])
     expect(PHOTO_SORTS.every(s => typeof s.label === 'string' && s.label)).toBe(true)
   })
 })
