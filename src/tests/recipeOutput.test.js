@@ -31,7 +31,7 @@ describe('cleanParsedRecipe', () => {
   it('keeps a normal recipe as it is', () => {
     const result = clean()
     expect(result.ok).toBe(true)
-    expect(result.recipe).toEqual(reply())
+    expect(result.recipe).toEqual({ ...reply(), course: null })
   })
 
   it('refuses a reply that is not an object', () => {

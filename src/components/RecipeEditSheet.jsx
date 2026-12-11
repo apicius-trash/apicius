@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { canonicalGuess, checkRecipeEdit, editFormFrom, ingredientsChanged, saveModes } from '@/lib/recipeEdit'
 import { useAuth } from '@/context/AuthContext'
 import { useRecipeIngredients } from '@/hooks/useRecipeIngredients'
+import { COURSES } from '../../supabase/functions/_shared/courses.ts'
 
 const SAVE_ERRORS = {
   not_yours: 'Only the person who added this recipe can replace it. Save it as your own copy instead.',
@@ -46,11 +47,12 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
   const canReplace = modes.includes('replace')
   const { ingredients, loading } = useRecipeIngredients(open ? recipe.id : null)
   const [form, setForm] = useState(() => editFormFrom(recipe, []))
+  const [course, setCourse] = useState(recipe?.course ?? '')
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (open && !loading) { setForm(editFormFrom(recipe, ingredients)); setErrors({}) }
+    if (open && !loading) { setForm(editFormFrom(recipe, ingredients)); setCourse(recipe?.course ?? ''); setErrors({}) }
   }, [open, loading, recipe, ingredients])
 
   const set = (patch) => setForm(f => ({ ...f, ...patch }))
@@ -86,8 +88,14 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
         canonical_name: before[i.id]?.name === i.name ? null : canonicalGuess(i.name),
       })),
     })
+    if (error) { setBusy(false); toast.error(saveError(error.message)); return }
+    // The course is saved on its own (ADR 0018); on a copy it goes to the copy.
+    // A copy starts without the course, so it is set whenever there is one.
+    if (mode === 'copy' ? course !== '' : (recipe.course ?? '') !== course) {
+      const { error: courseError } = await supabase.rpc('set_recipe_course', { p_recipe: savedId ?? recipe.id, p_course: course || null })
+      if (courseError) toast.error("The recipe is saved, but its course couldn't be changed.")
+    }
     setBusy(false)
-    if (error) { toast.error(saveError(error.message)); return }
     toast.success(mode === 'copy' ? 'Saved as your own copy. Only you and your household see it.' : 'Recipe saved.')
     onSaved(savedId ?? recipe.id, ingredientsChanged(ingredients, v.ingredients))
   }
@@ -108,6 +116,14 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
             Name
             <input value={form.name} onChange={e => set({ name: e.target.value })} className={`${box} h-11 text-base`} />
             {errors.name && <span className="text-sm font-normal text-destructive">{errors.name}</span>}
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Course
+            <select value={course} onChange={e => setCourse(e.target.value)} className={`${box} h-11 text-base`}>
+              <option value="">Not set</option>
+              {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
           </label>
 
           <div className="flex flex-wrap gap-4">

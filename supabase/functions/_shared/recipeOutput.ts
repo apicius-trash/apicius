@@ -12,6 +12,8 @@
 // escapeLike(text)              text for an ilike pattern that matches only itself.
 // sameSiteImage(image, page)    an image address Gemini reported, kept only on the page's own site.
 
+import { cleanCourse } from './courses.ts'
+
 export const RECIPE_LIMITS = {
   name: 120,
   shortText: 100, // source, cuisine, ingredient name / canonical name / unit / preparation
@@ -46,6 +48,7 @@ export interface CleanRecipe {
   difficulty: string | null
   cuisine: string | null
   protein_source: string | null
+  course: string | null
   nutrition_printed: Record<string, unknown> | null
   nutrition_estimate: Record<string, unknown> | null
   tags: string[]
@@ -222,6 +225,7 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
       difficulty: oneOf(raw.difficulty, DIFFICULTIES),
       cuisine: shortText(raw.cuisine),
       protein_source: oneOf(raw.protein_source, PROTEINS),
+      course: cleanCourse(raw.course),
       // Checked number by number by mergeNutrition in parse-recipe.
       nutrition_printed: isObject(raw.nutrition_printed) ? raw.nutrition_printed : null,
       nutrition_estimate: isObject(raw.nutrition_estimate) ? raw.nutrition_estimate : null,
