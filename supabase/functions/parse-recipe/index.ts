@@ -3,6 +3,7 @@ import { extractRecipeData, helloFreshStepImages, linkFilename, pagePhotos, page
 import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
+import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
 import {
   IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings, PERSONAL_DATA_PROMPT,
@@ -282,11 +283,13 @@ const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the 
       "canonical_name": "base-form ingredient for search, in English — strip preparation, quantity words, and adjectives (e.g. 'chicken breast' → 'chicken', 'fresh garlic cloves' → 'garlic', 'extra virgin olive oil' → 'olive oil', 'baby spinach leaves' → 'spinach', 'soy sauce' → 'soy sauce'). Use the shortest recognisable common name.",
       "quantity": numeric value or null,
       "unit": "unit string or null — see PACKAGED ITEMS below",
-      "preparation": "prep method, in English (e.g. diced, sliced) or null",
-      "display_order": 1
+      "preparation": "every preparation the recipe applies to this ingredient, in English (e.g. finely diced, grated, zested and juiced), or null — see INGREDIENT ORDER AND PREPARATION below",
+      "display_order": 1 — the number of this ingredient in the order the steps first use it
     }
   ]
 }
+
+${INGREDIENT_RULES}
 
 DUAL-QUANTITY INGREDIENTS: Some recipes list quantities for multiple serving sizes in the same column, separated by a delimiter such as "|" or "/". Examples: "4 oz | 8 oz", "1 | 2", "2 Cloves | 4 Cloves", "¾ Cup | 1½ Cups". When you see this pattern:
 - Always extract the FIRST value as "quantity" and the FIRST unit as "unit" (e.g. "4 oz | 8 oz" → quantity: 4, unit: "oz"; "¾ Cup | 1½ Cups" → quantity: 0.75, unit: "Cup").
@@ -817,6 +820,8 @@ Deno.serve(async (req) => {
       tags: parsed.tags ?? [],
       steps: parsed.steps ?? [],
       ingredient_fingerprint: fingerprint,
+      // Ingredients come in order of use with prep notes (ADR 0019), so the backfill skips this recipe.
+      ingredients_ordered_at: new Date().toISOString(),
       // A (re)parse replaces any edits (ADR 0015 point 8), so the recipe is no longer "edited".
       edited_at: null,
       edited_by: null,

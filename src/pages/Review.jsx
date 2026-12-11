@@ -11,6 +11,7 @@ import { reportReasonCounts } from '@/lib/reports'
 import { canOfferSuspend } from '@/lib/suspensions'
 import { suspendUser } from '@/hooks/suspendUser'
 import { backfillCourses } from '@/hooks/backfillCourses'
+import { backfillIngredientOrder } from '@/hooks/backfillIngredientOrder'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
 // Admins only (docs/adr/0017-moderating-uploads.md): the uploads Gemini flagged, and those an
@@ -583,6 +584,46 @@ function CourseBackfill() {
   )
 }
 
+// Puts older recipes' ingredients in order of use and adds prep notes (ADR 0019), 10 recipes at a time,
+// until none are left or a round changes nothing. Admins only; the function checks it too.
+function IngredientOrderBackfill() {
+  const [missing, setMissing] = useState(null)
+  const [running, setRunning] = useState(false)
+
+  const count = useCallback(async () => {
+    const { count: n } = await supabase.from('recipes').select('id', { count: 'exact', head: true }).eq('status', 'ready').is('ingredients_ordered_at', null)
+    setMissing(n ?? 0)
+  }, [])
+  useEffect(() => { count() }, [count])
+
+  async function run() {
+    setRunning(true)
+    const toastId = toast.loading('Sorting ingredients…')
+    const result = await backfillIngredientOrder(({ remaining }) => toast.loading(`Sorting ingredients… ${remaining} left`, { id: toastId }))
+    setRunning(false)
+    if (result.error) toast.error(result.error, { id: toastId })
+    else toast.success(result.remaining > 0 ? `Done for now: ${result.remaining} recipes could not be sorted.` : 'All recipes are sorted.', { id: toastId })
+    count()
+  }
+
+  if (missing === null) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-muted-foreground flex-1 min-w-[12rem]">
+          {missing === 0 ? 'Every recipe lists its ingredients in order of use.' : `${missing} recipe${missing === 1 ? ' is' : 's are'} not sorted yet (ingredients in order of use, with prep notes).`}
+        </p>
+        {missing > 0 && (
+          <Button variant="outline" size="sm" className="rounded-full" disabled={running} onClick={run}>
+            {running ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+            Sort ingredients with Gemini
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function Review() {
   const { isAdmin } = useAuth()
   const [suspendedKey, setSuspendedKey] = useState(0)
@@ -636,6 +677,14 @@ export default function Review() {
         </p>
       </div>
       <CourseBackfill />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Ingredient order</h2>
+        <p className="text-sm text-muted-foreground">
+          New recipes list ingredients in the order the steps use them, with prep notes (diced, grated…). Recipes added earlier can be sorted here.
+          Gemini sees each recipe&apos;s ingredients and steps; your edits and existing notes are kept.
+        </p>
+      </div>
+      <IngredientOrderBackfill />
     </div>
   )
 }
