@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Check, ExternalLink, FileText, ImagePlus, Minus, Pencil, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, FileText, ImagePlus, Minus, Trash2, Pencil, Plus, RotateCcw, Share2, Sun } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
-import { canAddCover, coverPhotoPath } from '@/lib/recipeCover'
+import { canAddCover, canChangeCover, coverPhotoPath, ownCoverFile } from '@/lib/recipeCover'
 import { copyLabel, withOriginalFiles } from '@/lib/recipeEdit'
 import { canOpenOriginalPdf } from '@/lib/recipeAccess'
 import { shrinkTo } from '@/lib/photoShrink'
@@ -428,8 +428,14 @@ function useRecipeExtras(recipe) {
 }
 
 // The uploader adds a cover photo when the recipe has none — e.g. a link recipe whose site
-// refused our server the photo (Serious Eats). Shrunk to 1600 px JPEG without metadata.
-function AddCoverButton({ recipe, userId, onAdded }) {
+// refused our server the photo (Serious Eats) — and can change or remove it later. Shrunk to
+// 1600 px JPEG without metadata. A replaced or removed file in the uploader's own covers folder is
+// deleted from storage afterwards.
+async function deleteOldCover(oldPath, userId) {
+  if (ownCoverFile(oldPath, userId)) await supabase.storage.from('recipe-pdfs').remove([oldPath])
+}
+
+function AddCoverButton({ recipe, userId, oldPath = null, label = 'Add cover photo', onAdded }) {
   const [busy, setBusy] = useState(false)
   async function onPick(e) {
     const file = e.target.files?.[0]
@@ -443,12 +449,13 @@ function AddCoverButton({ recipe, userId, onAdded }) {
       if (upErr) throw upErr
       const { error: setErr } = await supabase.rpc('set_recipe_cover', { p_recipe: recipe.id, p_path: path })
       if (setErr) throw setErr
+      if (oldPath) await deleteOldCover(oldPath, userId).catch(() => {})
       const { data } = await supabase.storage.from('recipe-pdfs').createSignedUrl(path, 3600)
       onAdded(path, data?.signedUrl ?? null)
-      toast.success('Cover photo added')
+      toast.success(oldPath ? 'Cover photo changed' : 'Cover photo added')
     } catch (err) {
       const msg = String(err?.message ?? err)
-      toast.error(/unsupported/.test(msg) ? "This browser can't open that photo. Try a JPG, or Safari for HEIC." : "Couldn't add the cover photo. Please try again.")
+      toast.error(/unsupported/.test(msg) ? "This browser can't open that photo. Try a JPG, or Safari for HEIC." : "Couldn't save the cover photo. Please try again.")
     } finally {
       setBusy(false)
     }
@@ -456,9 +463,30 @@ function AddCoverButton({ recipe, userId, onAdded }) {
   return (
     <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-background/90 px-4 text-sm font-semibold shadow-sm hover:text-primary-text ${busy ? 'pointer-events-none opacity-60' : ''}`}>
       <ImagePlus className="h-4 w-4" aria-hidden="true" />
-      {busy ? 'Adding…' : 'Add cover photo'}
+      {busy ? 'Saving…' : label}
       <input type="file" accept="image/*" className="sr-only" onChange={onPick} disabled={busy} />
     </label>
+  )
+}
+
+function RemoveCoverButton({ recipe, userId, oldPath, onRemoved }) {
+  const [busy, setBusy] = useState(false)
+  async function remove() {
+    if (!window.confirm('Remove the cover photo?')) return
+    setBusy(true)
+    const { error } = await supabase.rpc('remove_recipe_cover', { p_recipe: recipe.id })
+    if (error) { setBusy(false); toast.error("Couldn't remove the cover photo. Please try again."); return }
+    await deleteOldCover(oldPath, userId).catch(() => {})
+    setBusy(false)
+    onRemoved()
+    toast.success('Cover photo removed')
+  }
+  return (
+    <button type="button" onClick={remove} disabled={busy}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background/90 px-4 text-sm font-semibold shadow-sm hover:text-destructive disabled:opacity-60">
+      <Trash2 className="h-4 w-4" aria-hidden="true" />
+      {busy ? 'Removing…' : 'Remove'}
+    </button>
   )
 }
 
@@ -556,9 +584,12 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
   useCookDetection(recipe.id, { wakeLockOn: wakeLock.on, inThisWeek: inList, enabled: recipe.status === 'ready' })
   const { coverUrl, setCoverUrl, uploader } = useRecipeExtras(recipe)
   const { session } = useAuth()
-  const [addedCover, setAddedCover] = useState(null)
-  useEffect(() => { setAddedCover(null) }, [recipe.id])
-  const showAddCover = !addedCover && canAddCover(recipe, session?.user?.id)
+  // The cover as changed on this page: undefined until then, then the new path, or null once removed.
+  const [coverOverride, setCoverOverride] = useState(undefined)
+  useEffect(() => { setCoverOverride(undefined) }, [recipe.id])
+  const coverRecipe = coverOverride === undefined ? recipe : { ...recipe, cover_path: coverOverride }
+  const showAddCover = canAddCover(coverRecipe, session?.user?.id)
+  const showChangeCover = canChangeCover(coverRecipe, session?.user?.id)
   // "Cooked 14 times · by 6 people · ★ 4.3 (9 ratings)" and "You've cooked this 3 times" (ADR 0014).
   const cookStats = useCookStats([recipe.id])[recipe.id]
   const cooked = cookedLabel(cookStats)
@@ -597,9 +628,28 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
 
       <div className="flex flex-wrap items-start gap-10">
         <section className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
-          <div className="aspect-[4/3] overflow-hidden rounded-[22px] bg-muted">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-muted">
             {coverUrl ? (
-              <img src={coverUrl} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+              <>
+                <img src={coverUrl} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                {showChangeCover && (
+                  <div className="absolute bottom-3 right-3 flex gap-2">
+                    <AddCoverButton
+                      recipe={recipe}
+                      userId={session.user.id}
+                      oldPath={coverRecipe.cover_path}
+                      label="Change photo"
+                      onAdded={(path, url) => { setCoverOverride(path); if (url) setCoverUrl(url) }}
+                    />
+                    <RemoveCoverButton
+                      recipe={recipe}
+                      userId={session.user.id}
+                      oldPath={coverRecipe.cover_path}
+                      onRemoved={() => { setCoverOverride(null); setCoverUrl(null) }}
+                    />
+                  </div>
+                )}
+              </>
             ) : (
               <span className="flex h-full w-full flex-col items-center justify-center gap-4">
                 <FileText className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
@@ -607,7 +657,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
                   <AddCoverButton
                     recipe={recipe}
                     userId={session.user.id}
-                    onAdded={(path, url) => { setAddedCover(path); if (url) setCoverUrl(url) }}
+                    onAdded={(path, url) => { setCoverOverride(path); if (url) setCoverUrl(url) }}
                   />
                 )}
               </span>
