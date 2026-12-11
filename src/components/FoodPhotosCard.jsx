@@ -10,6 +10,7 @@ import { addPhotoArgs, cellKey, foodPhotoErrorMessage, foodPhotoPaths, lookupCel
 import { addFoodPhoto, getFoodPhotoDefault, photoIdsWithSuggestions, placeSearch, suggestDishesInBackground, useFoodPhotos } from '@/hooks/useFoodPhotos'
 import { photosNeedingDishes } from '@/lib/foodDishes'
 import { photoCheckText } from '@/lib/foodMap'
+import { PHOTO_SORTS, groupPhotosByPlace } from '@/lib/photoSort'
 import { dropSelected, dropWithoutPlace, groupByDay, placeForSelected, toggleIds } from '@/lib/photoBatch'
 import FoodPhotoEditSheet from '@/components/FoodPhotoEditSheet'
 import BulkUploadHelp from '@/components/BulkUploadHelp'
@@ -19,7 +20,7 @@ import PlacePicker, { Attribution } from '@/components/PlacePicker'
 // browser reads each photo's location and date, sends only the location rounded to ~10 km to
 // find the nearest city, shrinks the photo (no metadata) and uploads it. Photos without a
 // place can get one by search, or are added without one (not on the map). Who sees new photos
-// comes from Settings. Below: my photos, newest first; tap one to change its place or who can
+// comes from Settings. Below: my photos, sorted (newest first by default) and grouped by city; tap one to change its place or who can
 // see it (FoodPhotoEditSheet, F1e), or delete it.
 
 const WORKERS = 3
@@ -136,6 +137,7 @@ function PhotoTile({ photo, groupName, onOpen, onDelete }) {
 export default function FoodPhotosCard({ groups = [] }) {
   const { me, photos, loading, reload, remove, update } = useFoodPhotos()
   const [editing, setEditing] = useState(null)
+  const [sortId, setSortId] = useState('newest')
   const inputRef = useRef(null)
   const [step, setStep] = useState('idle') // idle | reading | finding | review | adding
   const [progress, setProgress] = useState({ done: 0, total: 0 })
@@ -147,6 +149,7 @@ export default function FoodPhotosCard({ groups = [] }) {
   const [confirmingSkip, setConfirmingSkip] = useState(false)
   const [dishProgress, setDishProgress] = useState(null) // { done, total } while suggesting
 
+  const photoGroups = useMemo(() => groupPhotosByPlace(photos, sortId), [photos, sortId])
   const groupNames = useMemo(() => Object.fromEntries(groups.map(g => [g.id, g.name])), [groups])
   const room = Math.max(0, FOOD_PHOTO_LIMIT - photos.length)
 
@@ -431,15 +434,33 @@ export default function FoodPhotosCard({ groups = [] }) {
             </div>
           )
         ) : (
-          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-            {photos.map(p => (
-              <PhotoTile key={p.id} photo={p} groupName={groupNames[p.group_id]} onOpen={setEditing} onDelete={async (photo) => {
-                const { message } = await remove(photo)
-                if (message) { toast.error(message); return false }
-                return true
-              }} />
+          <div className="flex flex-col gap-4">
+            {photos.length > 1 && (
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Sort</span>
+                <select value={sortId} onChange={(e) => setSortId(e.target.value)}
+                  className="h-9 rounded-full border border-input bg-card px-3 text-sm font-semibold">
+                  {PHOTO_SORTS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
+            {photoGroups.map(group => (
+              <section key={group.key} className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">
+                  {group.label} <span className="font-normal text-muted-foreground">· {group.photos.length}</span>
+                </h3>
+                <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                  {group.photos.map(p => (
+                    <PhotoTile key={p.id} photo={p} groupName={groupNames[p.group_id]} onOpen={setEditing} onDelete={async (photo) => {
+                      const { message } = await remove(photo)
+                      if (message) { toast.error(message); return false }
+                      return true
+                    }} />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
         <FoodPhotoEditSheet
           photo={editing && (photos.find(p => p.id === editing.id) ?? editing)}
