@@ -11,7 +11,7 @@ Apicius is a web app for collecting your recipes, planning the week and building
 ## What it does
 
 - **Add recipes** from a HelloFresh PDF, a link to a recipe page, or photos of a cookbook page. Gemini reads each one into a name, ingredients, steps and nutrition, in English. It also turns away anything that isn't a recipe and holds back anything inappropriate for an admin to review before anyone else sees it. Food photos and link-import images get the same check.
-- **Find recipes** by ingredient, equipment, or whose they are (all, mine, friends').
+- **Find recipes** by ingredient, equipment, course (mains, desserts, soups…), or whose they are (all, mine, friends').
 - **Cook** with scaling by servings or ingredient, °C/°F and metric/US units, and protein swaps (vegetarian, meat, or half and half).
 - **Edit** your own recipes, or save a private copy of anyone else's.
 - **Shop together:** one shopping list per household, merged across recipes and grouped by aisle.
@@ -48,7 +48,7 @@ src/
 
 supabase/
 ├── migrations/      # schema changes, deployed by CI. Never run them by hand
-├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-*, notify-report, send-invite-email, suspend-user, …)
+├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-*, notify-report, send-invite-email, suspend-user, backfill-courses, …)
 │   └── _shared/     # code shared between functions, incl. the retailer adapter and the email, moderation and suspension logic
 └── seed.sql         # seed template (no real emails)
 

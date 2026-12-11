@@ -13,6 +13,7 @@ import WeekListButton from '@/components/WeekListButton'
 import { RECIPE_FILTERS, normalizeRecipeFilter, filterRecipes, groupFilterKey, groupIdOf } from '@/lib/recipeFilter'
 import { useGroups } from '@/hooks/useGroups'
 import { equipmentInUse, filterByEquipment } from '@/lib/equipment'
+import { coursesInUse, filterByCourse } from '@/lib/courses'
 import { recipeCardMeta, catalogueHeading, weekListNote } from '@/lib/recipeCard'
 import { cookedCardLabel } from '@/lib/cookDetection'
 import { reparseCheck } from '@/lib/recipeEdit'
@@ -214,6 +215,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   const friendIds = useFriendIds()
   const { groups, loading: groupsLoading } = useGroups()
   const [equipmentFilter, setEquipmentFilter] = useState([]) // equipment chips chosen (AND)
+  const [courseFilter, setCourseFilter] = useState([]) // course chips chosen (any of them)
 
   function setOwnerFilter(filter) {
     setOwnerFilterRaw(filter)
@@ -569,9 +571,19 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   // Equipment chips (src/lib/equipment.js, read from the steps) narrow ready recipes only.
   const equipmentOptions = [...new Set([...equipmentInUse(ingredientRecipes.filter(r => r.status === 'ready')), ...equipmentFilter])]
   const equipmentMatches = new Set(filterByEquipment(ingredientRecipes.filter(r => r.status === 'ready'), equipmentFilter).map(r => r.id))
-  const displayRecipes = equipmentFilter.length
+  const afterEquipment = equipmentFilter.length
     ? ingredientRecipes.filter(r => r.status !== 'ready' || equipmentMatches.has(r.id))
     : ingredientRecipes
+  // Course chips (docs/adr/0018) narrow ready recipes too, among those the other filters left.
+  const readyAfterEquipment = afterEquipment.filter(r => r.status === 'ready')
+  const courseOptions = [...new Set([...coursesInUse(readyAfterEquipment), ...courseFilter])]
+  const courseMatches = new Set(filterByCourse(readyAfterEquipment, courseFilter).map(r => r.id))
+  const displayRecipes = courseFilter.length
+    ? afterEquipment.filter(r => r.status !== 'ready' || courseMatches.has(r.id))
+    : afterEquipment
+  function toggleCourse(label) {
+    setCourseFilter(prev => (prev.includes(label) ? prev.filter(l => l !== label) : [...prev, label]))
+  }
   function toggleEquipment(label) {
     setEquipmentFilter(prev => (prev.includes(label) ? prev.filter(l => l !== label) : [...prev, label]))
   }
@@ -710,6 +722,33 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
           })}
           {equipmentFilter.length > 0 && (
             <button type="button" onClick={() => setEquipmentFilter([])} className="h-9 px-2 text-sm font-semibold text-primary-text underline underline-offset-2">
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
+      {courseOptions.length > 0 && (
+        <div role="group" aria-label="Course" className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-muted-foreground">Course</span>
+          {courseOptions.map(label => {
+            const active = courseFilter.includes(label)
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleCourse(label)}
+                className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${
+                  active ? 'border-foreground bg-foreground text-background' : 'border-input bg-card hover:bg-accent'
+                }`}
+              >
+                {label}
+              </button>
+            )
+          })}
+          {courseFilter.length > 0 && (
+            <button type="button" onClick={() => setCourseFilter([])} className="h-9 px-2 text-sm font-semibold text-primary-text underline underline-offset-2">
               Clear
             </button>
           )}
