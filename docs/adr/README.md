@@ -25,6 +25,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0019](0019-ingredient-order-and-prep.md) | Ingredients in order of use with prep notes; admin backfill for older recipes | Accepted |
 | [0020](0020-share-links.md) | Share a recipe with a link for people outside the app; visitors join by invite | Proposed |
 | [0021](0021-profile-pages.md) | Profile pages: any member can open a person's page; it shows only what the viewer may already see, with no settings | Proposed |
+| [0022](0022-i-cooked-this.md) | "I cooked this": a button that logs a cook (counts as Yes) with a rating, a comment and up to 3 checked recipe-only photos | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
