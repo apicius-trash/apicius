@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FileText, ShieldAlert, ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon } from 'lucide-react'
+import { FileText, ShieldAlert, ShieldCheck, Thermometer, Ruler, Scale, Settings as SettingsIcon, User } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import {
@@ -115,6 +115,10 @@ export default function UserMenu() {
           </DropdownMenuItem>
         )}
         {isAdmin && <DropdownMenuSeparator />}
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => navigate(`/people/${user.id}`)}>
+          <User className="h-4 w-4 text-muted-foreground" />
+          <span>My profile</span>
+        </DropdownMenuItem>
         <DropdownMenuItem
           className="cursor-pointer gap-2"
           onSelect={(e) => e.preventDefault()}

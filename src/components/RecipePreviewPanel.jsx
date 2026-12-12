@@ -9,6 +9,7 @@ import { canOpenOriginalPdf } from '@/lib/recipeAccess'
 import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
+import PersonLink from '@/components/PersonLink'
 import ReportRecipe from '@/components/ReportRecipe'
 import SharePanel from '@/components/SharePanel'
 import RecipeEditSheet, { updateNutrition } from '@/components/RecipeEditSheet'
@@ -527,7 +528,8 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
             {(uploader || sourceHost) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-[15px] text-muted-foreground">
-                  {[sourceHost ? `From ${sourceHost}` : null, uploader ? `added by ${uploader}` : null].filter(Boolean).join(' · ').replace(/^added/, 'Added')}
+                  {sourceHost ? `From ${sourceHost}` : null}{sourceHost && uploader ? ' · ' : null}
+                  {uploader && <>{sourceHost ? 'added by ' : 'Added by '}<PersonLink id={recipe.uploaded_by} className="font-semibold">{uploader}</PersonLink></>}
                 </p>
                 {/* Friend request to whoever added it (hidden on your own recipes). */}
                 {uploader && <FriendButton userId={recipe.uploaded_by} />}

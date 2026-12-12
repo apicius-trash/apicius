@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import PersonLink from '@/components/PersonLink'
 import { GROUP_LIMITS, checkGroupName, friendsToAdd } from '@/lib/social'
 
 // Groups on the Social tab (docs/adr/0011, step G1): make a group of friends, see who is
@@ -72,7 +73,7 @@ function GroupFeed({ group }) {
             <li key={i.key} className="text-[15px]">
               <details>
                 <summary className="cursor-pointer">
-                  <span className="font-semibold">{i.by.display_name}</span> added {i.recipes.length} recipes
+                  <PersonLink id={i.by.user_id} className="font-semibold">{i.by.display_name}</PersonLink> added {i.recipes.length} recipes
                   <span className="text-[13px] text-muted-foreground"> · week of {when(i.key.split(':')[2])}</span>
                 </summary>
                 <ul className="mt-1 flex flex-col gap-0.5 pl-4">
@@ -87,7 +88,7 @@ function GroupFeed({ group }) {
             </li>
           ) : (
             <li key={i.key} className="text-[15px]">
-              <span className="font-semibold">{i.by.display_name}</span> {i.kind === 'shared' ? 'shared' : i.kind === 'comment' ? 'commented on' : 'added'}{' '}
+              <PersonLink id={i.by.user_id} className="font-semibold">{i.by.display_name}</PersonLink> {i.kind === 'shared' ? 'shared' : i.kind === 'comment' ? 'commented on' : 'added'}{' '}
               <button type="button" onClick={() => navigate('/recipes', { state: { openRecipeId: i.recipeId } })}
                 className="font-semibold text-primary-text underline underline-offset-2 hover:opacity-80">{i.recipeName}</button>
               <span className="text-[13px] text-muted-foreground"> · {when(i.at)}</span>
@@ -138,7 +139,7 @@ function GroupRow({ group, friends, actions }) {
             {group.members.map(m => (
               <li key={m.user_id} className="flex items-center gap-2.5">
                 <Initial person={m} />
-                <span className="min-w-0 flex-1 text-[15px]">{m.display_name}{m.user_id === group.created_by && <span className="text-[13px] text-muted-foreground"> · made the group</span>}</span>
+                <span className="min-w-0 flex-1 text-[15px]"><PersonLink id={m.user_id}>{m.display_name}</PersonLink>{m.user_id === group.created_by && <span className="text-[13px] text-muted-foreground"> · made the group</span>}</span>
                 {group.mine && m.user_id !== group.created_by && (confirm === m.user_id ? (
                   <span className="flex items-center gap-1.5">
                     <Button size="sm" variant="outline" className="rounded-full" onClick={() => setConfirm(null)}>Cancel</Button>
