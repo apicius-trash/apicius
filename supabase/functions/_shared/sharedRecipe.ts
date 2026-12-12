@@ -90,3 +90,38 @@ export function publicRecipeView(
     nutrition,
   }
 }
+
+// Public functions (no login) ---------------------------------------------------------------
+
+// Per address: 60 link views a minute, 5 join requests an hour. Counted by public.hit_rate_limit.
+export const RATE_LIMITS = {
+  view: { max: 60, seconds: 60 },
+  join: { max: 5, seconds: 3600 },
+} as const
+
+export const PUBLIC_HEADERS = {
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+} as const
+
+export function clientAddress(headers: { get(name: string): string | null }): string {
+  const cf = headers.get('cf-connecting-ip')?.trim()
+  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  return (cf || forwarded || 'unknown').slice(0, 64)
+}
+
+export function rateKey(purpose: keyof typeof RATE_LIMITS, address: string): string {
+  return `${purpose}:${address}`
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function parseJoinBody(body: unknown): { token: string; email: string } | null {
+  if (!body || typeof body !== 'object') return null
+  const { token, email } = body as Record<string, unknown>
+  if (!isLinkToken(token) || typeof email !== 'string') return null
+  const address = email.trim().toLowerCase()
+  if (address.length > 254 || !EMAIL.test(address)) return null
+  return { token, email: address }
+}
