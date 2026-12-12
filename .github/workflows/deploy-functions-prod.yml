@@ -53,5 +53,7 @@ jobs:
           supabase functions deploy suspend-user --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy backfill-courses --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy backfill-ingredient-order --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
+          supabase functions deploy shared-recipe --no-verify-jwt --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
+          supabase functions deploy invite-from-link --no-verify-jwt --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
