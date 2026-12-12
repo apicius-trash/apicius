@@ -159,7 +159,7 @@ export default function FoodMap() {
 
   const people = useMemo(() => mapTickList(friends, photos, me), [friends, photos, me])
   const options = useMemo(() => mapFilterOptions(groups), [groups])
-  const shown = useMemo(() => hideOwners(filterMapPhotos(photos, filter, me), hidden), [photos, filter, me, hidden])
+  const shown = useMemo(() => hideOwners(filterMapPhotos(photos, filter, me, groups), hidden), [photos, filter, me, groups, hidden])
   const points = useMemo(() => placePoints(shown), [shown])
   const atPlace = useMemo(() => (selected ? photosAt(shown, selected) : []), [shown, selected])
 

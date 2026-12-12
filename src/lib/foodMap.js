@@ -29,8 +29,8 @@ export function mapPeople(photos, me) {
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Photos with a place, for one filter: 'all' | 'mine' | 'friends' | 'group:<id>' | 'person:<id>'. */
-export function filterMapPhotos(photos, filter, me) {
+/** Photos with a place, for one filter: 'all' | 'mine' | 'friends' | 'group:<id>' | 'person:<id>'. `groups` (with members) lets a group show its members' photos. */
+export function filterMapPhotos(photos, filter, me, groups = []) {
   const list = (photos ?? []).filter(hasPlace)
   if (filter === 'mine') return list.filter(p => p.owner_id === me)
   if (filter === 'friends') return list.filter(p => p.owner_id !== me)
@@ -40,7 +40,9 @@ export function filterMapPhotos(photos, filter, me) {
   }
   if (typeof filter === 'string' && filter.startsWith('group:')) {
     const id = filter.slice(6)
-    return list.filter(p => p.visibility === 'group' && p.group_id === id)
+    // Photos by any member of the group (12 Dec 2026), plus photos shared with it by someone who has left.
+    const members = new Set((groups ?? []).find(g => g.id === id)?.members?.map(m => m.user_id) ?? [])
+    return list.filter(p => members.has(p.owner_id) || (p.visibility === 'group' && p.group_id === id))
   }
   return list
 }
