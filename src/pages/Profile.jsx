@@ -27,11 +27,11 @@ export default function Profile() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
+  const [openPhoto, setOpenPhoto] = useState(null)
+  const [reported, setReported] = useState([]) // photos reported here: hidden at once
   const { state, person, recipes, photos: allPhotos, comments, coverUrls } = useProfile(id)
   const photos = allPhotos.filter(p => !reported.includes(p.id))
   const isMe = session?.user?.id === id
-  const [openPhoto, setOpenPhoto] = useState(null)
-  const [reported, setReported] = useState([]) // photos reported here: hidden at once
   const openRecipe = (recipeId) => navigate('/recipes', { state: { openRecipeId: recipeId } })
 
   return (
