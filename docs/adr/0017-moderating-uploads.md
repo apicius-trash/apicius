@@ -74,3 +74,7 @@ Two layers, because neither is enough alone: **automatic checks at upload** catc
 - **Strip personal data from PDFs instead of rejecting**: text in a PDF can't be reliably removed without breaking the page; asking for a clean copy is simpler and safer.
 - **Rebuild PDFs without their dangerous parts** (scripts, actions, attachments, metadata) and keep showing a PDF: PDFs have many ways to hide these, and missing one leaves the risk in place; pictures leave nothing to miss.
 - **Virus-scan uploads**: needs its own server, and scanners catch few PDF exploits.
+
+## Update 12 Dec 2026: suspended people in friends lists
+
+A suspended person no longer shows in anyone's friends list (migration 20261212000001): the friendships read policy leaves out a row whose friend is suspended, except for admins. The friendship stays, so lifting the suspension brings the person back. Still open: a suspended person shows in the member list of a group they were in.
