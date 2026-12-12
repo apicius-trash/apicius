@@ -145,6 +145,19 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
+            <h2 className="font-semibold text-base mb-2">Profile pages</h2>
+            <p>
+              Every signed-in member can open a page for any other active member. It shows their name, profile
+              picture and the month they joined, the recipes they added (never edited copies), their food photos, three
+              numbers (recipes, photos and places) and their recent public comments. Each list and number covers only
+              what you could already see, so two people can see different numbers on the same page. It never shows
+              their email, shopping lists, cooking history or ratings, friends, groups, group comments or how often a
+              photo was viewed. A suspended person has no page. Profile pages store nothing new, and opening one
+              records nothing: no visit is logged and nobody is told who looked. There are no profile settings.
+            </p>
+          </section>
+
+          <section>
             <h2 className="font-semibold text-base mb-2">Share links</h2>
             <p>
               When you make a share link to a recipe, we store the link&apos;s secret code, the recipe, who made it, and
