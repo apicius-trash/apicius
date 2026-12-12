@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Loader2, Send, Users, X } from 'lucide-react'
+import { Check, Copy, Link2, Loader2, Send, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useSocial } from '@/hooks/useSocial'
 import { useGroups } from '@/hooks/useGroups'
 import { shareRecipe } from '@/hooks/useShares'
+import { useRecipeLink } from '@/hooks/useRecipeLink'
 import { SHARE_NOTE_MAX, SHARE_RECIPIENTS_MAX, checkShareNote, shareRecipients } from '@/lib/social'
+import { shareLinkAddress, linkExpiryText } from '@/lib/shareLink'
 
 // "Share" on the recipe page: pick friends and/or groups (docs/adr/0011), add an optional note, send. A share is a
 // recommendation (friends can already see every recipe) and includes only the recipe and
@@ -120,6 +122,68 @@ export default function SharePanel({ recipe, onClose }) {
             <Button variant="ghost" onClick={onClose} className="h-11 rounded-full px-5">Cancel</Button>
           </div>
         </>
+      )}
+      <LinkSection recipeId={recipe.id} />
+    </div>
+  )
+}
+
+// A link for people who aren't in the app yet (docs/adr/0020): anyone with it sees this recipe, read-only,
+// for 30 days, and can ask for an invite from you. You can stop it at any time.
+function LinkSection({ recipeId }) {
+  const { link, loading, busy, create, revoke } = useRecipeLink(recipeId)
+  const address = link ? shareLinkAddress(window.location.origin, link.token) : ''
+
+  async function make() {
+    const message = await create()
+    if (message) toast.error(message)
+  }
+  async function stop() {
+    const message = await revoke()
+    if (message) toast.error(message)
+    else toast.success('Link stopped')
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address)
+      toast.success('Link copied')
+    } catch {
+      toast.error('Could not copy. Select the link and copy it.')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-4">
+      <h3 className="flex items-center gap-1.5 text-[15px] font-semibold"><Link2 className="h-4 w-4" aria-hidden="true" /> Share with a link</h3>
+      <p className="text-[13px] text-muted-foreground">
+        Anyone with the link can see this recipe and its photo, without an account. The page doesn&apos;t show your name,
+        but if someone asks to join from it, your invitation email does. It works for 30 days and you can stop it any time.
+      </p>
+      {loading ? null : link ? (
+        <>
+          <div className="flex gap-2">
+            <input
+              readOnly
+              aria-label="Share link"
+              value={address}
+              onFocus={(e) => e.target.select()}
+              className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3 text-sm"
+            />
+            <Button onClick={copy} className="h-11 rounded-full px-4 font-semibold"><Copy className="h-4 w-4" /> Copy</Button>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">{linkExpiryText(link.expires_at)}</span>
+            <Button variant="ghost" onClick={stop} disabled={busy} className="h-9 rounded-full px-4 text-destructive">
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Stop this link
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <Button variant="outline" onClick={make} disabled={busy} className="h-11 rounded-full px-5 font-semibold">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Create link
+          </Button>
+        </div>
       )}
     </div>
   )

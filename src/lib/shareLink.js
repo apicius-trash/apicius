@@ -1,0 +1,55 @@
+// Share links (docs/adr/0020): wording and formatting for the public page /r/:token and the Link part of
+// the Share panel. Pure.
+import { roundForDisplay } from '@/lib/units'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** The address people open: the app address, /r/ and the token. */
+export function shareLinkAddress(origin, token) {
+  return `${String(origin ?? '').replace(/\/+$/, '')}/r/${token}`
+}
+
+/** How long a link still works, in words. */
+export function linkExpiryText(expiresAt, now = new Date()) {
+  const left = Date.parse(expiresAt) - now.getTime()
+  if (!(left > 0)) return 'This link has ended'
+  if (left < DAY_MS) return 'Works for less than a day more'
+  const days = Math.ceil(left / DAY_MS)
+  return `Works for ${days} more ${days === 1 ? 'day' : 'days'}`
+}
+
+/** One ingredient as a line: "2 tbsp olive oil", "1 onion, finely diced". */
+export function sharedIngredientLine(ingredient) {
+  const { name, quantity, unit, preparation } = ingredient ?? {}
+  const amount = typeof quantity === 'number' && quantity > 0 ? String(roundForDisplay(quantity)) : ''
+  const main = [amount, unit, name].filter(part => typeof part === 'string' ? part.trim() : part).join(' ')
+  return preparation ? `${main}, ${preparation}` : main
+}
+
+/** "10 min prep · 20 min cooking", leaving out what is missing. */
+export function sharedTimes(prepMinutes, cookMinutes) {
+  const parts = []
+  if (prepMinutes > 0) parts.push(`${prepMinutes} min prep`)
+  if (cookMinutes > 0) parts.push(`${cookMinutes} min cooking`)
+  return parts.join(' · ')
+}
+
+const LINK_ERRORS = {
+  link_limit: 'You can make 20 links a day. Try again tomorrow.',
+  not_ready: "This recipe can't be shared by link yet.",
+}
+
+/** A message for an error from create_recipe_link (its message holds the code). */
+export function shareLinkErrorMessage(raw) {
+  const text = typeof raw === 'string' ? raw : ''
+  const code = Object.keys(LINK_ERRORS).find(c => new RegExp(`\\b${c}\\b`).test(text))
+  return code ? LINK_ERRORS[code] : 'Something went wrong. Try again.'
+}
+
+/** Why the join form on the link page failed, from the HTTP status. */
+export function joinFailureMessage(status) {
+  if (status === 429) return 'Too many tries. Please try again later.'
+  if (status === 404) return 'This link is no longer available.'
+  if (status === 400) return 'Enter a valid email address, like name@example.com.'
+  return 'Something went wrong. Try again.'
+}
