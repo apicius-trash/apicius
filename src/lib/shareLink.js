@@ -1,6 +1,6 @@
 // Share links (docs/adr/0020): wording and formatting for the public page /r/:token and the Link part of
 // the Share panel. Pure.
-import { roundForDisplay } from '@/lib/units'
+import { convertIngredientUnit, roundForDisplay } from '@/lib/units'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -18,12 +18,28 @@ export function linkExpiryText(expiresAt, now = new Date()) {
   return `Works for ${days} more ${days === 1 ? 'day' : 'days'}`
 }
 
-/** One ingredient as a line: "2 tbsp olive oil", "1 onion, finely diced". */
-export function sharedIngredientLine(ingredient) {
-  const { name, quantity, unit, preparation } = ingredient ?? {}
+/** One ingredient as a line: "2 tbsp olive oil", "1 onion, finely diced". prefs (unitPrefsFor) converts the amount. */
+export function sharedIngredientLine(ingredient, prefs) {
+  const { name, preparation } = ingredient ?? {}
+  const { quantity, unit } = convertIngredientUnit(ingredient?.quantity, ingredient?.unit, prefs)
   const amount = typeof quantity === 'number' && quantity > 0 ? String(roundForDisplay(quantity)) : ''
   const main = [amount, unit, name].filter(part => typeof part === 'string' ? part.trim() : part).join(' ')
   return preparation ? `${main}, ${preparation}` : main
+}
+
+/** Unit choices for visitors, who have no saved preferences: 'us' (cups, ounces, °F) or 'metric' (mL, g, °C). */
+export function unitPrefsFor(system) {
+  return system === 'metric'
+    ? { volume_unit: 'metric', mass_unit: 'metric', temperature_unit: 'C' }
+    : { volume_unit: 'us', mass_unit: 'us', temperature_unit: 'F' }
+}
+
+/** The system to start on, from the browser language: US (or no region) → 'us', everything else 'metric'. */
+export function unitSystemFor(locale) {
+  if (typeof locale !== 'string' || !locale) return 'us'
+  const [language, region] = locale.split('-')
+  if (region) return region.toUpperCase() === 'US' ? 'us' : 'metric'
+  return language.toLowerCase() === 'en' ? 'us' : 'metric'
 }
 
 /** "10 min prep · 20 min cooking", leaving out what is missing. */

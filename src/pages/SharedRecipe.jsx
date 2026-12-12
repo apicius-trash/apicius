@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSharedRecipe, joinFromLink } from '@/hooks/useSharedRecipe'
 import { checkInviteEmail } from '@/lib/social'
-import { sharedIngredientLine, sharedTimes, joinFailureMessage } from '@/lib/shareLink'
+import ScaleControls, { segment } from '@/components/ScaleControls'
+import { initialScaleState } from '@/lib/listServings'
+import { scaleFactorFromState } from '@/lib/scaleState'
+import { scaleIngredients, scaleStepText } from '@/lib/scaling'
+import { formatTemperatureText } from '@/lib/units'
+import { sharedIngredientLine, sharedTimes, joinFailureMessage, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
 const NUTRITION = [
   ['calories_kcal', 'Calories', 'kcal'], ['fat_g', 'Fat', 'g'], ['saturated_fat_g', 'Saturated fat', 'g'],
@@ -69,6 +74,17 @@ function RecipeView({ recipe, daysLeft, token }) {
   const nutrition = NUTRITION.filter(([key]) => recipe.nutrition?.[key] != null)
   const estimated = recipe.nutrition?.estimated ?? []
 
+  // The same scaling as inside the app (src/lib/scaling.js), done in the browser; nothing is saved.
+  // Visitors have no saved unit preferences, so they pick US or metric here.
+  const ingredients = useMemo(() => recipe.ingredients.map((ingredient, i) => ({ ...ingredient, id: String(i) })), [recipe])
+  const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, null))
+  const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))
+  const setScaleState = (patch) => setScaleStateRaw(prev => ({ ...prev, ...patch }))
+  const prefs = unitPrefsFor(system)
+  const scaleFactor = scaleFactorFromState(scaleState, ingredients, recipe.servings)
+  const scaleFailed = scaleState.mode != null && scaleFactor == null
+  const shown = scaleFactor != null ? scaleIngredients(ingredients, scaleFactor) : ingredients
+
   return (
     <article className="flex flex-col gap-6">
       {recipe.cover_url && (
@@ -80,11 +96,27 @@ function RecipeView({ recipe, daysLeft, token }) {
         {facts.length > 0 && <p className="mt-2 text-sm">{facts.join(' · ')}</p>}
       </div>
 
-      {recipe.ingredients.length > 0 && (
+      {ingredients.length > 0 && (
+        <ScaleControls
+          recipe={recipe}
+          ingredients={ingredients}
+          scaleState={scaleState}
+          setScaleState={setScaleState}
+          scaleFailed={scaleFailed}
+        />
+      )}
+
+      {ingredients.length > 0 && (
         <section>
-          <h2 className="mb-2 text-lg font-bold">Ingredients</h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Ingredients</h2>
+            <div role="group" aria-label="Units" className="flex gap-1 rounded-full border border-border bg-card p-1">
+              <button type="button" aria-pressed={system === 'us'} className={segment(system === 'us')} onClick={() => setSystem('us')}>US · °F</button>
+              <button type="button" aria-pressed={system === 'metric'} className={segment(system === 'metric')} onClick={() => setSystem('metric')}>Metric · °C</button>
+            </div>
+          </div>
           <ul className="list-disc space-y-1 pl-5">
-            {recipe.ingredients.map((ingredient, i) => <li key={i}>{sharedIngredientLine(ingredient)}</li>)}
+            {shown.map(ingredient => <li key={ingredient.id}>{sharedIngredientLine(ingredient, prefs)}</li>)}
           </ul>
         </section>
       )}
@@ -93,7 +125,9 @@ function RecipeView({ recipe, daysLeft, token }) {
         <section>
           <h2 className="mb-2 text-lg font-bold">Steps</h2>
           <ol className="list-decimal space-y-3 pl-5">
-            {recipe.steps.map((step, i) => <li key={i}>{step}</li>)}
+            {recipe.steps.map((step, i) => (
+              <li key={i}>{formatTemperatureText(scaleStepText(step, scaleFactor, prefs), prefs.temperature_unit)}</li>
+            ))}
           </ol>
         </section>
       )}
