@@ -7,22 +7,24 @@ import { nextRequestToShow } from '@/lib/friendPrompt'
 
 // "Someone wants to be your friend": a dialog when the app opens and a friend request is waiting,
 // one request at a time. "Not now" only closes it for this visit; the request stays waiting
-// (and still counts on the Social tab's red badge). Not live: it looks when the app opens.
+// (and still counts on the Social tab's red badge). "Decline" removes the request (the sender is
+// not told, as on the Social tab). Not live: it looks when the app opens.
 export default function FriendRequestPrompt() {
   const { incoming, loading, answerRequest } = useSocial()
   const [dismissed, setDismissed] = useState(() => new Set())
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(null) // 'accept' | 'decline' | null
   const request = loading ? null : nextRequestToShow(incoming, dismissed)
   if (!request) return null
 
   const notNow = () => setDismissed(prev => new Set(prev).add(request.id))
 
-  async function accept() {
-    setBusy(true)
-    const { message } = await answerRequest(request.id, true)
-    setBusy(false)
+  async function answer(accept) {
+    setBusy(accept ? 'accept' : 'decline')
+    const { message } = await answerRequest(request.id, accept)
+    setBusy(null)
     if (message) toast.error(message)
-    else toast.success(`You and ${request.display_name} are now friends`)
+    else if (accept) toast.success(`You and ${request.display_name} are now friends`)
+    else toast.success('Request declined')
   }
 
   return (
@@ -35,9 +37,13 @@ export default function FriendRequestPrompt() {
           <h2 id="friend-request-title" className="font-display text-lg font-bold">{request.display_name} wants to be your friend</h2>
         </div>
         <div className="mt-6 flex gap-2">
-          <Button onClick={accept} disabled={busy} className="min-h-11 flex-1">{busy ? 'Accepting…' : 'Accept'}</Button>
-          <Button variant="outline" onClick={notNow} disabled={busy} className="min-h-11 flex-1">Not now</Button>
+          <Button onClick={() => answer(true)} disabled={busy !== null} className="min-h-11 flex-1">{busy === 'accept' ? 'Accepting…' : 'Accept'}</Button>
+          <Button variant="outline" onClick={notNow} disabled={busy !== null} className="min-h-11 flex-1">Not now</Button>
         </div>
+        <button type="button" onClick={() => answer(false)} disabled={busy !== null}
+          className="mt-3 min-h-11 w-full rounded-md text-sm font-semibold text-muted-foreground underline underline-offset-2 hover:text-destructive disabled:opacity-60">
+          {busy === 'decline' ? 'Declining…' : 'Decline request'}
+        </button>
       </div>
     </div>
   )
