@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
-import { cookErrorMessage, todaysCook } from '@/lib/cookedThis'
+import { cookErrorMessage, photoRoom, todaysCook } from '@/lib/cookedThis'
 import { findPersonalData, personalDataMessage } from '@/lib/personalData'
 
 // "I cooked this" (docs/adr/0022): whether I already logged this recipe today, and logging it.
@@ -35,8 +35,21 @@ export function useCookedThis(recipeId) {
     if (error) return { ok: false, message: cookErrorMessage(error.message) }
     const row = Array.isArray(data) ? data[0] : data
     await reload()
-    return { ok: true, again: Boolean(row?.again) }
+    return { ok: true, again: Boolean(row?.again), cookId: row?.cook_id ?? null }
   }, [recipeId, reload])
 
-  return { today, loggedToday: Boolean(today), log }
+  // How many more photos I can add now: what is left on today's cook and in my 24-hour limit (ADR 0022).
+  const loadRoom = useCallback(async () => {
+    if (!me) return 0
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const count = (q) => q.then(({ count: n }) => n ?? 0)
+    const base = () => supabase.from('recipe_cook_photos').select('id', { count: 'exact', head: true }).eq('owner_id', me)
+    const [day, cook] = await Promise.all([
+      count(base().gte('created_at', since)),
+      today ? count(base().eq('cook_id', today.id)) : Promise.resolve(0),
+    ])
+    return photoRoom({ onCook: cook, today: day })
+  }, [me, today])
+
+  return { today, loggedToday: Boolean(today), log, loadRoom }
 }

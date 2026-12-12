@@ -73,4 +73,40 @@ export function cookErrorMessage(raw) {
   return code ? COOK_ERRORS[code] : socialErrorMessage(raw)
 }
 
+// Photos of the result (step e) ------------------------------------------------------------
+
+const SAFE = /^[A-Za-z0-9-]+$/
+
+/** Storage paths for a photo and its thumbnail in the poster's folder of the cook-photos bucket. */
+export function cookPhotoPaths(userId, id) {
+  if (!SAFE.test(userId ?? '') || !SAFE.test(id ?? '')) throw new Error('invalid_path')
+  return { photo: `${userId}/${id}.jpg`, thumb: `${userId}/${id}_t.jpg` }
+}
+
+/** The line above the strip on the recipe page. */
+export function cookPhotosLabel(count) {
+  return `${count} ${count === 1 ? 'photo' : 'photos'} from people who cooked this`
+}
+
+export function cookPhotoTitle(photo) {
+  return photo.owner_name === 'You' ? 'Your photo' : `${photo.owner_name}\u2019s photo`
+}
+
+/**
+ * Rows of recipe_cook_photos → the photos to show, newest first, with owner_name. Others' photos only once
+ * checked; mine until an admin removes them (pending and held ones show with their status).
+ */
+export function cookPhotoList(rows, names, me) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter(p => (p.owner_id === me ? p.check_status !== 'removed' : p.check_status === 'ok'))
+    .map(p => ({ ...p, owner_name: p.owner_id === me ? 'You' : (names?.[p.owner_id] || 'A cook') }))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+}
+
+/** Ids of my photos still waiting for their check: the app asks again for these. */
+export function cookPhotosToCheck(photos, me) {
+  if (!me) return []
+  return (Array.isArray(photos) ? photos : []).filter(p => p.owner_id === me && p.check_status === 'pending').map(p => p.id)
+}
+
 export { COMMENT_MAX }
