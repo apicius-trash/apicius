@@ -145,6 +145,30 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
+            <h2 className="font-semibold text-base mb-2">Share links</h2>
+            <p>
+              When you make a share link to a recipe, we store the link&apos;s secret code, the recipe, who made it, and
+              when it was made, ends or was stopped. A link works for 30 days. We delete it 30 days after it ends or you
+              stop it, and with the recipe or your account. Anyone with the link sees the recipe without signing in: its
+              name, cover photo, times, servings, ingredients, steps and nutrition. They never see the original PDF,
+              other photos, comments or your name.
+            </p>
+            <p className="mt-2">
+              When someone opens a link page, our hosts (Vercel and Supabase) see their IP address, like any website.
+              To stop abuse we count requests per address: we keep only a one-way hash of the address with the kind of
+              request and the time, never the address, and delete it after a day. The page reads the browser&apos;s
+              language on the visitor&apos;s own device only, to start on US or metric units.
+            </p>
+            <p className="mt-2">
+              A visitor can type their email address to ask for an invitation. We treat that as an invite from the
+              person who shared the link: we store the address as described under Friends and sharing and email the
+              invitation (through Resend) with that person&apos;s name. If we cannot invite the address, for example
+              because the sharer has used their five invitations for the day, it is not kept. The page gives the same
+              answer whether or not the address already has an account.
+            </p>
+          </section>
+
+          <section>
             <h2 className="font-semibold text-base mb-2">Food photos (optional)</h2>
             <p>
               You can add photos of food you have eaten. Your browser makes smaller copies and removes everything
@@ -233,7 +257,8 @@ export default function PrivacyPolicy() {
               deletion, your account and all associated data will be removed within 30 days.
               An Albert Heijn login token is kept only until you unlink, and is deleted together
               with your household. The log of AH link events is kept for 12 months. Unused invites are deleted
-              once they expire (30 days) or are taken back. Food photos are kept until you delete them or your
+              once they expire (30 days) or are taken back. Share links are deleted 30 days after they end or are
+              stopped; the request counts for share-link pages are deleted after a day. Food photos are kept until you delete them or your
               account; a photo shared with a group becomes visible only to you if the group is deleted.
             </p>
           </section>
@@ -268,7 +293,7 @@ export default function PrivacyPolicy() {
               </a>
               , a hosted PostgreSQL database provider. Data is stored in the EU (West EU, Ireland).
               The app itself is hosted on Vercel, and uploaded recipe PDFs are read by Google's
-              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, we email the address you entered through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
+              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, or someone asks for an invitation from your share link, we email the address through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
             </p>
           </section>
         </CardContent>

@@ -28,6 +28,7 @@ Sharing a recipe works only between members (ADR 0008). People want to send a re
 - A recipe from a cookbook or a website can be read by anyone with a link, including the cover, which for link imports is the other site's photo. Chris accepted this risk (12 Dec); the other protections do not remove it. If a rights holder objects, an admin can remove the recipe, and its links stop working (point 5).
 - Revoking a link stops new visitors only; whatever someone already saw or saved stays with them.
 - A person with a link can send up to 5 invites a day in the sharer's name through the join form, because those count as the sharer's invites. The email says who invited them (the existing invitation email).
+- Ended links are deleted 30 days after they end (nightly job), so the privacy policy can say how long they are kept.
 - Visitors' addresses are processed only to rate limit; nothing about visitors is stored beyond a typed email that becomes an invite.
 - No new processor.
 

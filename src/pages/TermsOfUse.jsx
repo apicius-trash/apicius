@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TERMS_VERSION } from '@/lib/terms'
 
-// Terms of use (3 Dec 2026; checks, reports and suspension added 10 Dec). When this text changes, change TERMS_VERSION in src/lib/terms.js
+// Terms of use (3 Dec 2026; checks, reports and suspension added 10 Dec; share links 12 Dec). When this text changes, change TERMS_VERSION in src/lib/terms.js
 // to the date of the change: everyone is then asked to accept again.
 export default function TermsOfUse() {
   return (
@@ -37,6 +37,23 @@ export default function TermsOfUse() {
               app's admins. Food photos are seen only by the people you choose
               (friends, a group, or only you). Your shopping list, staples and Albert Heijn link belong to your
               household.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">Share links</h2>
+            <p>
+              On a recipe&apos;s Share panel you can make a link to it. Anyone who has the link can open that recipe
+              without an account: its name, cover photo, times, ingredients, steps and nutrition. They do not see the
+              original PDF, comments or anything about you; the page only says a friend shared it. A link works for 30
+              days and you can stop it at any time. Stopping it keeps new people out; it cannot take back what someone
+              has already seen or saved.
+            </p>
+            <p className="mt-2">
+              Treat a link like a public page: only make links to recipes you may share, and only pass them to people
+              you want to see them. A recipe&apos;s links stop working if it is reported and held, removed, or its owner
+              is suspended. Someone who opens a link can ask for an invitation with their email address. That counts
+              as one of your five invitations a day, and the invitation email says you invited them.
             </p>
           </section>
 
