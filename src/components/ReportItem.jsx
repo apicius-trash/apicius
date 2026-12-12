@@ -13,6 +13,7 @@ import { canReportComment, canReportPhoto, reportErrorMessage, reportReasonsFor 
 const KINDS = {
   photo: { rpc: 'report_food_photo', arg: 'p_photo', noun: 'photo', can: canReportPhoto },
   comment: { rpc: 'report_recipe_comment', arg: 'p_comment', noun: 'comment', can: canReportComment },
+  cook_photo: { rpc: 'report_cook_photo', arg: 'p_photo', noun: 'photo', reasons: 'photo', can: canReportPhoto },
 }
 
 export default function ReportItem({ kind, item, onReported }) {
@@ -48,7 +49,7 @@ export default function ReportItem({ kind, item, onReported }) {
   return (
     <fieldset className="space-y-2 rounded-[14px] border border-input bg-card p-3 text-sm">
       <legend className="px-1 font-semibold">Why are you reporting it?</legend>
-      {reportReasonsFor(kind).map(r => (
+      {reportReasonsFor(k.reasons ?? kind).map(r => (
         <label key={r.id} className="flex items-center gap-2">
           <input type="radio" name={name} value={r.id} checked={reason === r.id} onChange={() => setReason(r.id)} className="h-4 w-4 accent-primary" />
           {r.label}

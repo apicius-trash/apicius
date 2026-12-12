@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   moderationVerdict, blockedVerdict, safetySettings, cleanReviewNote, REVIEW_NOTE_MAX, photoVerdict,
-  IMAGE_CHECK_PROMPT, batchImages, combineVerdicts, imageAction,
+  IMAGE_CHECK_PROMPT, batchImages, combineVerdicts, imageAction, PHOTO_CHECK_PROMPT,
 } from '../../supabase/functions/_shared/moderation.ts'
 
 describe('moderationVerdict', () => {
@@ -160,5 +160,26 @@ describe('imageAction', () => {
     expect(imageAction('ok')).toBe('keep')
     expect(imageAction('flagged')).toBe('flag')
     expect(imageAction('unclear')).toBe('discard')
+  })
+})
+
+// The check of a photo of a cooked dish (docs/adr/0022): only the safety questions, no dish suggestion.
+describe('PHOTO_CHECK_PROMPT', () => {
+  it('asks for JSON with content_ok and personal_data only', () => {
+    expect(PHOTO_CHECK_PROMPT).toMatch(/JSON only/)
+    expect(PHOTO_CHECK_PROMPT).toContain('"content_ok"')
+    expect(PHOTO_CHECK_PROMPT).toContain('"personal_data"')
+    expect(PHOTO_CHECK_PROMPT).not.toContain('"dishes"')
+  })
+  it('names what is not acceptable and what is fine', () => {
+    expect(PHOTO_CHECK_PROMPT).toMatch(/nudity|sexual/)
+    expect(PHOTO_CHECK_PROMPT).toMatch(/violence/)
+    expect(PHOTO_CHECK_PROMPT).toMatch(/ID card|passport/)
+    expect(PHOTO_CHECK_PROMPT).toMatch(/Faces and people alone/)
+  })
+  it('gives a verdict with photoVerdict, as for food photos', () => {
+    expect(photoVerdict({ content_ok: true, personal_data: false }, null)).toBe('ok')
+    expect(photoVerdict({ content_ok: true, personal_data: true }, null)).toBe('flagged')
+    expect(photoVerdict({ content_ok: false, personal_data: false }, null)).toBe('flagged')
   })
 })

@@ -41,12 +41,17 @@ export default function UserMenu() {
       .from('food_photos')
       .select('id', { count: 'exact', head: true })
       .eq('check_status', 'held')
+    // Held photos of cooked dishes (ADR 0022).
+    const { count: cookPhotoCount, error: cookPhotoError } = await supabase
+      .from('recipe_cook_photos')
+      .select('id', { count: 'exact', head: true })
+      .eq('check_status', 'held')
     // And reported public comments (step f part 2).
     const { count: commentCount, error: commentError } = await supabase
       .from('recipe_comments')
       .select('id', { count: 'exact', head: true })
       .not('hidden_at', 'is', null)
-    if (!error) setFlaggedCount((count ?? 0) + (photoError ? 0 : photoCount ?? 0) + (commentError ? 0 : commentCount ?? 0))
+    if (!error) setFlaggedCount((count ?? 0) + (photoError ? 0 : photoCount ?? 0) + (cookPhotoError ? 0 : cookPhotoCount ?? 0) + (commentError ? 0 : commentCount ?? 0))
   }, [isAdmin])
   useEffect(() => {
     if (!isAdmin) { setFlaggedCount(0); return }

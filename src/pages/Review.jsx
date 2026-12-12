@@ -242,10 +242,16 @@ const PHOTO_CONFIRM = {
   remove: 'Remove this photo? Its files are deleted now and the owner is told it broke the terms of use.',
 }
 const PHOTO_DONE = { approve: 'Photo approved.', remove: 'Photo removed.' }
+// The two kinds of photo that wait here: food map photos and photos of cooked dishes (ADR 0022).
+const PHOTO_SOURCES = {
+  food: { table: 'food_photos', bucket: 'food-photos', reportColumn: 'photo_id', reviewRpc: 'review_food_photo', empty: 'No held photos.', alt: 'Held food photo' },
+  cook: { table: 'recipe_cook_photos', bucket: 'cook-photos', reportColumn: 'cook_photo_id', reviewRpc: 'review_cook_photo', empty: 'No held cook photos.', alt: 'Held photo of a cooked dish' },
+}
 
 // Food photos Gemini flagged (ADR 0017 step e). A held photo is kept untouched until an admin
 // decides: Approve shows it, Remove deletes its files. The owner sees "Under review" meanwhile.
-function PhotoReviewList({ onSuspended }) {
+function PhotoReviewList({ onSuspended, kind = 'food' }) {
+  const src = PHOTO_SOURCES[kind]
   const { session } = useAuth()
   const me = session?.user?.id
   const [rows, setRows] = useState([])
@@ -257,7 +263,7 @@ function PhotoReviewList({ onSuspended }) {
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
-      .from('food_photos')
+      .from(src.table)
       .select('id, owner_id, photo_path, thumb_path, created_at, check_status, reported_at')
       .eq('check_status', 'held')
     if (error) {
@@ -268,28 +274,28 @@ function PhotoReviewList({ onSuspended }) {
     const held = photoReviewQueue(data)
     setRows(held)
     if (held.length > 0) {
-      const { data: signed } = await supabase.storage.from('food-photos').createSignedUrls(held.map(r => r.thumb_path), 600)
+      const { data: signed } = await supabase.storage.from(src.bucket).createSignedUrls(held.map(r => r.thumb_path), 600)
       setUrls(Object.fromEntries((signed ?? []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])))
       const ids = [...new Set(held.map(r => r.owner_id))]
       const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids)
       setNames(Object.fromEntries((profiles ?? []).map(pr => [pr.id, pr.display_name])))
       const reportedIds = held.filter(r => r.reported_at).map(r => r.id)
       if (reportedIds.length > 0) {
-        const { data: reps } = await supabase.from('content_reports').select('photo_id, reason').in('photo_id', reportedIds).is('resolved_at', null)
+        const { data: reps } = await supabase.from('content_reports').select(`${src.reportColumn}, reason`).in(src.reportColumn, reportedIds).is('resolved_at', null)
         const byPhoto = {}
-        for (const r of reps ?? []) (byPhoto[r.photo_id] ??= []).push(r)
+        for (const r of reps ?? []) (byPhoto[r[src.reportColumn]] ??= []).push(r)
         setReports(byPhoto)
       } else setReports({})
     }
     setLoading(false)
-  }, [])
+  }, [src])
 
   useEffect(() => { load() }, [load])
 
   async function open(photo) {
     // Opened before the await, so the browser doesn't block it as a pop-up.
     const tab = window.open('about:blank', '_blank')
-    const { data, error } = await supabase.storage.from('food-photos').createSignedUrl(photo.photo_path, 60)
+    const { data, error } = await supabase.storage.from(src.bucket).createSignedUrl(photo.photo_path, 60)
     if (!tab) return
     if (error || !data?.signedUrl) { tab.close(); toast.error('Could not open the photo.'); return }
     tab.opener = null
@@ -307,10 +313,10 @@ function PhotoReviewList({ onSuspended }) {
     setBusy(photo.id)
     const toastId = toast.loading('Saving decision…')
     try {
-      const { data: files, error } = await supabase.rpc('review_food_photo', { p_photo: photo.id, p_decision: decision, p_note: note })
+      const { data: files, error } = await supabase.rpc(src.reviewRpc, { p_photo: photo.id, p_decision: decision, p_note: note })
       if (error) throw error
       if (decision === 'remove' && files?.length > 0) {
-        const { error: storageError } = await supabase.storage.from('food-photos').remove(files)
+        const { error: storageError } = await supabase.storage.from(src.bucket).remove(files)
         if (storageError) console.warn('removed photo files not all deleted', storageError.message)
       }
       setRows(prev => prev.filter(r => r.id !== photo.id))
@@ -332,7 +338,7 @@ function PhotoReviewList({ onSuspended }) {
   }
 
   if (loading) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No held photos.</p>
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{src.empty}</p>
   return (
     <div className="flex flex-col gap-4">
       {rows.map(photo => (
@@ -340,7 +346,7 @@ function PhotoReviewList({ onSuspended }) {
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-start gap-3 min-w-0">
               {urls[photo.thumb_path]
-                ? <img src={urls[photo.thumb_path]} alt="Held food photo" className="h-28 w-28 shrink-0 rounded-lg object-cover" />
+                ? <img src={urls[photo.thumb_path]} alt={src.alt} className="h-28 w-28 shrink-0 rounded-lg object-cover" />
                 : <ShieldAlert className="h-5 w-5 shrink-0 mt-0.5 text-destructive" aria-hidden="true" />}
               <p className="text-sm text-muted-foreground">
                 {photo.reported_at ? 'Reported' : 'Flagged'} · {names[photo.owner_id] ?? 'Unknown uploader'} · {dateFormat.format(new Date(photo.created_at))}
@@ -653,6 +659,14 @@ export default function Review() {
         </p>
       </div>
       <PhotoReviewList onSuspended={refreshSuspended} />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Photos of cooked dishes</h2>
+        <p className="text-sm text-muted-foreground">
+          Photos people added with &ldquo;I cooked this&rdquo; that Gemini flagged or people reported. Same rules as food photos:
+          Approve shows the photo; Remove deletes its files.
+        </p>
+      </div>
+      <PhotoReviewList kind="cook" onSuspended={refreshSuspended} />
       <div className="space-y-1 pt-2">
         <h2 className="text-xl font-semibold">Reported comments</h2>
         <p className="text-sm text-muted-foreground">

@@ -48,7 +48,7 @@ src/
 
 supabase/
 ├── migrations/      # schema changes, deployed by CI. Never run them by hand
-├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-*, notify-report, send-invite-email, suspend-user, backfill-courses, backfill-ingredient-order, shared-recipe and invite-from-link (public, no login), …)
+├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-*, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, shared-recipe and invite-from-link (public, no login), …)
 │   └── _shared/     # code shared between functions, incl. the retailer adapter and the email, moderation and suspension logic
 └── seed.sql         # seed template (no real emails)
 
