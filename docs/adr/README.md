@@ -24,6 +24,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0018](0018-recipe-courses.md) | Recipe courses: Gemini sets one, the owner can change it, admin backfill | Accepted |
 | [0019](0019-ingredient-order-and-prep.md) | Ingredients in order of use with prep notes; admin backfill for older recipes | Accepted |
 | [0020](0020-share-links.md) | Share a recipe with a link for people outside the app; visitors join by invite | Proposed |
+| [0021](0021-profile-pages.md) | Profile pages: any member can open a person's page; it shows only what the viewer may already see, with no settings | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
