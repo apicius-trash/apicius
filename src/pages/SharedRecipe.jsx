@@ -1,0 +1,173 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useSharedRecipe, joinFromLink } from '@/hooks/useSharedRecipe'
+import { checkInviteEmail } from '@/lib/social'
+import { sharedIngredientLine, sharedTimes, joinFailureMessage } from '@/lib/shareLink'
+
+const NUTRITION = [
+  ['calories_kcal', 'Calories', 'kcal'], ['fat_g', 'Fat', 'g'], ['saturated_fat_g', 'Saturated fat', 'g'],
+  ['carbs_g', 'Carbohydrates', 'g'], ['sugar_g', 'Sugars', 'g'], ['fibre_g', 'Fibre', 'g'],
+  ['protein_g', 'Protein', 'g'], ['salt_g', 'Salt', 'g'],
+]
+
+// The public page for a share link (docs/adr/0020): one recipe, read-only, no login, no name of the sharer.
+// The address is the only thing that opens it. Search engines are told to stay away.
+export default function SharedRecipe() {
+  const { token } = useParams()
+  const { state, recipe, daysLeft } = useSharedRecipe(token)
+
+  useEffect(() => {
+    const meta = document.createElement('meta')
+    meta.name = 'robots'
+    meta.content = 'noindex, nofollow'
+    document.head.appendChild(meta)
+    return () => meta.remove()
+  }, [])
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
+        <header className="flex items-baseline justify-between gap-3">
+          <span className="text-xl font-bold">Apicius</span>
+          <span className="text-sm text-muted-foreground">Shared by a friend</span>
+        </header>
+
+        {state === 'loading' && (
+          <div className="flex justify-center py-16" role="status" aria-label="Loading recipe">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        )}
+        {state === 'unavailable' && (
+          <div className="rounded-[18px] border border-border bg-card p-6">
+            <h1 className="text-xl font-bold">This link is no longer available</h1>
+            <p className="mt-2 text-sm text-muted-foreground">It may have ended or been stopped by the person who shared it. Ask them for a new one.</p>
+          </div>
+        )}
+        {state === 'error' && (
+          <div className="rounded-[18px] border border-border bg-card p-6">
+            <h1 className="text-xl font-bold">Couldn&apos;t load this recipe</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Wait a moment and reload the page.</p>
+          </div>
+        )}
+        {state === 'ok' && <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} />}
+
+        <footer className="flex gap-4 text-xs text-muted-foreground">
+          <Link to="/terms" className="underline">Terms</Link>
+          <Link to="/privacy" className="underline">Privacy</Link>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+function RecipeView({ recipe, daysLeft, token }) {
+  const times = sharedTimes(recipe.prep_time_minutes, recipe.cook_time_minutes)
+  const facts = [times, recipe.servings ? `Serves ${recipe.servings}` : '', recipe.difficulty, recipe.cuisine].filter(Boolean)
+  const nutrition = NUTRITION.filter(([key]) => recipe.nutrition?.[key] != null)
+  const estimated = recipe.nutrition?.estimated ?? []
+
+  return (
+    <article className="flex flex-col gap-6">
+      {recipe.cover_url && (
+        <img src={recipe.cover_url} alt="" className="max-h-80 w-full rounded-[18px] object-cover" referrerPolicy="no-referrer" />
+      )}
+      <div>
+        <h1 className="text-[28px] font-bold leading-tight">{recipe.name}</h1>
+        {recipe.source_name && <p className="mt-1 text-sm text-muted-foreground">From {recipe.source_name}</p>}
+        {facts.length > 0 && <p className="mt-2 text-sm">{facts.join(' · ')}</p>}
+      </div>
+
+      {recipe.ingredients.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-lg font-bold">Ingredients</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            {recipe.ingredients.map((ingredient, i) => <li key={i}>{sharedIngredientLine(ingredient)}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {recipe.steps.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-lg font-bold">Steps</h2>
+          <ol className="list-decimal space-y-3 pl-5">
+            {recipe.steps.map((step, i) => <li key={i}>{step}</li>)}
+          </ol>
+        </section>
+      )}
+
+      {nutrition.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-lg font-bold">Nutrition per serving</h2>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+            {nutrition.map(([key, label, unit]) => (
+              <div key={key}>
+                <dt className="text-muted-foreground">{label}{estimated.includes(key) ? ' (estimate)' : ''}</dt>
+                <dd className="font-semibold">{recipe.nutrition[key]} {unit}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      <JoinForm token={token} />
+      <p className="text-xs text-muted-foreground">
+        This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.
+      </p>
+    </article>
+  )
+}
+
+// Enter an email to get an invite from the person who shared (the same invite they could send by hand).
+function JoinForm({ token }) {
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState('')
+
+  async function submit(e) {
+    e.preventDefault()
+    const check = checkInviteEmail(email)
+    if (!check.ok) { setError(check.message); return }
+    setError('')
+    setBusy(true)
+    const result = await joinFromLink(token, check.email)
+    setBusy(false)
+    if (result.ok) setDone(result.message)
+    else setError(joinFailureMessage(result.status))
+  }
+
+  return (
+    <section className="rounded-[18px] border border-border bg-banner p-5">
+      <h2 className="text-lg font-bold">Want your own recipe collection?</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Apicius is a free recipe app for friends, by invitation. Enter your email and the person who shared this recipe will invite you.
+      </p>
+      {done ? (
+        <p className="mt-3 text-sm font-medium" role="status">{done}</p>
+      ) : (
+        <form onSubmit={submit} className="mt-3 flex flex-col gap-2 sm:flex-row" noValidate>
+          <Input
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            aria-label="Your email address"
+            placeholder="name@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-11 flex-1"
+          />
+          <Button type="submit" disabled={busy} className="h-11 rounded-full px-5 font-semibold">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Ask for an invite
+          </Button>
+        </form>
+      )}
+      {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
+      <p className="mt-3 text-xs text-muted-foreground">
+        We use your email only to send the invitation. See the <Link to="/privacy" className="underline">privacy policy</Link>.
+      </p>
+    </section>
+  )
+}
