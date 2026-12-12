@@ -5,9 +5,10 @@ import { ArrowLeft, BookOpen, Loader2, MapPin, X } from 'lucide-react'
 import { KEY, MapLibreMap, NavigationControl, addPhotoLayers, mapStyle } from '@/components/foodMapView'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useGroups } from '@/hooks/useGroups'
+import { useSocial } from '@/hooks/useSocial'
 import { useTheme } from '@/hooks/useTheme'
 import { recordPhotoView, signedUrls, useFoodMap } from '@/hooks/useFoodMap'
-import { filterMapPhotos, mapBounds, mapFilterOptions, mapPeople, photosAt, placePoints, mapGestures, shouldRecordView, viewCountText } from '@/lib/foodMap'
+import { filterMapPhotos, hideOwners, mapBounds, mapFilterOptions, mapTickList, onlyMe, peopleSummary, photosAt, placePoints, mapGestures, shouldRecordView, togglePerson, viewCountText } from '@/lib/foodMap'
 import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
 import DishSection, { AiBadge } from '@/components/DishSection'
 import FindRecipesSection from '@/components/FindRecipesSection'
@@ -136,8 +137,10 @@ function PhotoSheet({ photo, onClose, mine = false, onChanged, me }) {
 export default function FoodMap() {
   const { me, photos, loading, error, reload } = useFoodMap()
   const { groups } = useGroups()
+  const { friends } = useSocial()
   const { theme } = useTheme()
   const [filter, setFilter] = useState('all')
+  const [hidden, setHidden] = useState(() => new Set()) // unticked people
   const [selected, setSelected] = useState(null) // place key
   const [open, setOpen] = useState(null)         // photo
   const box = useRef(null)
@@ -154,9 +157,9 @@ export default function FoodMap() {
     navigate(location.pathname, { replace: true, state: null })
   }, [location, loading, photos, navigate])
 
-  const people = useMemo(() => mapPeople(photos, me), [photos, me])
-  const options = useMemo(() => mapFilterOptions(groups, people), [groups, people])
-  const shown = useMemo(() => filterMapPhotos(photos, filter, me), [photos, filter, me])
+  const people = useMemo(() => mapTickList(friends, photos, me), [friends, photos, me])
+  const options = useMemo(() => mapFilterOptions(groups), [groups])
+  const shown = useMemo(() => hideOwners(filterMapPhotos(photos, filter, me), hidden), [photos, filter, me, hidden])
   const points = useMemo(() => placePoints(shown), [shown])
   const atPlace = useMemo(() => (selected ? photosAt(shown, selected) : []), [shown, selected])
 
@@ -203,7 +206,7 @@ export default function FoodMap() {
     return () => clearInterval(timer)
   }, [points, shown, theme])
 
-  useEffect(() => { setSelected(null) }, [filter])
+  useEffect(() => { setSelected(null) }, [filter, hidden])
 
   const placeCount = points.features.length
   return (
@@ -218,6 +221,27 @@ export default function FoodMap() {
         <select id="map-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 rounded-xl border border-input bg-card px-3 text-sm">
           {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+        <details className="relative">
+          <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm">
+            <span className="text-muted-foreground">People:</span> {peopleSummary(people, hidden, me)}
+          </summary>
+          <div className="absolute right-0 z-20 mt-2 w-64 max-w-[85vw] rounded-xl border border-border bg-background p-3 shadow-lg">
+            <div className="mb-2 flex gap-2">
+              <button type="button" onClick={() => setHidden(new Set())} className="min-h-9 flex-1 rounded-full border border-input px-3 text-sm font-semibold hover:bg-accent">Everyone</button>
+              <button type="button" onClick={() => setHidden(onlyMe(people, me))} className="min-h-9 flex-1 rounded-full border border-input px-3 text-sm font-semibold hover:bg-accent">Only me</button>
+            </div>
+            <ul className="max-h-64 space-y-0.5 overflow-y-auto">
+              {people.map(p => (
+                <li key={p.id}>
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-1 text-sm hover:bg-accent">
+                    <input type="checkbox" checked={!hidden.has(p.id)} onChange={() => setHidden(h => togglePerson(h, p.id))} className="h-4 w-4" />
+                    <span className="truncate">{p.name}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
       </div>
 
       {!KEY ? (

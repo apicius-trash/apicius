@@ -141,3 +141,50 @@ export function photosToCheck(photos, me) {
     .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))
     .map(p => p.id)
 }
+
+// The People tick list on the food map (decided 11 Dec 2026). `hidden` is a Set of owner ids that are
+// unticked; an empty set means everyone is ticked, so new friends appear ticked.
+
+/** Everyone who can be ticked: me first, then every friend and anyone else with a photo on the map, by name. */
+export function mapTickList(friends, photos, me) {
+  const byId = new Map()
+  for (const f of friends ?? []) {
+    if (!f?.id || f.id === me || byId.has(f.id)) continue
+    byId.set(f.id, { id: f.id, name: f.display_name || 'A friend' })
+  }
+  for (const p of photos ?? []) {
+    if (!hasPlace(p) || p.owner_id === me || byId.has(p.owner_id)) continue
+    byId.set(p.owner_id, { id: p.owner_id, name: p.owner_name || 'A friend' })
+  }
+  const others = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+  return [{ id: me, name: 'Me' }, ...others]
+}
+
+/** The photos whose owner is ticked (not in `hidden`). */
+export function hideOwners(photos, hidden) {
+  const list = photos ?? []
+  return hidden && hidden.size > 0 ? list.filter(p => !hidden.has(p.owner_id)) : list
+}
+
+/** A new set with `id` added when it was ticked, removed when it was unticked. */
+export function togglePerson(hidden, id) {
+  const next = new Set(hidden)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  return next
+}
+
+/** The hidden set for "Only me": everyone in the list except me. */
+export function onlyMe(list, me) {
+  return new Set((list ?? []).filter(p => p.id !== me).map(p => p.id))
+}
+
+/** The tick list button's text: Everyone, Only me, No one, or "3 of 5 people". */
+export function peopleSummary(list, hidden, me) {
+  const people = list ?? []
+  const shown = people.filter(p => !hidden?.has(p.id))
+  if (shown.length === people.length) return 'Everyone'
+  if (shown.length === 0) return 'No one'
+  if (shown.length === 1 && shown[0].id === me) return 'Only me'
+  return `${shown.length} of ${people.length} people`
+}
