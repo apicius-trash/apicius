@@ -11,11 +11,11 @@ export function cookDay(value) {
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10)
 }
 
-/** My manual, answered-Yes cook of this recipe from today (UTC), or null. A second tap updates it. */
+/** My Yes cook of this recipe answered today (UTC), or null. A second tap updates it rather than adding one. */
 export function todaysCook(cooks, { recipeId, me, now = new Date() } = {}) {
   const today = cookDay(now)
   return (Array.isArray(cooks) ? cooks : []).find(c =>
-    c.user_id === me && c.recipe_id === recipeId && c.status === 'yes' && c.method === 'manual' && cookDay(c.detected_at) === today,
+    c.user_id === me && c.recipe_id === recipeId && c.status === 'yes' && cookDay(c.answered_at) === today,
   ) ?? null
 }
 
