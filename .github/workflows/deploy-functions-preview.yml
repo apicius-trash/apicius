@@ -46,6 +46,7 @@ jobs:
           supabase functions deploy suggest-swaps --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy place-search --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy suggest-dish --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
+          supabase functions deploy check-cook-photo --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy find-recipes --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy estimate-nutrition --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}
           supabase functions deploy notify-report --project-ref ${{ secrets.SUPABASE_PREVIEW_PROJECT_ID }}

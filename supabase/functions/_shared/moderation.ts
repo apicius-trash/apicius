@@ -82,6 +82,13 @@ export const IMAGE_CHECK_PROMPT = `These are photos from a recipe web page. Do n
 Reply with JSON only, exactly in this shape: {"content_ok": true}
 Set "content_ok" to false if any of the photos shows nudity or sexual content, graphic violence or injury, or hateful symbols or text; otherwise true.`
 
+// A photo of a cooked dish (docs/adr/0022): only the safety questions, no dish suggestion. The reply goes
+// through photoVerdict() like a food photo's.
+export const PHOTO_CHECK_PROMPT = `This is a photo someone took of a dish they cooked. Do not describe it.
+Reply with JSON only, exactly in this shape: {"content_ok": true, "personal_data": false}
+Set "content_ok" to false if the photo shows nudity or sexual content, graphic violence or injury, or hateful symbols or text, whatever else is in it; otherwise true.
+Set "personal_data" to true if the photo clearly shows an ID card, passport or driving licence, a bank card or payment card, a bill, letter or other document with a name, or a readable phone number, email address or home address. Faces and people alone do not count.`
+
 /** Indices of the images grouped in order into calls of at most maxCount images and maxBytes; one bigger than maxBytes goes alone. */
 export function batchImages(sizes: number[], maxBytes: number, maxCount: number): number[][] {
   const batches: number[][] = []
