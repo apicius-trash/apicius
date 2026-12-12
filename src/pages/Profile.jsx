@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import ReportItem from '@/components/ReportItem'
+import { recordPhotoView, signedUrls } from '@/hooks/useFoodMap'
+import { shouldRecordView } from '@/lib/foodMap'
 import { useAuth } from '@/context/AuthContext'
 import { useProfile } from '@/hooks/useProfile'
 import { memberSinceText, photoPlaces, profileEmptyText, profileSummary } from '@/lib/profile'
@@ -23,8 +27,11 @@ export default function Profile() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
-  const { state, person, recipes, photos, comments, coverUrls } = useProfile(id)
+  const { state, person, recipes, photos: allPhotos, comments, coverUrls } = useProfile(id)
+  const photos = allPhotos.filter(p => !reported.includes(p.id))
   const isMe = session?.user?.id === id
+  const [openPhoto, setOpenPhoto] = useState(null)
+  const [reported, setReported] = useState([]) // photos reported here: hidden at once
   const openRecipe = (recipeId) => navigate('/recipes', { state: { openRecipeId: recipeId } })
 
   return (
@@ -95,9 +102,12 @@ export default function Profile() {
                   <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {photos.map(p => (
                       <li key={p.id} className="flex flex-col gap-1">
-                        {p.thumbUrl
-                          ? <img src={p.thumbUrl} alt={p.dish_name || p.place_name || 'Food photo'} loading="lazy" className="aspect-square w-full rounded-[12px] object-cover" />
-                          : <span className="aspect-square w-full rounded-[12px] bg-muted" />}
+                        <button type="button" onClick={() => setOpenPhoto(p)} aria-label={`Open photo${p.dish_name || p.place_name ? `: ${p.dish_name || p.place_name}` : ''}`}
+                          className="overflow-hidden rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          {p.thumbUrl
+                            ? <img src={p.thumbUrl} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                            : <span className="block aspect-square w-full bg-muted" />}
+                        </button>
                         <span className="truncate text-[12px] text-muted-foreground">{p.dish_name || p.place_name || ''}</span>
                       </li>
                     ))}
@@ -126,7 +136,48 @@ export default function Profile() {
           </Card>
         </>
       )}
+      <PhotoSheet photo={openPhoto} onClose={() => setOpenPhoto(null)}
+        onReported={(photoId) => { setReported(r => [...r, photoId]); setOpenPhoto(null) }} />
     </div>
+  )
+}
+
+// A photo full size, with the report button (ADR 0017): any member can report someone else's photo,
+// one report hides it until an admin has looked at it. Opening it counts as one view, as on the food map.
+function PhotoSheet({ photo, onClose, onReported }) {
+  const { session } = useAuth()
+  const me = session?.user?.id
+  const [url, setUrl] = useState(null)
+  useEffect(() => {
+    if (shouldRecordView(photo, me)) recordPhotoView(photo.id)
+  }, [photo?.id, me]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setUrl(null)
+    if (!photo) return undefined
+    let live = true
+    signedUrls([photo.photo_path]).then(u => { if (live) setUrl(u[photo.photo_path] ?? null) })
+    return () => { live = false }
+  }, [photo])
+  const detail = photo ? [photo.place_name, photo.taken_on].filter(Boolean).join(' · ') : ''
+  return (
+    <Sheet open={Boolean(photo)} onOpenChange={(o) => { if (!o) onClose() }}>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+        {photo && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{photo.dish_name || 'Food photo'}</SheetTitle>
+              {detail && <SheetDescription>{detail}</SheetDescription>}
+            </SheetHeader>
+            <div className="space-y-3 px-4 pb-6">
+              {url
+                ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />
+                : <div className="flex h-64 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+              <ReportItem kind="photo" item={photo} onReported={() => onReported(photo.id)} />
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   )
 }
 
