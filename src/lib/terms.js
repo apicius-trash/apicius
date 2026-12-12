@@ -3,7 +3,7 @@
 // stored on the profile through accept_terms() and read through my_terms(). Pure.
 
 /** The date the terms last changed. Change it (and the /terms page) to ask everyone again. */
-export const TERMS_VERSION = '2026-12-10'
+export const TERMS_VERSION = '2026-12-12'
 
 /** Whether to ask: never accepted, or accepted older terms. 'loading' while unknown. */
 export function needsTerms(acceptedVersion, current = TERMS_VERSION) {
