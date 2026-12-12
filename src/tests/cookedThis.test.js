@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   COOK_LIMITS, cookDay, todaysCook, photoRoom, pickPhotoFiles, checkCookInput, cookSavedMessage, cookErrorMessage,
+  cookPhotoPaths, cookPhotosLabel, cookPhotoTitle, cookPhotoList, cookPhotosToCheck,
 } from '@/lib/cookedThis'
 
 const NOW = new Date('2026-12-12T10:00:00Z')
@@ -120,5 +121,66 @@ describe('cookErrorMessage', () => {
     expect(cookErrorMessage('comment_limit')).toMatch(/30 comments/)
     expect(cookErrorMessage('boom')).toBe('Something went wrong. Try again.')
     expect(cookErrorMessage(undefined)).toBe('Something went wrong. Try again.')
+  })
+})
+
+// Photos of the result (docs/adr/0022, step e).
+describe('cookPhotoPaths', () => {
+  it('puts both files in the owner\u2019s folder', () => {
+    expect(cookPhotoPaths('u-1', 'p-2')).toEqual({ photo: 'u-1/p-2.jpg', thumb: 'u-1/p-2_t.jpg' })
+  })
+  it('refuses anything that could leave the folder', () => {
+    expect(() => cookPhotoPaths('../x', 'p')).toThrow('invalid_path')
+    expect(() => cookPhotoPaths('u', 'a/b')).toThrow('invalid_path')
+    expect(() => cookPhotoPaths('', 'p')).toThrow('invalid_path')
+  })
+})
+
+describe('cookPhotosLabel and cookPhotoTitle', () => {
+  it('counts the photos', () => {
+    expect(cookPhotosLabel(1)).toBe('1 photo from people who cooked this')
+    expect(cookPhotosLabel(3)).toBe('3 photos from people who cooked this')
+  })
+  it('says whose photo it is', () => {
+    expect(cookPhotoTitle({ owner_name: 'You' })).toBe('Your photo')
+    expect(cookPhotoTitle({ owner_name: 'Ana' })).toBe('Ana\u2019s photo')
+  })
+})
+
+describe('cookPhotoList', () => {
+  const row = (over = {}) => ({ id: 'p1', owner_id: 'you', check_status: 'ok', created_at: '2026-12-12T10:00:00Z', ...over })
+  it('names the owner, newest first', () => {
+    const list = cookPhotoList([row({ id: 'a', created_at: '2026-12-11T10:00:00Z' }), row({ id: 'b', owner_id: 'me' })], { you: 'Ana' }, 'me')
+    expect(list.map(p => p.id)).toEqual(['b', 'a'])
+    expect(list[0].owner_name).toBe('You')
+    expect(list[1].owner_name).toBe('Ana')
+  })
+  it('falls back to a general name', () => {
+    expect(cookPhotoList([row()], {}, 'me')[0].owner_name).toBe('A cook')
+  })
+  it('shows others only checked photos, and my own unless removed', () => {
+    const rows = [
+      row({ id: 'x1', check_status: 'pending' }), row({ id: 'x2', check_status: 'held' }),
+      row({ id: 'm1', owner_id: 'me', check_status: 'pending' }), row({ id: 'm2', owner_id: 'me', check_status: 'removed' }),
+      row({ id: 'ok' }),
+    ]
+    expect(cookPhotoList(rows, {}, 'me').map(p => p.id).sort()).toEqual(['m1', 'ok'])
+  })
+  it('copes with no rows', () => {
+    expect(cookPhotoList(undefined, {}, 'me')).toEqual([])
+  })
+})
+
+describe('cookPhotosToCheck', () => {
+  it('lists my photos still waiting for their check', () => {
+    const photos = [
+      { id: 'a', owner_id: 'me', check_status: 'pending' }, { id: 'b', owner_id: 'me', check_status: 'ok' },
+      { id: 'c', owner_id: 'you', check_status: 'pending' }, { id: 'd', owner_id: 'me', check_status: 'held' },
+    ]
+    expect(cookPhotosToCheck(photos, 'me')).toEqual(['a'])
+  })
+  it('is empty without a person or list', () => {
+    expect(cookPhotosToCheck(undefined, 'me')).toEqual([])
+    expect(cookPhotosToCheck([{ id: 'a', owner_id: 'me', check_status: 'pending' }], null)).toEqual([])
   })
 })
