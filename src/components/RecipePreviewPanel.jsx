@@ -15,6 +15,7 @@ import SharePanel from '@/components/SharePanel'
 import RecipeEditSheet, { updateNutrition } from '@/components/RecipeEditSheet'
 import SwapProteinSection from '@/components/SwapProteinSection'
 import RecipeComments from '@/components/RecipeComments'
+import CookedThisButton from '@/components/CookedThisButton'
 import RecipePhotoStrip from '@/components/RecipePhotoStrip'
 import { CookbookPagesView, CookbookSourceLine } from '@/components/CookbookSource'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
@@ -448,7 +449,8 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
   const showAddCover = canAddCover(coverRecipe, session?.user?.id)
   const showChangeCover = canChangeCover(coverRecipe, session?.user?.id)
   // "Cooked 14 times · by 6 people · ★ 4.3 (9 ratings)" and "You've cooked this 3 times" (ADR 0014).
-  const cookStats = useCookStats([recipe.id])[recipe.id]
+  const [cookTick, setCookTick] = useState(0) // bumps after "I cooked this": stats and comments load again
+  const cookStats = useCookStats([recipe.id], cookTick)[recipe.id]
   const cooked = cookedLabel(cookStats)
   const householdCooked = householdCookedLabel(cookStats?.household_cooks)
   const name = recipe.name ?? recipe.filename
@@ -541,6 +543,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
                 {[cooked, householdCooked].filter(Boolean).join(' · ')}
               </p>
             )}
+            <CookedThisButton recipe={recipe} onLogged={() => setCookTick(t => t + 1)} />
           </div>
           {note && (
             <p className="self-start rounded-full bg-primary/15 px-3 py-1.5 text-sm font-semibold text-primary-text">{note}</p>
@@ -633,7 +636,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
           {tab === 'pdf' && canSeePdf ? <PdfView recipe={recipe} />
             : tab === 'pages' && recipe.page_photos?.length > 0 ? <CookbookPagesView paths={recipe.page_photos} />
               : <InstructionsView recipe={recipe} swap={activeSwap} pick={pick} onServings={handleServings} inList={inList} />}
-          <RecipeComments recipe={recipe} />
+          <RecipeComments key={cookTick} recipe={recipe} />
         </section>
       </div>
     </div>

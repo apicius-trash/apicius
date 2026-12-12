@@ -4,8 +4,8 @@ import { chunkIds } from '@/lib/cookDetection'
 
 // Cooked counts and ratings for recipes (ADR 0014 point 7): totals only, from recipe_cook_stats(),
 // asked in batches of 200. Returns { [recipeId]: { cooks, people, rating_avg, rating_count,
-// household_cooks } }; recipes nobody has cooked are simply missing.
-export function useCookStats(recipeIds) {
+// household_cooks } }; recipes nobody has cooked are simply missing. Change `refresh` to load again.
+export function useCookStats(recipeIds, refresh = 0) {
   const key = [...new Set((recipeIds ?? []).filter(Boolean))].sort().join(',')
   const [stats, setStats] = useState({})
 
@@ -19,7 +19,7 @@ export function useCookStats(recipeIds) {
         setStats(Object.fromEntries(rows.map(row => [row.recipe_id, row])))
       })
     return () => { cancelled = true }
-  }, [key])
+  }, [key, refresh])
 
   return stats
 }

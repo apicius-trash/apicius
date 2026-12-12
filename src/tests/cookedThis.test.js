@@ -17,14 +17,17 @@ describe('cookDay', () => {
 })
 
 describe('todaysCook', () => {
-  const cook = (over = {}) => ({ id: 'c1', user_id: 'me', recipe_id: 'r1', status: 'yes', method: 'manual', detected_at: '2026-12-12T08:00:00Z', ...over })
-  it('finds my manual cook of this recipe from today', () => {
+  const cook = (over = {}) => ({ id: 'c1', user_id: 'me', recipe_id: 'r1', status: 'yes', method: 'manual', answered_at: '2026-12-12T08:00:00Z', ...over })
+  it('finds my Yes cook of this recipe answered today', () => {
     expect(todaysCook([cook()], { recipeId: 'r1', me: 'me', now: NOW }).id).toBe('c1')
   })
-  it('ignores other recipes, other people, other days, automatic cooks and a No', () => {
+  it('counts a detected cook that was answered Yes today', () => {
+    expect(todaysCook([cook({ method: 'wake_lock' })], { recipeId: 'r1', me: 'me', now: NOW }).id).toBe('c1')
+  })
+  it('ignores other recipes, other people, other days, and anything that is not a Yes', () => {
     const list = [
-      cook({ recipe_id: 'r2' }), cook({ user_id: 'you' }), cook({ detected_at: '2026-12-11T23:00:00Z' }),
-      cook({ method: 'wake_lock' }), cook({ status: 'no' }),
+      cook({ recipe_id: 'r2' }), cook({ user_id: 'you' }), cook({ answered_at: '2026-12-11T23:00:00Z' }),
+      cook({ status: 'no' }), cook({ status: 'possible', answered_at: null }),
     ]
     expect(todaysCook(list, { recipeId: 'r1', me: 'me', now: NOW })).toBeNull()
   })
