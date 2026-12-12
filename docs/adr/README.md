@@ -20,6 +20,10 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0014](0014-cooked-counts.md) | Cooked counts and ratings: notice a likely cook on the recipe page, ask later (Yes / No, optional stars and comment), show totals | Accepted |
 | [0015](0015-recipe-editing.md) | Recipe editing: name, ingredients and times; the uploader replaces or copies, others edit a private copy; nutrition re-estimated; Reparse replaces edits | Accepted |
 | [0016](0016-prompt-injection.md) | Prompt injection: Gemini output is untrusted input, cleaned in code before it is stored (known fields, limits, no links or markup); covers only from the recipe's own site | Proposed |
+| [0017](0017-moderating-uploads.md) | Moderating uploads: Gemini checks, reports, admin review, suspension, personal-data rules | Accepted |
+| [0018](0018-recipe-courses.md) | Recipe courses: Gemini sets one, the owner can change it, admin backfill | Accepted |
+| [0019](0019-ingredient-order-and-prep.md) | Ingredients in order of use with prep notes; admin backfill for older recipes | Accepted |
+| [0020](0020-share-links.md) | Share a recipe with a link for people outside the app; visitors join by invite | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
