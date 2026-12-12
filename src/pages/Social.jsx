@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext'
 import { INVITE_DAYS, addFriendInput, checkInviteEmail, inviteMessage, inviteStatus, invitesLeftToday, socialErrorMessage } from '@/lib/social'
 import { supabase } from '@/lib/supabase'
 import FriendButton from '@/components/FriendButton'
+import PersonLink from '@/components/PersonLink'
 
 const dateLabel = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
@@ -157,7 +158,7 @@ function FindPeopleForm({ onEmail, onChanged }) {
           {results.map(p => (
             <li key={p.id} className="flex items-center gap-3 py-2.5">
               <Avatar person={p} size="h-9 w-9" />
-              <span className="min-w-0 flex-1 truncate font-medium">{p.display_name}</span>
+              <span className="min-w-0 flex-1 truncate font-medium"><PersonLink id={p.id}>{p.display_name}</PersonLink></span>
               <FriendButton userId={p.id} initialStatus={p.friendship} onChange={onChanged} />
             </li>
           ))}
@@ -203,7 +204,7 @@ function SharedWithYou({ shoppingList }) {
                 <li key={s.id} className="flex flex-col gap-3 py-4">
                   <div className="flex items-center gap-2.5 text-sm">
                     <Avatar person={s.from} size="h-8 w-8" />
-                    <span><span className="font-semibold">{s.from.display_name}</span> <span className="text-muted-foreground">shared{s.group?.name ? ` in ${s.group.name}` : ''} · {dateLabel(s.created_at)}</span></span>
+                    <span><PersonLink id={s.from.id} className="font-semibold">{s.from.display_name}</PersonLink> <span className="text-muted-foreground">shared{s.group?.name ? ` in ${s.group.name}` : ''} · {dateLabel(s.created_at)}</span></span>
                     {isNew && <span className="rounded-full bg-badge px-2 py-0.5 text-xs font-bold text-badge-foreground">New</span>}
                     <button type="button" aria-label={`Remove this share of ${r.name ?? r.filename}`}
                       onClick={async () => { const m = await remove(s.id); if (m) toast.error(m) }}
@@ -323,7 +324,7 @@ export default function Social() {
                     <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
                       <Avatar person={p} />
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold">{p.display_name}</p>
+                        <p className="font-semibold"><PersonLink id={p.id}>{p.display_name}</PersonLink></p>
                         <p className="text-[13px] text-muted-foreground">Asked {dateLabel(p.created_at)}</p>
                       </div>
                       <Button className="h-10 rounded-full bg-secondary px-4 font-semibold text-secondary-foreground hover:bg-secondary/90"
@@ -355,7 +356,7 @@ export default function Social() {
                     <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
                       <Avatar person={p} />
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold">{p.display_name}</p>
+                        <p className="font-semibold"><PersonLink id={p.id}>{p.display_name}</PersonLink></p>
                         <p className="text-[13px] text-muted-foreground">Friends since {dateLabel(p.since)}</p>
                       </div>
                       {confirmRemove === p.id ? (

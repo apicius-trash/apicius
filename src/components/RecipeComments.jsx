@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/AuthContext'
 import ReportItem from '@/components/ReportItem'
+import PersonLink from '@/components/PersonLink'
 import { useGroups } from '@/hooks/useGroups'
 import { useRecipeComments } from '@/hooks/useRecipeComments'
 import { COMMENT_MAX, EVERYONE, canDeleteComment, checkComment, commentThreadOptions } from '@/lib/social'
@@ -78,7 +79,7 @@ export default function RecipeComments({ recipe }) {
           {comments.map(c => (
             <li key={c.id} className="rounded-[14px] border border-border bg-card px-4 py-3">
               <div className="flex items-center gap-2">
-                <p className="flex-1 text-sm"><span className="font-semibold">{c.by.display_name}</span> <span className="text-muted-foreground">· {when(c.created_at)}</span></p>
+                <p className="flex-1 text-sm"><PersonLink id={c.author} className="font-semibold">{c.by.display_name}</PersonLink> <span className="text-muted-foreground">· {when(c.created_at)}</span></p>
                 {canDeleteComment(c, { me, thread, uploader: recipe.uploaded_by, isAdmin, groupCreator: group?.created_by }) && (
                   <button type="button" aria-label="Delete comment" onClick={() => del(c.id)}
                     className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive">

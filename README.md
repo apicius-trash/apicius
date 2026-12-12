@@ -43,7 +43,7 @@ src/
 ├── context/         # AuthContext: session and allowlist check
 ├── hooks/           # data-fetching and state hooks (useX)
 ├── lib/             # pure logic (merging, scaling, planning, units…), unit tested
-├── pages/           # one file per route: Recipes, Shopping, Ordering, Social, FoodMap, Settings…
+├── pages/           # one file per route: Recipes, Shopping, Ordering, Social, FoodMap, Profile (/people/:id), Settings…
 └── tests/           # Vitest tests for src/lib/ and the shared function code
 
 supabase/

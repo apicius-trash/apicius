@@ -17,6 +17,7 @@ const PrivacyPolicy = lazyPage(() => import('./pages/PrivacyPolicy'))
 const TermsOfUse = lazyPage(() => import('./pages/TermsOfUse'))
 const Settings = lazyPage(() => import('./pages/Settings'))
 const Review = lazyPage(() => import('./pages/Review'))
+const Profile = lazyPage(() => import('./pages/Profile'))
 const SharedRecipe = lazyPage(() => import('./pages/SharedRecipe'))
 
 export default function App() {
@@ -44,6 +45,7 @@ export default function App() {
               <Route path="/ordering" element={<Ordering />} />
               <Route path="/social" element={<Social />} />
               <Route path="/social/map" element={<FoodMap />} />
+              <Route path="/people/:id" element={<Profile />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/admin/review" element={<Review />} />
             </Route>
