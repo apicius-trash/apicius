@@ -1,0 +1,121 @@
+import { describe, it, expect } from 'vitest'
+import {
+  COOK_LIMITS, cookDay, todaysCook, photoRoom, pickPhotoFiles, checkCookInput, cookSavedMessage, cookErrorMessage,
+} from '@/lib/cookedThis'
+
+const NOW = new Date('2026-12-12T10:00:00Z')
+
+describe('cookDay', () => {
+  it('is the UTC calendar day', () => {
+    expect(cookDay('2026-12-12T23:59:00Z')).toBe('2026-12-12')
+    expect(cookDay(new Date('2026-12-13T00:01:00Z'))).toBe('2026-12-13')
+  })
+  it('is empty for nonsense', () => {
+    expect(cookDay('nope')).toBe('')
+    expect(cookDay(null)).toBe('')
+  })
+})
+
+describe('todaysCook', () => {
+  const cook = (over = {}) => ({ id: 'c1', user_id: 'me', recipe_id: 'r1', status: 'yes', method: 'manual', detected_at: '2026-12-12T08:00:00Z', ...over })
+  it('finds my manual cook of this recipe from today', () => {
+    expect(todaysCook([cook()], { recipeId: 'r1', me: 'me', now: NOW }).id).toBe('c1')
+  })
+  it('ignores other recipes, other people, other days, automatic cooks and a No', () => {
+    const list = [
+      cook({ recipe_id: 'r2' }), cook({ user_id: 'you' }), cook({ detected_at: '2026-12-11T23:00:00Z' }),
+      cook({ method: 'wake_lock' }), cook({ status: 'no' }),
+    ]
+    expect(todaysCook(list, { recipeId: 'r1', me: 'me', now: NOW })).toBeNull()
+  })
+  it('copes with no list', () => {
+    expect(todaysCook(undefined, { recipeId: 'r1', me: 'me', now: NOW })).toBeNull()
+  })
+})
+
+describe('photoRoom', () => {
+  it('allows 3 per cook and 20 a day', () => {
+    expect(COOK_LIMITS.photosPerCook).toBe(3)
+    expect(COOK_LIMITS.photosPerDay).toBe(20)
+    expect(photoRoom({ onCook: 0, today: 0 })).toBe(3)
+  })
+  it('subtracts what is already on the cook', () => {
+    expect(photoRoom({ onCook: 2, today: 2 })).toBe(1)
+    expect(photoRoom({ onCook: 3, today: 3 })).toBe(0)
+  })
+  it('stops at the daily limit', () => {
+    expect(photoRoom({ onCook: 0, today: 19 })).toBe(1)
+    expect(photoRoom({ onCook: 0, today: 25 })).toBe(0)
+  })
+  it('never goes below zero', () => {
+    expect(photoRoom({ onCook: 5, today: 40 })).toBe(0)
+  })
+})
+
+describe('pickPhotoFiles', () => {
+  const img = (n) => ({ name: n, type: 'image/jpeg' })
+  it('keeps the first files that fit and counts the rest', () => {
+    const r = pickPhotoFiles([img('a'), img('b'), img('c'), img('d')], 3)
+    expect(r.files.map(f => f.name)).toEqual(['a', 'b', 'c'])
+    expect(r.skipped).toBe(1)
+  })
+  it('drops files that are not images', () => {
+    const r = pickPhotoFiles([img('a'), { name: 'x.pdf', type: 'application/pdf' }], 3)
+    expect(r.files).toHaveLength(1)
+    expect(r.skipped).toBe(1)
+  })
+  it('takes nothing when there is no room', () => {
+    expect(pickPhotoFiles([img('a')], 0)).toEqual({ files: [], skipped: 1 })
+  })
+})
+
+describe('checkCookInput', () => {
+  it('accepts an empty tap', () => {
+    expect(checkCookInput({})).toEqual({ ok: true, rating: null, comment: null })
+  })
+  it('accepts a rating from 1 to 5 and trims the comment', () => {
+    expect(checkCookInput({ rating: 4, comment: '  Lovely  ' })).toEqual({ ok: true, rating: 4, comment: 'Lovely' })
+  })
+  it('treats a blank comment as none', () => {
+    expect(checkCookInput({ rating: 5, comment: '   ' })).toEqual({ ok: true, rating: 5, comment: null })
+  })
+  it('refuses a rating outside 1 to 5', () => {
+    expect(checkCookInput({ rating: 0 }).ok).toBe(false)
+    expect(checkCookInput({ rating: 6 }).ok).toBe(false)
+    expect(checkCookInput({ rating: 2.5 }).ok).toBe(false)
+  })
+  it('refuses a comment over 500 characters', () => {
+    const r = checkCookInput({ comment: 'x'.repeat(501) })
+    expect(r.ok).toBe(false)
+    expect(r.message).toMatch(/500/)
+  })
+})
+
+describe('cookSavedMessage', () => {
+  it('says what was saved', () => {
+    expect(cookSavedMessage({})).toBe('Logged: you cooked this.')
+    expect(cookSavedMessage({ rating: 4 })).toBe('Logged: you cooked this and rated it 4 stars.')
+    expect(cookSavedMessage({ rating: 1 })).toBe('Logged: you cooked this and rated it 1 star.')
+  })
+  it('mentions photos waiting for their check', () => {
+    expect(cookSavedMessage({ photos: 2 })).toBe('Logged: you cooked this. Your 2 photos show to others once they are checked.')
+    expect(cookSavedMessage({ photos: 1 })).toBe('Logged: you cooked this. Your photo shows to others once it is checked.')
+  })
+  it('says updated when it was already logged today', () => {
+    expect(cookSavedMessage({ again: true })).toBe('Updated today’s cook.')
+  })
+})
+
+describe('cookErrorMessage', () => {
+  it('turns database codes into readable messages', () => {
+    expect(cookErrorMessage('invalid_rating')).toMatch(/1 to 5/)
+    expect(cookErrorMessage('cook_photo_limit')).toMatch(/3 photos/)
+    expect(cookErrorMessage('cook_photo_daily_limit')).toMatch(/20 photos/)
+    expect(cookErrorMessage('not_found')).toMatch(/recipe/i)
+  })
+  it('falls back to the Social messages, then a general one', () => {
+    expect(cookErrorMessage('comment_limit')).toMatch(/30 comments/)
+    expect(cookErrorMessage('boom')).toBe('Something went wrong. Try again.')
+    expect(cookErrorMessage(undefined)).toBe('Something went wrong. Try again.')
+  })
+})
