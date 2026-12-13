@@ -37,7 +37,7 @@ export function buildInviteEmail(appUrl: string, inviterName: unknown): InviteEm
       `${who} invited you to Apicius, a recipe app where you and your friends keep recipes, plan meals and share food photos.`,
       '',
       `Log in: ${base}/`,
-      'Use "Continue with Google" with this email address. The invitation lasts 30 days.',
+      'Use "Continue with Google" with this email address, or type this email address on the login page and tap "Email me a code". The invitation lasts 30 days.',
       '',
       `Before you start: terms of use ${base}/terms and privacy policy ${base}/privacy.`,
       "If you weren't expecting this, you can ignore this email.",
