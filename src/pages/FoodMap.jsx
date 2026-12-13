@@ -211,7 +211,7 @@ export default function FoodMap() {
   const placeCount = points.features.length
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-4 p-4 lg:p-6">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="relative flex flex-wrap items-center gap-3">
         <Link to="/social" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-text underline underline-offset-2">
           <ArrowLeft className="h-4 w-4" /> Social
         </Link>
@@ -221,11 +221,11 @@ export default function FoodMap() {
         <select id="map-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 rounded-xl border border-input bg-card px-3 text-sm">
           {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <details className="relative">
+        <details className="sm:relative">
           <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm">
             <span className="text-muted-foreground">People:</span> {peopleSummary(people, hidden, me)}
           </summary>
-          <div className="absolute right-0 z-20 mt-2 w-64 max-w-[85vw] rounded-xl border border-border bg-background p-3 shadow-lg">
+          <div className="absolute left-0 right-0 z-20 mt-2 rounded-xl border border-border bg-background p-3 shadow-lg sm:left-auto sm:w-64">
             <div className="mb-2 flex gap-2">
               <button type="button" onClick={() => setHidden(new Set())} className="min-h-9 flex-1 rounded-full border border-input px-3 text-sm font-semibold hover:bg-accent">Everyone</button>
               <button type="button" onClick={() => setHidden(onlyMe(people, me))} className="min-h-9 flex-1 rounded-full border border-input px-3 text-sm font-semibold hover:bg-accent">Only me</button>
