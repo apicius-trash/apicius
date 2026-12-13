@@ -108,7 +108,7 @@ The standard fix for all of this is a throwaway database per PR (Supabase Branch
 
 | Technology | Role |
 |---|---|
-| **Supabase Auth** | User authentication. Google OAuth with email allowlist enforced at the database level. Sessions managed by the Supabase JS client and stored in localStorage. |
+| **Supabase Auth** | User authentication. Google OAuth, or a one-time code sent by email ([ADR 0023](adr/0023-email-sign-in.md)), with the invite-only allowlist enforced at the database level for both. Email settings are in the Supabase dashboard: see "Supabase Auth email settings" below. Sessions managed by the Supabase JS client and stored in localStorage. |
 | **Supabase Database** | Postgres database hosted by Supabase. Stores recipes, ingredients, and shopping lists. Schema defined in `supabase/migrations/` and deployed automatically by CI. Row Level Security enabled on all tables. |
 | **Supabase Storage** | File storage for uploaded recipe PDFs and, in the private `food-photos` bucket (JPEG only, 2 MB a file), food map photos: uploaded and deleted only in the owner's folder, read by whoever may read the photo's row. |
 | **Supabase Edge Functions** | Serverless functions running on Deno. Three functions handle the parsing pipeline: `parse-recipe` sends uploaded PDFs to Gemini and writes results to the database; `retry-parse` resets failed recipes for re-processing; `cleanup-recipes` runs hourly to remove stale records. |
@@ -173,6 +173,18 @@ Two functions send email through Resend and share the same three secrets: `notif
 | `RESEND_API_KEY` | A Resend API key with sending access only. A separate key for preview and production |
 | `REPORT_EMAIL_FROM` | The sender, for example `Apicius <reports@your-domain>` (a domain verified in Resend) |
 | `APP_URL` | The site's address for that project (preview URL or the production domain), no trailing slash needed |
+
+### Supabase Auth email settings (sign-in codes)
+
+Sign-in with an emailed code ([ADR 0023](adr/0023-email-sign-in.md)) is configured in each Supabase project's dashboard, not in the repo. Do it on **preview first**, test it, then repeat on **production**. Nothing here goes in `.env`, code or GitHub secrets.
+
+1. **Authentication → Sign In / Providers → Email:** provider on, "Confirm email" on. Keep "Allow new users to sign up" **on**: an invited person's first sign-in creates their account, and the `enforce_email_allowlist` trigger refuses anyone who is not invited.
+2. **Same page:** Email OTP length **6**, Email OTP expiration **600** seconds. Leave the Google provider on.
+3. **Authentication → SMTP Settings:** turn on custom SMTP so the codes go through Resend (the built-in sender allows only a few emails an hour). Host `smtp.resend.com`, port `465`, username `resend`, password a Resend API key with sending access only (a separate key for each project, not the one used by the Edge Functions), sender address on the verified domain (for example `Apicius <signin@mail.aps75.com>`). The key lives only in this dashboard field.
+4. **Authentication → Emails → Magic Link template:** subject "Your Apicius sign-in code", body with the code and no link: `Your Apicius sign-in code is {{ .Token }}. It is valid for 10 minutes. If you did not ask for it, you can ignore this email.` Do not use `{{ .ConfirmationURL }}`: mail scanners open links and use them up.
+5. **Authentication → Rate Limits:** with custom SMTP the email limit starts low (30 an hour); raise it only as far as the invited group needs.
+
+Check on preview: (1) an invited address gets a code and signs in; (2) a made-up address sees the same "If that address is invited…" message and no email arrives; (3) the same address signing in with Google lands in the **same account** (same recipes), not a second one; (4) a suspended person cannot sign in by code ("This account is suspended"). If (3) fails, stop and tell David: it needs a decision (ADR 0023 point 4). Before relying on codes in production, repeat steps 1 to 5 there and run check (1).
 
 ### Data location
 
