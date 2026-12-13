@@ -26,6 +26,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0020](0020-share-links.md) | Share a recipe with a link for people outside the app; visitors join by invite | Proposed |
 | [0021](0021-profile-pages.md) | Profile pages: any member can open a person's page; it shows only what the viewer may already see, with no settings | Proposed |
 | [0022](0022-i-cooked-this.md) | "I cooked this": a button that logs a cook (counts as Yes) with a rating, a comment and up to 3 checked recipe-only photos | Proposed |
+| [0023](0023-email-sign-in.md) | Sign in with an emailed one-time code for people without a Google account; still invite-only | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
