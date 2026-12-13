@@ -104,8 +104,14 @@ describe('sendCodeOutcome (what the page does after asking for a code)', () => {
   })
   it('reports a network problem, which is not about the address', () => {
     const net = { kind: 'error', message: 'Could not reach the server. Check your connection and try again.' }
-    expect(sendCodeOutcome({ name: 'AuthRetryableFetchError', message: 'x' })).toEqual(net)
+    expect(sendCodeOutcome({ name: 'AuthRetryableFetchError', status: 0, message: 'x' })).toEqual(net)
     expect(sendCodeOutcome({ message: 'Failed to fetch' })).toEqual(net)
+  })
+  it('says the service is not answering when Supabase itself returns 502, 503 or 504, which is not a connection problem', () => {
+    const down = { kind: 'error', message: 'The sign-in service is not answering. Try again in a minute.' }
+    for (const status of [502, 503, 504]) {
+      expect(sendCodeOutcome({ name: 'AuthRetryableFetchError', status, message: 'x' })).toEqual(down)
+    }
   })
 })
 
@@ -126,6 +132,10 @@ describe('verifyOutcome (what the page does after the code is typed)', () => {
   })
   it('reports a network problem', () => {
     expect(verifyOutcome({ message: 'Failed to fetch' })).toEqual({ kind: 'error', message: 'Could not reach the server. Check your connection and try again.' })
+  })
+  it('says the service is not answering for 502, 503 and 504', () => {
+    expect(verifyOutcome({ name: 'AuthRetryableFetchError', status: 503, message: 'x' }))
+      .toEqual({ kind: 'error', message: 'The sign-in service is not answering. Try again in a minute.' })
   })
   it('gives a plain message for anything else', () => {
     expect(verifyOutcome({ message: 'something odd' })).toEqual({ kind: 'error', message: 'Something went wrong. Try again.' })
