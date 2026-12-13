@@ -25,6 +25,11 @@ export default function PrivacyPolicy() {
               <strong>email address</strong>, and <strong>profile picture URL</strong> from
               Google. We do not receive or store your Google password.
             </p>
+            <p className="mt-2">
+              If you sign in with a one-time code instead, we store only your <strong>email address</strong>{' '}
+              (and the name you choose in the app). We email you a 6-digit code, valid for 10 minutes; it is not kept after it
+              is used or expires. We do not store a password, because there is none.
+            </p>
           </section>
 
           <section>
@@ -32,7 +37,9 @@ export default function PrivacyPolicy() {
             <p>
               Your name and profile picture are used to attribute recipes you upload to the
               catalogue (e.g. "Uploaded by Jane"). Your email address is used to identify
-              your account and control access to the app.
+              your account, to send you the sign-in code if you use that way to sign in, and to control access to the app.
+              Only invited email addresses can sign in, and the answer on the login page is the same whether or not an
+              address is invited.
             </p>
           </section>
 
@@ -306,7 +313,7 @@ export default function PrivacyPolicy() {
               </a>
               , a hosted PostgreSQL database provider. Data is stored in the EU (West EU, Ireland).
               The app itself is hosted on Vercel, and uploaded recipe PDFs are read by Google's
-              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, or someone asks for an invitation from your share link, we email the address through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
+              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. Sign-in codes are also sent through Resend (they hold the code and a short fixed message; nothing else about you). When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, or someone asks for an invitation from your share link, we email the address through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
             </p>
           </section>
         </CardContent>

@@ -42,6 +42,13 @@ describe('buildInviteEmail', () => {
     expect(text).toContain(`${APP}/privacy`)
   })
 
+  it('says to sign in with Google or with a code sent to the invited address', () => {
+    const { text } = buildInviteEmail(APP, 'Chris')
+    expect(text).toContain('Continue with Google')
+    expect(text).toContain('Email me a code')
+    expect(text).toContain('with this email address')
+  })
+
   it('does not double the slash when the app address ends in one', () => {
     const { text } = buildInviteEmail(`${APP}/`, 'Chris')
     expect(text).toContain(`${APP}/terms`)

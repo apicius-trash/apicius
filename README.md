@@ -27,9 +27,9 @@ Apicius is a web app for collecting your recipes, planning the week and building
 |---|---|
 | **GitHub** | Code, pull requests, and the GitHub Actions workflows that deploy everything |
 | **Vercel** | Hosts the frontend. Every PR gets a preview URL; merging to `main` updates the live site |
-| **Supabase** | Auth (Google sign-in), Postgres, file storage and Edge Functions. There are two projects: **production** (real data) and **preview** (PRs and local dev, no real data). Both run in West EU (Ireland) |
+| **Supabase** | Auth (Google sign-in, or an emailed one-time code for invited people), Postgres, file storage and Edge Functions. There are two projects: **production** (real data) and **preview** (PRs and local dev, no real data). Both run in West EU (Ireland) |
 
-**Stack:** React 19, Vite, Tailwind v4, shadcn/ui, React Router v7, Supabase, Gemini (recipe parsing), Resend (admin and invitation emails, sent from `mail.aps75.com`), and Vitest for tests.
+**Stack:** React 19, Vite, Tailwind v4, shadcn/ui, React Router v7, Supabase, Gemini (recipe parsing), Resend (admin, invitation and sign-in code emails, sent from `mail.aps75.com`), and Vitest for tests.
 
 **Security in brief:** this is a public repo, so every table has Row Level Security and denies access by default. Sign-up is limited to an email allowlist. The browser only ever sees the Supabase anon key, and secrets never go in the repo.
 
