@@ -49,6 +49,7 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
   const [sending, setSending] = useState(false)
   const [sendResult, setSendResult] = useState(null) // retailer-send's answer: { status, lines, staplesUpdated }
   const [sendError, setSendError] = useState(null)
+  const [lastSentAt, setLastSentAt] = useState(null) // when the household last sent an order to AH (done or partial)
 
   useEffect(() => {
     if (!userId) return
@@ -82,12 +83,14 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
       const ids = recipeSelections.map(r => r.recipe_id)
       const none = Promise.resolve({ data: [], error: null })
       const swapIds = [...new Set(recipeSelections.map(r => r.swap_id).filter(Boolean))]
-      const [staples, recipes, ingredients, week, swaps] = await Promise.all([
+      const [staples, recipes, ingredients, week, swaps, runs] = await Promise.all([
         supabase.from('household_staples').select(STAPLE_SELECT).eq('household_id', household.id).order('name'),
         ids.length ? supabase.from('recipes').select('id, name, servings').in('id', ids) : none,
         ids.length ? supabase.from('ingredients').select('*').in('recipe_id', ids) : none,
         supabase.functions.invoke('retailer-week', { body: {} }),
         swapIds.length ? supabase.from('recipe_swaps').select('*').in('id', swapIds) : none,
+        supabase.from('household_weekly_runs').select('started_at').eq('household_id', household.id)
+          .in('status', ['done', 'partial']).order('started_at', { ascending: false }).limit(1),
       ])
       if (week.error) throw new Error(await functionMessage(week.error, 'Could not reach AH. Try again.'))
       const failed = [staples, recipes, ingredients, swaps].find(r => r.error)
@@ -97,6 +100,8 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
       for (const ing of ingredients.data ?? []) (ingredientsMap[ing.recipe_id] ??= []).push(ing)
       const recipesMap = Object.fromEntries((recipes.data ?? []).map(r => [r.id, r]))
       const swapsById = Object.fromEntries((swaps.data ?? []).map(s => [s.id, s]))
+
+      setLastSentAt(runs.error ? null : (runs.data?.[0]?.started_at ?? null)) // used to ask "Is this a new order?" (ADR 0024)
 
       // retailer-week stamps the household's first preview (self opt-in: sending can then be turned on).
       setHousehold(h => (h && !h.firstPreviewAt ? { ...h, firstPreviewAt: new Date().toISOString() } : h))
@@ -125,15 +130,18 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
 
   const sendPlan = useMemo(() => toSendRequest(preview), [preview])
 
-  // Sends the preview on screen. Returns true when AH was reached (done or partial).
-  const send = useCallback(async () => {
-    if (!sendPlan.request) return false
+  // Sends the preview on screen. newOrder false: just updating an order already sent, so the
+  // staples are not counted again (ADR 0024). Returns true when AH was reached (done or partial).
+  const send = useCallback(async ({ newOrder = true } = {}) => {
+    const { request } = toSendRequest(preview, { countsAsOrder: newOrder })
+    if (!request) return false
     setSending(true)
     setSendError(null)
     try {
-      const { data, error: fnError } = await supabase.functions.invoke('retailer-send', { body: sendPlan.request })
+      const { data, error: fnError } = await supabase.functions.invoke('retailer-send', { body: request })
       if (fnError) throw new Error(await functionMessage(fnError, 'Could not send to AH. Check your AH list before trying again.'))
       setSendResult(data)
+      if (data?.status !== 'failed') setLastSentAt(new Date().toISOString())
       return data?.status !== 'failed'
     } catch (err) {
       setSendError(err.message)
@@ -141,7 +149,7 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
     } finally {
       setSending(false)
     }
-  }, [sendPlan])
+  }, [preview])
 
   // Self opt-in (3 Dec 2026): the owner turns sending on (after a first preview) or off.
   const setSendSwitch = useCallback(async (on) => {
@@ -162,6 +170,6 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
     isOwner: household?.role === 'owner',
     sendSwitchedOn: household?.sendEnabled === true,
     canSend: household?.ahEnabled === true && household?.sendEnabled === true && household?.role === 'owner',
-    sendPlan, send, sending, sendResult, sendError,
+    sendPlan, send, sending, sendResult, sendError, lastSentAt,
   }
 }
