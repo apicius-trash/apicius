@@ -8,6 +8,7 @@ export const MAX_WRONG_CODES = 5
 // Said after every request for a code, whether or not the address is invited (ADR 0023 point 5).
 export const SENT_MESSAGE = 'If that address is invited, we sent a code. It is valid for 10 minutes.'
 
+const DOWN_MESSAGE = 'The sign-in service is not answering. Try again in a minute.'
 const NETWORK_MESSAGE = 'Could not reach the server. Check your connection and try again.'
 const SUSPENDED_MESSAGE = 'This account is suspended. Contact an admin.'
 const MAX_EMAIL = 254
@@ -57,7 +58,9 @@ const isBanned = (e) => e?.code === 'user_banned' || /user is banned|user_banned
 const isRateLimited = (e) =>
   e?.status === 429 || e?.code === 'over_email_send_rate_limit' || e?.code === 'over_request_rate_limit' ||
   /rate limit|you can only request this after/i.test(text(e))
-const isNetwork = (e) => e?.name === 'AuthRetryableFetchError' || /failed to fetch|network/i.test(text(e))
+// Supabase's client marks both a lost connection (status 0) and a 502, 503 or 504 answer as AuthRetryableFetchError.
+const isDown = (e) => [502, 503, 504].includes(e?.status)
+const isNetwork = (e) => (e?.name === 'AuthRetryableFetchError' && !e?.status) || /failed to fetch|network/i.test(text(e))
 
 /**
  * What the page does after asking for a code. Any other failure, including an address that is not on the
@@ -67,6 +70,7 @@ const isNetwork = (e) => e?.name === 'AuthRetryableFetchError' || /failed to fet
 export function sendCodeOutcome(error) {
   if (!error) return { kind: 'sent', message: SENT_MESSAGE }
   if (isBanned(error)) return { kind: 'suspended', message: SUSPENDED_MESSAGE }
+  if (isDown(error)) return { kind: 'error', message: DOWN_MESSAGE }
   if (isNetwork(error)) return { kind: 'error', message: NETWORK_MESSAGE }
   if (isRateLimited(error)) return { kind: 'wait', message: 'Wait a minute before asking for another code.' }
   return { kind: 'sent', message: SENT_MESSAGE }
@@ -76,6 +80,7 @@ export function sendCodeOutcome(error) {
 export function verifyOutcome(error) {
   if (!error) return { kind: 'ok' }
   if (isBanned(error)) return { kind: 'suspended', message: SUSPENDED_MESSAGE }
+  if (isDown(error)) return { kind: 'error', message: DOWN_MESSAGE }
   if (isNetwork(error)) return { kind: 'error', message: NETWORK_MESSAGE }
   if (isRateLimited(error)) return { kind: 'wait', message: 'Too many tries. Wait a few minutes and ask for a new code.' }
   if (error.code === 'otp_expired' || /expired or is invalid|invalid.*token|token.*invalid/i.test(text(error))) {
