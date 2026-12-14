@@ -719,6 +719,24 @@ describe('toSendRequest', () => {
     expect(request.stapleUpdates).toEqual([]) // its staple stays due
   })
 
+  // ADR 0024: a second send within 4 days can be "just updating the same order".
+  it('sends the same lines but no staple counters when the send is not a new order', () => {
+    const preview = buildWeekPreview({ runDate: MONDAY, staples: [milk], mergedItems: [item('onion|count:', 'Onion', 2)] })
+    const counted = toSendRequest(preview)
+    const same = toSendRequest(preview, { countsAsOrder: false })
+    expect(counted.request.stapleUpdates).toHaveLength(1)
+    expect(same.request.stapleUpdates).toEqual([])
+    expect(same.request.lines).toEqual(counted.request.lines)
+    expect(same.request.weekStart).toBe(counted.request.weekStart)
+    expect(same.notSent).toEqual(counted.notSent)
+  })
+
+  it('counts the order by default and when asked to', () => {
+    const preview = buildWeekPreview({ runDate: MONDAY, staples: [milk] })
+    expect(toSendRequest(preview, { countsAsOrder: true })).toEqual(toSendRequest(preview))
+    expect(toSendRequest(preview, {})).toEqual(toSendRequest(preview))
+  })
+
   it('has nothing to send for an empty week', () => {
     expect(toSendRequest(buildWeekPreview({ runDate: MONDAY }))).toEqual({ request: null, notSent: [] })
   })

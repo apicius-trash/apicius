@@ -362,9 +362,10 @@ export const SEND_LIMITS = { lineQuantity: 20 }
  * reads the list again and writes only what adds something, and the staples of lines
  * that are on the list afterwards get their dates saved. A line above the pack limit is
  * left out (with its staples' dates) and reported in notSent, never lowered quietly.
+ * countsAsOrder false: the lines are sent as usual but no staple counter is saved ("just updating the same order").
  * Returns { request: { weekStart, lines, stapleUpdates } | null, notSent: [{ productId, text, quantity, reason }] }.
  */
-export function toSendRequest(preview) {
+export function toSendRequest(preview, { countsAsOrder = true } = {}) {
   if (!preview) return { request: null, notSent: [] }
 
   const titles = new Map()
@@ -384,6 +385,9 @@ export function toSendRequest(preview) {
   }
 
   if (lines.length === 0) return { request: null, notSent }
-  const stapleUpdates = (preview.stapleUpdates ?? []).filter(u => u.product_id == null || !leftOut.has(u.product_id))
+  // A send that only updates an order already sent (ADR 0024) changes no staple counter.
+  const stapleUpdates = countsAsOrder
+    ? (preview.stapleUpdates ?? []).filter(u => u.product_id == null || !leftOut.has(u.product_id))
+    : []
   return { request: { weekStart: preview.weekStart, lines, stapleUpdates }, notSent }
 }

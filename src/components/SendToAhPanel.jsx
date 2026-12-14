@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Loader2, Send, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { isPossibleDoubleSend, countsAsNewOrder, DOUBLE_SEND_DAYS } from '@/lib/orderGuard'
 
 const ACTION_WORDS = { add: 'added', increase: 'raised', untick: 'unticked' }
 const STATUS = {
@@ -53,8 +54,9 @@ function Result({ result }) {
 // Sending asks for a confirmation first, then shows what happened per line and leaves the
 // preview as it was (Refresh shows the list as it is now).
 export default function SendToAhPanel({ weekPreview }) {
-  const { preview, canSend, isOwner, sendSwitchedOn, sendPlan, send, sending, sendResult, sendError, loading } = weekPreview
+  const { preview, canSend, isOwner, sendSwitchedOn, sendPlan, send, sending, sendResult, sendError, loading, lastSentAt } = weekPreview
   const [confirming, setConfirming] = useState(false)
+  const [answer, setAnswer] = useState('same') // "Is this a new order?": the safe answer is the default (ADR 0024)
 
   if (!preview) return null
   if (!sendSwitchedOn) {
@@ -67,6 +69,9 @@ export default function SendToAhPanel({ weekPreview }) {
 
   const changes = preview.changes.length
   const tooMany = sendPlan.notSent
+  // A second send within a few days of the last one may be the same order again.
+  const askNewOrder = isPossibleDoubleSend(lastSentAt, new Date())
+  const lastSentText = lastSentAt ? new Date(lastSentAt).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) : ''
 
   return (
     <div className="space-y-3 rounded-[18px] border border-border bg-banner p-5">
@@ -87,8 +92,23 @@ export default function SendToAhPanel({ weekPreview }) {
               : `This changes ${count(changes, 'item')} on your AH list.`}{' '}
             Nothing is removed or lowered. You still pick a time slot and pay in the AH app.
           </p>
+          {askNewOrder && (
+            <fieldset className="space-y-2 rounded-[14px] bg-muted p-3">
+              <legend className="px-1 text-[13px] font-semibold">
+                You already sent an order on {lastSentText} (less than {DOUBLE_SEND_DAYS} days ago). Is this a new order?
+              </legend>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="new-order" className="mt-1" checked={answer === 'new'} onChange={() => setAnswer('new')} />
+                <span><strong>Yes, a new order.</strong> Staples count it as one more order.</span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="new-order" className="mt-1" checked={answer === 'same'} onChange={() => setAnswer('same')} />
+                <span><strong>No, I am updating the same order.</strong> The staples are not counted again.</span>
+              </label>
+            </fieldset>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button className="h-11 rounded-full bg-secondary px-5 font-bold text-secondary-foreground hover:bg-secondary/90" disabled={sending || !canSend} onClick={async () => { await send(); setConfirming(false) }}>
+            <Button className="h-11 rounded-full bg-secondary px-5 font-bold text-secondary-foreground hover:bg-secondary/90" disabled={sending || !canSend} onClick={async () => { await send({ newOrder: !askNewOrder || countsAsNewOrder(answer) }); setConfirming(false); setAnswer('same') }}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send now
             </Button>
             <Button variant="outline" className="h-11 rounded-full px-5 font-semibold" disabled={sending} onClick={() => setConfirming(false)}>Cancel</Button>
