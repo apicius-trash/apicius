@@ -1,20 +1,21 @@
 // Bonus stock-up: when a non-perishable staple is on bonus, buy enough to
-// last max_weeks_stock weeks, rounded up to whole deal groups ("2e GRATIS"
-// → pairs), and record how long that stock lasts in covered_until so the
+// last max_weeks_stock orders, rounded up to whole deal groups ("2e GRATIS"
+// → pairs), and record how long that stock lasts in covered_orders so the
 // due rules in staples.js skip the staple until it runs out.
 //
-// Usage is measured in packs per week: usage_per_week if set, otherwise
-// quantity ÷ cadence_weeks (one pack every two weeks = 0.5).
+// ADR 0024: stock is counted in ORDERS, not weeks or dates. The names usage_per_week and
+// max_weeks_stock stay in the database; read them as "per order" and "orders of stock".
 //
-// Stock already at home counts toward the target. It is whichever lasts
-// longer of: an earlier stock-up (covered_until), or the last normal
-// purchase (cadence_weeks from the week it was added).
+// Usage is measured in packs per order: usage_per_week if set, otherwise
+// quantity ÷ cadence_weeks (one pack every two orders = 0.5).
 //
-// Dates are 'YYYY-MM-DD' strings in the household's calendar, like staples.js.
+// Stock already at home counts toward the target, as a number of upcoming orders (this one
+// first). It is whichever lasts longer of: an earlier stock-up (covered_orders), or the last
+// normal purchase (cadence orders from the order it was added).
+//
+// covered_orders in the result is what to SAVE after this order: the stock covers this order
+// too, so it is the total minus 1.
 
-import { weekStartOf } from './staples'
-
-const DAY_MS = 24 * 60 * 60 * 1000
 const EPSILON = 1e-9
 
 /**
@@ -35,36 +36,23 @@ export function parseBonusMechanism(label) {
   return { kind: 'other', groupSize: 1 }
 }
 
-// 'YYYY-MM-DD' → UTC ms, or null if not a real date (weekStartOf validates it).
-function toMs(text) {
-  if (weekStartOf(text) == null) return null
-  const [y, m, d] = text.split('-').map(Number)
-  return Date.UTC(y, m - 1, d)
-}
-
-const toDate = (ms) => new Date(ms).toISOString().slice(0, 10)
-
-function packsPerWeek(staple) {
+function packsPerOrder(staple) {
   if (staple.usage_per_week > 0) return staple.usage_per_week
   const cadence = staple.cadence_weeks > 0 ? staple.cadence_weeks : 1
   return staple.quantity > 0 ? staple.quantity / cadence : null
 }
 
 /**
- * Plans a bonus stock-up for one staple in the week containing runDate.
- * Returns { packs, covered_until, reason } where reason is one of:
- *   'stock_up'        buy `packs`; save `covered_until` on the staple
+ * Plans a bonus stock-up for one staple in the order being planned.
+ * Returns { packs, covered_orders, reason } where reason is one of:
+ *   'stock_up'        buy `packs`; save `covered_orders` on the staple
  *   'stocked'         stock already reaches max_weeks_stock
  *   'no_bonus', 'perishable', 'not_configured', 'inactive', 'skipped'
- * Anything but 'stock_up' returns packs 0 and leaves covered_until as it was;
+ * Anything but 'stock_up' returns packs 0 and the staple's current covered_orders;
  * the normal due rules then decide.
- * Throws if runDate is not a valid 'YYYY-MM-DD' date.
  */
-export function planStockUp(staple, { mechanism, runDate }) {
-  const weekStart = weekStartOf(runDate)
-  if (weekStart == null) throw new Error(`Invalid run date: ${runDate}`)
-
-  const unchanged = (reason) => ({ packs: 0, covered_until: staple.covered_until ?? null, reason })
+export function planStockUp(staple, { mechanism }) {
+  const unchanged = (reason) => ({ packs: 0, covered_orders: staple.covered_orders ?? 0, reason })
 
   if (staple.active === false) return unchanged('inactive')
   if (staple.skip_next) return unchanged('skipped')
@@ -73,32 +61,24 @@ export function planStockUp(staple, { mechanism, runDate }) {
   if (!deal) return unchanged('no_bonus')
   if (staple.perishable) return unchanged('perishable')
 
-  const usage = packsPerWeek(staple)
+  const usage = packsPerOrder(staple)
   if (!(staple.max_weeks_stock > 0) || !usage) return unchanged('not_configured')
 
-  // Days of stock at home, counted from the Monday of the run week.
-  const dayBeforeWeek = toMs(weekStart) - DAY_MS
-  const coverEnds = []
-  const covered = toMs(staple.covered_until)
-  if (covered != null) coverEnds.push(covered)
-  const lastAddedWeek = toMs(weekStartOf(staple.last_added_on))
-  if (lastAddedWeek != null) {
-    const cadence = staple.cadence_weeks > 0 ? staple.cadence_weeks : 1
-    coverEnds.push(lastAddedWeek + cadence * 7 * DAY_MS - DAY_MS)
-  }
-  const stockEnd = coverEnds.length ? Math.max(...coverEnds) : dayBeforeWeek
-  const stockDays = Math.max(0, Math.round((stockEnd - dayBeforeWeek) / DAY_MS))
+  // Orders of stock at home, counting this one: an earlier stock-up, or the last purchase.
+  const cadence = staple.cadence_weeks > 0 ? staple.cadence_weeks : 1
+  const fromPurchase = staple.orders_since_added == null ? 0 : Math.max(0, cadence - 1 - staple.orders_since_added)
+  const atHome = Math.max(staple.covered_orders ?? 0, fromPurchase)
 
-  const neededDays = staple.max_weeks_stock * 7 - stockDays
-  if (neededDays <= 0) return unchanged('stocked')
+  const neededOrders = staple.max_weeks_stock - atHome
+  if (neededOrders <= 0) return unchanged('stocked')
 
-  const packsForTarget = Math.ceil((neededDays / 7) * usage - EPSILON)
+  const packsForTarget = Math.ceil(neededOrders * usage - EPSILON)
   const packs = Math.ceil(packsForTarget / deal.groupSize) * deal.groupSize
-  const boughtDays = Math.floor((packs / usage) * 7 + EPSILON)
+  const boughtOrders = Math.floor(packs / usage + EPSILON)
 
   return {
     packs,
-    covered_until: toDate(dayBeforeWeek + (stockDays + boughtDays) * DAY_MS),
+    covered_orders: atHome + boughtOrders - 1,
     reason: 'stock_up',
   }
 }

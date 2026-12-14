@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { weekStartOf, checkStaple, planDueStaples, nextDueWeek, nextDueText } from '@/lib/staples'
+import { weekStartOf, checkStaple, planDueStaples, afterOrder, nextDueOrder, nextDueText } from '@/lib/staples'
 
-// Dates are plain 'YYYY-MM-DD' strings in the household's local calendar.
-// Weeks run Monday to Sunday. 2026-10-26 is a Monday.
-const RUN_WEEK = '2026-10-26'
+// ADR 0024: staples count orders, not calendar weeks. A real send to AH is one order.
+// orders_since_added: orders sent since the staple was last added (null = never added).
+// covered_orders: upcoming orders, starting with the one being planned, that a bonus
+// stock-up already covers (0 = none).
 
 const staple = (overrides = {}) => ({
   id: 's1',
@@ -11,8 +12,8 @@ const staple = (overrides = {}) => ({
   cadence_weeks: 1,
   active: true,
   skip_next: false,
-  last_added_on: null,
-  covered_until: null,
+  orders_since_added: null,
+  covered_orders: 0,
   ...overrides,
 })
 
@@ -38,87 +39,67 @@ describe('weekStartOf', () => {
 
 describe('checkStaple', () => {
   it('is due the first time it is ever planned', () => {
-    expect(checkStaple(staple(), RUN_WEEK)).toEqual({ due: true, reason: 'first_time' })
+    expect(checkStaple(staple())).toEqual({ due: true, reason: 'first_time' })
   })
 
-  it('is due weekly when added last week', () => {
-    expect(checkStaple(staple({ last_added_on: '2026-10-19' }), RUN_WEEK)).toEqual({ due: true, reason: 'cadence' })
+  it('a weekly staple is due in every order, also right after it was added', () => {
+    expect(checkStaple(staple({ orders_since_added: 0 }))).toEqual({ due: true, reason: 'cadence' })
+    expect(checkStaple(staple({ orders_since_added: 3 }))).toEqual({ due: true, reason: 'cadence' })
   })
 
-  it('counts whole weeks, not days', () => {
-    // Added on the Wednesday of last week: still one week ago
-    expect(checkStaple(staple({ last_added_on: '2026-10-21' }), RUN_WEEK).due).toBe(true)
+  it('waits until N orders have gone by', () => {
+    const everyThree = { cadence_weeks: 3 }
+    expect(checkStaple(staple({ ...everyThree, orders_since_added: 0 }))).toEqual({ due: false, reason: 'not_yet' })
+    expect(checkStaple(staple({ ...everyThree, orders_since_added: 1 }))).toEqual({ due: false, reason: 'not_yet' })
+    expect(checkStaple(staple({ ...everyThree, orders_since_added: 2 }))).toEqual({ due: true, reason: 'cadence' })
+    expect(checkStaple(staple({ ...everyThree, orders_since_added: 5 }))).toEqual({ due: true, reason: 'cadence' })
   })
 
-  it('waits for the cadence to pass', () => {
-    const everyTwoWeeks = { cadence_weeks: 2 }
-    expect(checkStaple(staple({ ...everyTwoWeeks, last_added_on: '2026-10-19' }), RUN_WEEK))
-      .toEqual({ due: false, reason: 'not_yet' })
-    expect(checkStaple(staple({ ...everyTwoWeeks, last_added_on: '2026-10-12' }), RUN_WEEK))
-      .toEqual({ due: true, reason: 'cadence' })
-  })
-
-  it('is not due again in a week it was already added (re-running the job is safe)', () => {
-    expect(checkStaple(staple({ last_added_on: '2026-10-26' }), RUN_WEEK)).toEqual({ due: false, reason: 'not_yet' })
-    expect(checkStaple(staple({ last_added_on: '2026-10-27' }), RUN_WEEK)).toEqual({ due: false, reason: 'not_yet' })
-  })
-
-  it('treats a missing or zero cadence as weekly', () => {
-    expect(checkStaple(staple({ cadence_weeks: null, last_added_on: '2026-10-19' }), RUN_WEEK).due).toBe(true)
-    expect(checkStaple(staple({ cadence_weeks: 0, last_added_on: '2026-10-19' }), RUN_WEEK).due).toBe(true)
+  it('treats a missing or zero cadence as every order', () => {
+    expect(checkStaple(staple({ cadence_weeks: null, orders_since_added: 0 })).due).toBe(true)
+    expect(checkStaple(staple({ cadence_weeks: 0, orders_since_added: 0 })).due).toBe(true)
   })
 
   it('skips inactive staples', () => {
-    expect(checkStaple(staple({ active: false }), RUN_WEEK)).toEqual({ due: false, reason: 'inactive' })
+    expect(checkStaple(staple({ active: false }))).toEqual({ due: false, reason: 'inactive' })
   })
 
-  it('skips one week when skip_next is set, even if otherwise due', () => {
-    expect(checkStaple(staple({ skip_next: true }), RUN_WEEK)).toEqual({ due: false, reason: 'skipped' })
-    expect(checkStaple(staple({ skip_next: true, last_added_on: '2026-10-05' }), RUN_WEEK))
-      .toEqual({ due: false, reason: 'skipped' })
+  it('skips one order when skip_next is set, even if otherwise due', () => {
+    expect(checkStaple(staple({ skip_next: true }))).toEqual({ due: false, reason: 'skipped' })
+    expect(checkStaple(staple({ skip_next: true, orders_since_added: 9 }))).toEqual({ due: false, reason: 'skipped' })
   })
 
-  it('is not due while bonus stock lasts through the end of the week', () => {
-    const lastAddedLongAgo = { last_added_on: '2026-09-07' }
-    expect(checkStaple(staple({ ...lastAddedLongAgo, covered_until: '2026-12-31' }), RUN_WEEK))
-      .toEqual({ due: false, reason: 'covered' })
-    // Stock lasting exactly to Sunday is enough; next Monday's run picks it up
-    expect(checkStaple(staple({ ...lastAddedLongAgo, covered_until: '2026-11-01' }), RUN_WEEK))
-      .toEqual({ due: false, reason: 'covered' })
+  it('is not due while a bonus stock-up still covers this order', () => {
+    expect(checkStaple(staple({ orders_since_added: 7, covered_orders: 1 }))).toEqual({ due: false, reason: 'covered' })
+    expect(checkStaple(staple({ orders_since_added: 7, covered_orders: 5 }))).toEqual({ due: false, reason: 'covered' })
   })
 
-  it('is due when bonus stock runs out during this week, even before the cadence', () => {
-    const recentlyAdded = { cadence_weeks: 4, last_added_on: '2026-10-19' }
-    expect(checkStaple(staple({ ...recentlyAdded, covered_until: '2026-10-30' }), RUN_WEEK))
-      .toEqual({ due: true, reason: 'running_out' })
-  })
-
-  it('ignores stock cover that ended before this week and falls back to the cadence', () => {
-    expect(checkStaple(staple({ cadence_weeks: 4, last_added_on: '2026-10-19', covered_until: '2026-10-20' }), RUN_WEEK))
+  it('goes back to the normal cadence when the cover is used up', () => {
+    expect(checkStaple(staple({ cadence_weeks: 4, orders_since_added: 0, covered_orders: 0 })))
       .toEqual({ due: false, reason: 'not_yet' })
+    expect(checkStaple(staple({ cadence_weeks: 4, orders_since_added: 6, covered_orders: 0 })))
+      .toEqual({ due: true, reason: 'cadence' })
   })
 
   it('checks inactive before skip_next, and skip_next before stock cover', () => {
-    expect(checkStaple(staple({ active: false, skip_next: true }), RUN_WEEK).reason).toBe('inactive')
-    expect(checkStaple(staple({ skip_next: true, covered_until: '2026-10-28' }), RUN_WEEK).reason).toBe('skipped')
+    expect(checkStaple(staple({ active: false, skip_next: true })).reason).toBe('inactive')
+    expect(checkStaple(staple({ skip_next: true, covered_orders: 2 })).reason).toBe('skipped')
   })
 
-  it('accepts any date in the run week, not only the Monday', () => {
-    expect(checkStaple(staple({ last_added_on: '2026-10-19' }), '2026-10-29')).toEqual({ due: true, reason: 'cadence' })
-  })
-
-  it('throws on an invalid run date', () => {
-    expect(() => checkStaple(staple(), 'next monday')).toThrow()
+  it('does not depend on any date: the same staple gives the same answer', () => {
+    const s = staple({ orders_since_added: 0 })
+    expect(checkStaple(s)).toEqual(checkStaple(s))
+    expect(checkStaple.length).toBe(1)
   })
 })
 
 describe('planDueStaples', () => {
   it('lists due staples with their quantities and reasons', () => {
     const result = planDueStaples([
-      staple({ id: 'milk', quantity: 2, last_added_on: '2026-10-19' }),
-      staple({ id: 'coffee', cadence_weeks: 3, last_added_on: '2026-10-19' }),
+      staple({ id: 'milk', quantity: 2, orders_since_added: 0 }),
+      staple({ id: 'coffee', cadence_weeks: 3, orders_since_added: 0 }),
       staple({ id: 'eggs' }),
-    ], RUN_WEEK)
+    ])
 
     expect(result.due).toEqual([
       { staple_id: 'milk', quantity: 2, reason: 'cadence' },
@@ -126,57 +107,89 @@ describe('planDueStaples', () => {
     ])
   })
 
-  it('returns the ids whose skip_next flag should be cleared after this run', () => {
+  it('returns the ids whose skip_next flag should be cleared after this order', () => {
     const result = planDueStaples([
       staple({ id: 'wine', skip_next: true }),
       staple({ id: 'milk' }),
-    ], RUN_WEEK)
+    ])
 
     expect(result.due.map(d => d.staple_id)).toEqual(['milk'])
     expect(result.clearSkip).toEqual(['wine'])
   })
 
   it('uses at least 1 as the quantity', () => {
-    const result = planDueStaples([staple({ quantity: 0 }), staple({ id: 's2', quantity: null })], RUN_WEEK)
+    const result = planDueStaples([staple({ quantity: 0 }), staple({ id: 's2', quantity: null })])
     expect(result.due.map(d => d.quantity)).toEqual([1, 1])
   })
 
   it('handles an empty list', () => {
-    expect(planDueStaples([], RUN_WEEK)).toEqual({ due: [], clearSkip: [] })
+    expect(planDueStaples([])).toEqual({ due: [], clearSkip: [] })
   })
 })
 
-// 7 Dec 2026: the preview shows when a staple is next ordered (e.g. sponges every 4 weeks).
-describe('nextDueWeek', () => {
-  it('a staple ordered this week comes back after its cadence', () => {
-    const sponges = staple({ cadence_weeks: 4, last_added_on: '2026-09-28' })
-    // Due this week; this week's run sets last_added_on to this Monday.
-    expect(nextDueWeek(sponges, RUN_WEEK, { last_added_on: RUN_WEEK })).toBe('2026-11-23')
+// What an order does to a staple's counters (saved by the send, never by the preview).
+describe('afterOrder', () => {
+  it('a staple added in the order starts counting from 0', () => {
+    expect(afterOrder(staple({ orders_since_added: 5 }), { added: true }))
+      .toEqual({ orders_since_added: 0, covered_orders: 0 })
   })
-  it('a weekly staple is next week', () => {
-    expect(nextDueWeek(staple(), RUN_WEEK, { last_added_on: RUN_WEEK })).toBe('2026-11-02')
+
+  it('a staple left out counts one more order', () => {
+    expect(afterOrder(staple({ cadence_weeks: 3, orders_since_added: 1 }), { added: false }))
+      .toEqual({ orders_since_added: 2, covered_orders: 0 })
   })
-  it('a staple not due yet: the week its cadence comes round', () => {
-    const tablets = staple({ cadence_weeks: 3, last_added_on: '2026-10-19' })
-    expect(nextDueWeek(tablets, RUN_WEEK)).toBe('2026-11-09')
+
+  it('a staple that was never added stays never added', () => {
+    expect(afterOrder(staple({ skip_next: true }), { added: false }))
+      .toEqual({ orders_since_added: null, covered_orders: 0, skip_next: false })
   })
-  it('skipped this week: next week (the skip is used up)', () => {
-    expect(nextDueWeek(staple({ skip_next: true, last_added_on: '2026-10-19' }), RUN_WEEK, { skip_next: false })).toBe('2026-11-02')
+
+  it('uses up one order of stock cover, never below 0', () => {
+    expect(afterOrder(staple({ orders_since_added: 2, covered_orders: 3 }), { added: false }).covered_orders).toBe(2)
+    expect(afterOrder(staple({ orders_since_added: 2, covered_orders: 0 }), { added: false }).covered_orders).toBe(0)
   })
-  it('stocked up on a bonus: the week the stock runs out', () => {
-    const coffee = staple({ last_added_on: '2026-10-26' })
-    expect(nextDueWeek(coffee, RUN_WEEK, { last_added_on: RUN_WEEK, covered_until: '2026-12-02' })).toBe('2026-11-30')
+
+  it('takes the cover a stock-up has just set instead of using one up', () => {
+    expect(afterOrder(staple({ orders_since_added: 4, covered_orders: 0 }), { added: true, coveredOrders: 7 }))
+      .toEqual({ orders_since_added: 0, covered_orders: 7 })
+  })
+
+  it('clears skip_next only when it was set', () => {
+    expect(afterOrder(staple({ skip_next: true, orders_since_added: 0 }), { added: false }).skip_next).toBe(false)
+    expect('skip_next' in afterOrder(staple({ orders_since_added: 0 }), { added: false })).toBe(false)
+  })
+})
+
+// The preview shows when a staple is next ordered, counted in orders: 1 = the next order.
+describe('nextDueOrder', () => {
+  it('a staple added in this order comes back after its cadence', () => {
+    const sponges = staple({ cadence_weeks: 4, orders_since_added: 3 })
+    expect(nextDueOrder(sponges, { orders_since_added: 0, covered_orders: 0 })).toBe(4)
+  })
+  it('a weekly staple is in the next order', () => {
+    expect(nextDueOrder(staple(), { orders_since_added: 0, covered_orders: 0 })).toBe(1)
+  })
+  it('a staple not due yet: the order its cadence comes round', () => {
+    const tablets = staple({ cadence_weeks: 3, orders_since_added: 1 })
+    // Not in this order (1 + 1 < 3); after it the count is 2, so the next one is due.
+    expect(nextDueOrder(tablets)).toBe(1)
+    expect(nextDueOrder(staple({ cadence_weeks: 3, orders_since_added: 0 }))).toBe(2)
+  })
+  it('skipped in this order: the next order (the skip is used up)', () => {
+    expect(nextDueOrder(staple({ skip_next: true, orders_since_added: 0 }), { skip_next: false, orders_since_added: 1, covered_orders: 0 })).toBe(1)
+  })
+  it('stocked up on a bonus: the order the stock runs out', () => {
+    expect(nextDueOrder(staple({ orders_since_added: 0 }), { orders_since_added: 0, covered_orders: 3 })).toBe(4)
   })
   it('a paused staple has no next order', () => {
-    expect(nextDueWeek(staple({ active: false }), RUN_WEEK)).toBeNull()
-    expect(nextDueWeek(staple(), 'not a date')).toBeNull()
+    expect(nextDueOrder(staple({ active: false }))).toBeNull()
   })
 })
 
 describe('nextDueText', () => {
-  it('says the week and how often', () => {
-    expect(nextDueText('2026-11-23', 4)).toBe('every 4 weeks · next: week of 23 Nov')
-    expect(nextDueText('2026-11-02', 1)).toBe('every week · next: week of 2 Nov')
-    expect(nextDueText(null, 2)).toBe('every 2 weeks')
+  it('says how often and in how many orders', () => {
+    expect(nextDueText(4, 4)).toBe('every 4 orders · next: in 4 orders')
+    expect(nextDueText(1, 1)).toBe('every order · next: next order')
+    expect(nextDueText(null, 2)).toBe('every 2 orders')
   })
 })

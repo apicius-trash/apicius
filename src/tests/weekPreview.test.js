@@ -7,18 +7,18 @@ const MONDAY = '2026-11-16'
 const staple = (over) => ({
   id: 's', name: 'Staple', retailer: 'ah', product_external_id: null, search_term: null, product: null,
   quantity: 1, cadence_weeks: 1, perishable: true, max_weeks_stock: null,
-  skip_next: false, active: true, last_added_on: null, covered_until: null,
+  skip_next: false, active: true, orders_since_added: null, covered_orders: 0,
   ...over,
 })
 const milk = staple({
   id: 's-milk', name: 'Milk', product_external_id: 101,
   product: { title: 'AH Halfvolle melk', sales_unit_size: '1 l', price: 1.19 },
-  quantity: 2, last_added_on: '2026-11-09',
+  quantity: 2, orders_since_added: 0,
 })
 const rice = staple({
   id: 's-rice', name: 'Rice', product_external_id: 104,
   product: { title: 'AH Basmati rijst', sales_unit_size: '1 kg', price: 2.99 },
-  cadence_weeks: 4, perishable: false, max_weeks_stock: 8, last_added_on: '2026-11-09',
+  cadence_weeks: 4, perishable: false, max_weeks_stock: 8, orders_since_added: 1,
 })
 const bananas = staple({ id: 's-ban', name: 'Bananas', search_term: 'bananen' })
 const riceOnBonus = { 's-rice': { externalId: 104, title: 'AH Basmati rijst', salesUnitSize: '1 kg', price: 2.99, mechanism: '2e GRATIS' } }
@@ -71,7 +71,7 @@ describe('recipeTextLines', () => {
 
 describe('stapleReasonText', () => {
   it('has plain words for every planner reason', () => {
-    const reasons = ['first_time', 'cadence', 'running_out', 'stock_up', 'not_yet', 'covered', 'skipped', 'inactive', 'missing_product']
+    const reasons = ['first_time', 'cadence', 'stock_up', 'not_yet', 'covered', 'skipped', 'inactive', 'missing_product']
     for (const reason of reasons) {
       expect(stapleReasonText(reason), reason).toMatch(/\S/)
       expect(stapleReasonText(reason), reason).not.toBe(reason)
@@ -98,7 +98,7 @@ describe('buildWeekPreview', () => {
       { action: 'add', productId: 101, text: null, title: 'AH Halfvolle melk', detail: '1 l', aisle: 'Dairy & eggs', mappedFrom: [], imageUrl: null, from: 0, to: 2, sources: ['staple'], recipes: [], price: 1.19 },
     ])
     expect(preview.staples).toEqual([
-      { staple_id: 's-milk', name: 'Milk', included: true, reason: 'cadence', reasonText: stapleReasonText('cadence'), packs: 2, next: '2026-11-23', nextText: 'every week · next: week of 23 Nov' },
+      { staple_id: 's-milk', name: 'Milk', included: true, reason: 'cadence', reasonText: stapleReasonText('cadence'), packs: 2, next: 1, nextText: 'every order · next: next order' },
     ])
     expect(preview.review).toEqual([])
   })
@@ -114,8 +114,8 @@ describe('buildWeekPreview', () => {
     const preview = buildWeekPreview({ runDate: MONDAY, staples: [rice] })
     expect(preview.changes).toEqual([])
     expect(preview.staples[0]).toMatchObject({ included: false, reason: 'not_yet', packs: 0 })
-    // Every 4 weeks, last added 9 Nov: next in the week of 7 Dec (7 Dec 2026: next order date).
-    expect(preview.staples[0]).toMatchObject({ next: '2026-12-07', nextText: 'every 4 weeks · next: week of 7 Dec' })
+    // Every 4 orders, added 2 orders ago: not in this order or the next one, due in 2 orders.
+    expect(preview.staples[0]).toMatchObject({ next: 2, nextText: 'every 4 orders · next: in 2 orders' })
   })
 
   it('uses the product found for a search-term staple', () => {
@@ -168,7 +168,7 @@ describe('buildWeekPreview', () => {
   it('compares with the current AH list: raise, untick, or leave alone', () => {
     const preview = buildWeekPreview({
       runDate: MONDAY,
-      staples: [milk, { ...bananas, last_added_on: null }],
+      staples: [milk, bananas],
       liveProducts: bananasFound,
       mergedItems: [item('garlic|count:clove', 'Garlic', 3, 'clove'), item('olive oil|volume:metric', 'Olive oil', 90, 'mL')],
       currentList: [
@@ -490,7 +490,7 @@ describe('buildWeekPreview: product photos', () => {
   const pinned = (over) => staple({
     id: 's-milk', name: 'Milk', product_external_id: 101,
     product: { title: 'AH Halfvolle melk', sales_unit_size: '1 l', price: 1.19, image_url: IMG('milk') },
-    quantity: 2, last_added_on: '2026-11-09', ...over,
+    quantity: 2, orders_since_added: 0, ...over,
   })
 
   it("shows a pinned staple's cached photo", () => {
@@ -570,7 +570,7 @@ describe('buildWeekPreview: recipes and prices', () => {
   })
   const oil = mapTo('olive oil', 301, 'AH Olijfolie', 4.99)
   const evoo = mapTo('extra virgin olive oil', 301, 'AH Olijfolie', 4.99)
-  const bananasDue = { ...bananas, last_added_on: null }
+  const bananasDue = bananas
 
   it('lists the recipes behind a mapped product, from every ingredient mapped to it, once each', () => {
     const preview = buildWeekPreview({
@@ -660,13 +660,14 @@ describe('toSendRequest', () => {
     product: { title: 'AH Olijfolie', sales_unit_size: '1 l', price: 6.99 },
   }
 
-  it("gives the planner's staple dates with the product each one belongs to", () => {
+  it("gives the planner's staple counters with the product each added staple belongs to", () => {
     const skipped = { ...milk, id: 's-skip', name: 'Skipped milk', skip_next: true }
     const preview = buildWeekPreview({ runDate: MONDAY, staples: [milk, rice, skipped], liveProducts: riceOnBonus })
     expect(preview.stapleUpdates).toEqual([
-      { staple_id: 's-milk', product_id: 101, last_added_on: MONDAY },
-      { staple_id: 's-rice', product_id: 104, last_added_on: MONDAY, covered_until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
-      { staple_id: 's-skip', product_id: null, skip_next: false },
+      { staple_id: 's-milk', product_id: 101, last_added_on: MONDAY, orders_since_added: 0, covered_orders: 0 },
+      // 2 orders of stock at home from the last purchase, 8 bought: 10 in all, 9 after this order.
+      { staple_id: 's-rice', product_id: 104, last_added_on: MONDAY, orders_since_added: 0, covered_orders: 9 },
+      { staple_id: 's-skip', product_id: null, orders_since_added: 1, covered_orders: 0, skip_next: false },
     ])
   })
 
@@ -685,7 +686,7 @@ describe('toSendRequest', () => {
           { productId: 301, text: 'AH Olijfolie', quantity: 1, sources: ['recipe'] },
           { productId: null, text: 'Onion', quantity: 1, sources: ['recipe'] },
         ],
-        stapleUpdates: [{ staple_id: 's-milk', product_id: 101, last_added_on: MONDAY }],
+        stapleUpdates: [{ staple_id: 's-milk', product_id: 101, last_added_on: MONDAY, orders_since_added: 0, covered_orders: 0 }],
       },
       notSent: [],
     })
@@ -699,7 +700,7 @@ describe('toSendRequest', () => {
     expect(preview.changes).toEqual([])
     const { request } = toSendRequest(preview)
     expect(request.lines).toEqual([{ productId: 101, text: 'AH Halfvolle melk', quantity: 2, sources: ['staple'] }])
-    expect(request.stapleUpdates).toEqual([{ staple_id: 's-milk', product_id: 101, last_added_on: MONDAY }])
+    expect(request.stapleUpdates).toEqual([{ staple_id: 's-milk', product_id: 101, last_added_on: MONDAY, orders_since_added: 0, covered_orders: 0 }])
   })
 
   it('lists each source once when a staple and a recipe share a product', () => {

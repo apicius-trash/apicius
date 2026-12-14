@@ -16,11 +16,11 @@ const products = {
 
 const staple = (overrides) => ({
   quantity: 1, cadence_weeks: 1, perishable: true, usage_per_week: null, max_weeks_stock: null,
-  active: true, skip_next: false, last_added_on: null, covered_until: null, ...overrides,
+  active: true, skip_next: false, last_added_on: null, orders_since_added: null, covered_orders: 0, ...overrides,
 })
 
 const staples = [
-  staple({ id: 'st-milk', product_id: 'milk', quantity: 2, last_added_on: '2026-10-19' }),
+  staple({ id: 'st-milk', product_id: 'milk', quantity: 2, last_added_on: '2026-10-19', orders_since_added: 0 }),
   staple({ id: 'st-coffee', product_id: 'coffee', cadence_weeks: 2, perishable: false, usage_per_week: 0.5, max_weeks_stock: 8 }),
   staple({ id: 'st-wine', product_id: 'wine', skip_next: true }),
 ]
@@ -58,9 +58,9 @@ describe('planWeek', () => {
 
   it('returns what to save back to each staple', () => {
     expect(plan().stapleUpdates).toEqual([
-      { staple_id: 'st-milk', last_added_on: RUN },
-      { staple_id: 'st-coffee', last_added_on: RUN, covered_until: '2026-12-20' },
-      { staple_id: 'st-wine', skip_next: false },
+      { staple_id: 'st-milk', last_added_on: RUN, orders_since_added: 0, covered_orders: 0 },
+      { staple_id: 'st-coffee', last_added_on: RUN, orders_since_added: 0, covered_orders: 7 },
+      { staple_id: 'st-wine', orders_since_added: null, covered_orders: 0, skip_next: false },
     ])
   })
 
@@ -84,22 +84,28 @@ describe('planWeek', () => {
   it('stores the Monday of the run week, whatever day it runs', () => {
     const result = planWeek({ runDate: '2026-10-28', staples, products, ingredients: [], mappings })
     expect(result.weekStart).toBe('2026-10-26')
-    expect(result.stapleUpdates[0]).toEqual({ staple_id: 'st-milk', last_added_on: '2026-10-26' })
+    expect(result.stapleUpdates[0]).toEqual({ staple_id: 'st-milk', last_added_on: '2026-10-26', orders_since_added: 0, covered_orders: 0 })
   })
 
-  it('leaves out staples that are not due, with no update', () => {
-    const notDue = staple({ id: 'st-oil', product_id: 'rice', cadence_weeks: 4, last_added_on: '2026-10-19' })
+  it('leaves out staples that are not due, but counts the order for them', () => {
+    const notDue = staple({ id: 'st-oil', product_id: 'rice', cadence_weeks: 4, orders_since_added: 1 })
     const result = planWeek({ runDate: RUN, staples: [notDue], products, ingredients: [], mappings })
     expect(result.lines).toEqual([])
-    expect(result.stapleUpdates).toEqual([])
+    expect(result.stapleUpdates).toEqual([{ staple_id: 'st-oil', orders_since_added: 2, covered_orders: 0 }])
     expect(result.stapleDecisions).toEqual([{ staple_id: 'st-oil', included: false, reason: 'not_yet', packs: 0 }])
+  })
+
+  it('does not count paused staples or staples without a product', () => {
+    const paused = staple({ id: 'st-paused', product_id: 'rice', active: false, orders_since_added: 2 })
+    const orphan = staple({ id: 'st-gone', product_id: 'discontinued' })
+    expect(planWeek({ runDate: RUN, staples: [paused, orphan], products, ingredients: [], mappings }).stapleUpdates).toEqual([])
   })
 
   it('uses the normal due rules when a non-perishable staple is not on bonus', () => {
     const coffeeNoBonus = { ...products, coffee: { ...products.coffee, mechanism: null } }
     const result = planWeek({ runDate: RUN, staples: [staples[1]], products: coffeeNoBonus, ingredients: [], mappings })
     expect(result.lines).toEqual([{ productId: 9001, text: null, packs: 1, sources: ['staple'] }])
-    expect(result.stapleUpdates).toEqual([{ staple_id: 'st-coffee', last_added_on: RUN }])
+    expect(result.stapleUpdates).toEqual([{ staple_id: 'st-coffee', last_added_on: RUN, orders_since_added: 0, covered_orders: 0 }])
   })
 
   it('flags a staple whose product is missing and adds nothing for it', () => {
@@ -142,6 +148,59 @@ describe('planWeek', () => {
 // How much to buy for a mapped ingredient (household_ingredient_mappings.amount_rule):
 // 'auto' compares the amount with the pack (above), 'per_recipe' buys one pack for each
 // recipe that uses it, 'per_week' buys one pack whatever the recipes need.
+// ADR 0024: orders, not calendar weeks, decide which staples are due.
+describe('planWeek: orders on any day', () => {
+  const apply = (s, updates) => {
+    const { staple_id, ...fields } = updates.find(u => u.staple_id === s.id)
+    return { ...s, ...fields }
+  }
+  const weekly = staple({ id: 'st-milk', product_id: 'milk', quantity: 2, orders_since_added: 0 })
+  const run = (runDate, staples) => planWeek({ runDate, staples, products, ingredients: [], mappings })
+
+  it('two orders in the same calendar week both contain a weekly staple', () => {
+    // Monday 26 Oct, then Sunday 1 Nov: the same Monday-to-Sunday week, but two orders.
+    const first = run('2026-10-26', [weekly])
+    expect(first.lines).toHaveLength(1)
+    const second = run('2026-11-01', [apply(weekly, first.stapleUpdates)])
+    expect(second.lines).toEqual([{ productId: 1525, text: null, packs: 2, sources: ['staple'] }])
+    expect(second.stapleDecisions[0]).toMatchObject({ included: true, reason: 'cadence' })
+  })
+
+  it('a staple every 2 orders is due in every second order, whichever days they are built on', () => {
+    let s = staple({ id: 'st-tablets', product_id: 'rice', cadence_weeks: 2, orders_since_added: 0 })
+    const days = ['2026-10-26', '2026-11-01', '2026-11-03', '2026-11-04']
+    const included = days.map((day) => {
+      const result = run(day, [s])
+      s = apply(s, result.stapleUpdates)
+      return result.stapleDecisions[0].included
+    })
+    expect(included).toEqual([false, true, false, true])
+  })
+
+  it('stock-up cover is used up by orders, not by days', () => {
+    let s = staple({ id: 'st-coffee', product_id: 'coffee', cadence_weeks: 2, perishable: false, usage_per_week: 0.5, max_weeks_stock: 4 })
+    const first = run(RUN, [s])
+    expect(first.stapleDecisions[0]).toMatchObject({ reason: 'stock_up', packs: 2 })
+    s = apply(s, first.stapleUpdates)
+    expect(s.covered_orders).toBe(3)
+    const noBonus = { ...products, coffee: { ...products.coffee, mechanism: null } }
+    const reasons = []
+    for (let i = 0; i < 4; i++) {
+      const result = planWeek({ runDate: RUN, staples: [s], products: noBonus, ingredients: [], mappings })
+      reasons.push(result.stapleDecisions[0].reason)
+      s = apply(s, result.stapleUpdates)
+    }
+    expect(reasons).toEqual(['covered', 'covered', 'covered', 'cadence'])
+  })
+
+  it('an update that is not a new order sends the lines but changes no counters', () => {
+    const result = planWeek({ runDate: RUN, staples: [weekly], products, ingredients: [], mappings, countsAsOrder: false })
+    expect(result.lines).toHaveLength(1)
+    expect(result.stapleDecisions).toHaveLength(1)
+    expect(result.stapleUpdates).toEqual([])
+  })
+})
+
 describe('planWeek: amount rules for mapped ingredients', () => {
   const stock = { stock: { externalId: 6000, salesUnitSize: '12 stuks', mechanism: null } }
   const run = (ingredients, rule) => planWeek({
