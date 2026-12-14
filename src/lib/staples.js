@@ -113,9 +113,15 @@ export function nextDueOrder(staple, update) {
   return null
 }
 
+/** "next order" / "in 3 orders" (nextDueOrder()'s number); '' when there is none. */
+export function nextOrderText(next) {
+  if (!next) return ''
+  return next === 1 ? 'next order' : `in ${next} orders`
+}
+
 /** "every 4 orders · next: in 4 orders" (next: nextDueOrder()'s number, or null). */
 export function nextDueText(next, cadence) {
   const often = cadence > 1 ? `every ${cadence} orders` : 'every order'
   if (!next) return often
-  return `${often} · next: ${next === 1 ? 'next order' : `in ${next} orders`}`
+  return `${often} · next: ${nextOrderText(next)}`
 }

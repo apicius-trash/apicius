@@ -59,6 +59,11 @@ describe('toStapleRow', () => {
     for (const maxWeeksStock of [0, 27, 1.5]) expect(toStapleRow({ ...pinned, stockUp: true, maxWeeksStock }).errors?.maxWeeksStock).toBeTruthy()
   })
 
+  it('says orders, not weeks, in its messages (ADR 0024)', () => {
+    expect(toStapleRow({ ...pinned, cadenceWeeks: 13 }).errors.cadenceWeeks).toBe('Choose every 1 to 12 orders.')
+    expect(toStapleRow({ ...pinned, stockUp: true, maxWeeksStock: 0 }).errors.maxWeeksStock).toBe('Stock up to a whole number of orders, 1 to 26.')
+  })
+
   it('refuses names over 80 characters', () => {
     expect(toStapleRow({ ...pinned, name: 'x'.repeat(81) }).errors?.name).toBeTruthy()
   })
@@ -68,16 +73,16 @@ describe('describeStaple', () => {
   const row = { quantity: 1, cadence_weeks: 1, perishable: true, max_weeks_stock: null, skip_next: false, active: true }
 
   it('says how many and how often', () => {
-    expect(describeStaple(row)).toBe('1 every week')
-    expect(describeStaple({ ...row, quantity: 2, cadence_weeks: 3 })).toBe('2 every 3 weeks')
+    expect(describeStaple(row)).toBe('1 every order')
+    expect(describeStaple({ ...row, quantity: 2, cadence_weeks: 3 })).toBe('2 every 3 orders')
   })
 
   it('mentions stocking up on bonus', () => {
-    expect(describeStaple({ ...row, perishable: false, max_weeks_stock: 6 })).toBe('1 every week · stocks up on bonus (up to 6 weeks)')
+    expect(describeStaple({ ...row, perishable: false, max_weeks_stock: 6 })).toBe('1 every order · stocks up on bonus (up to 6 orders)')
   })
 
   it('leads with paused or skipping, paused winning', () => {
-    expect(describeStaple({ ...row, skip_next: true })).toBe('Skipping next order · 1 every week')
-    expect(describeStaple({ ...row, active: false, skip_next: true })).toBe('Paused · 1 every week')
+    expect(describeStaple({ ...row, skip_next: true })).toBe('Skipping next order · 1 every order')
+    expect(describeStaple({ ...row, active: false, skip_next: true })).toBe('Paused · 1 every order')
   })
 })

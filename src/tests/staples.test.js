@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weekStartOf, checkStaple, planDueStaples, afterOrder, nextDueOrder, nextDueText } from '@/lib/staples'
+import { weekStartOf, checkStaple, planDueStaples, afterOrder, nextDueOrder, nextOrderText, nextDueText } from '@/lib/staples'
 
 // ADR 0024: staples count orders, not calendar weeks. A real send to AH is one order.
 // orders_since_added: orders sent since the staple was last added (null = never added).
@@ -183,6 +183,18 @@ describe('nextDueOrder', () => {
   })
   it('a paused staple has no next order', () => {
     expect(nextDueOrder(staple({ active: false }))).toBeNull()
+  })
+})
+
+describe('nextOrderText', () => {
+  it('says in how many orders a staple is next ordered', () => {
+    expect(nextOrderText(1)).toBe('next order')
+    expect(nextOrderText(2)).toBe('in 2 orders')
+    expect(nextOrderText(12)).toBe('in 12 orders')
+  })
+  it('is empty when there is no next order', () => {
+    expect(nextOrderText(null)).toBe('')
+    expect(nextOrderText(undefined)).toBe('')
   })
 })
 

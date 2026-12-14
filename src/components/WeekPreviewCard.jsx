@@ -9,6 +9,7 @@ import SuggestMappingsPanel from '@/components/SuggestMappingsPanel'
 import { unmappedLines } from '@/lib/mappingSuggestions'
 import { useWeekPreview } from '@/hooks/useWeekPreview'
 import { sendSwitchView } from '@/lib/ahOptIn'
+import { nextOrderText } from '@/lib/staples'
 import { AISLES } from '@/lib/aisles'
 import ProductThumb from '@/components/ProductThumb'
 
@@ -414,7 +415,7 @@ export default function WeekPreviewCard({ shoppingList, ingredientMappings }) {
                 <ul className="space-y-0.5">
                   {notIncluded.map(s => (
                     <li key={s.staple_id}>
-                      {s.name} <span className="text-muted-foreground">· {s.reasonText}{s.next ? ` · next: week of ${new Date(`${s.next}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</span>
+                      {s.name} <span className="text-muted-foreground">· {s.reasonText}{s.next ? ` · next: ${nextOrderText(s.next)}` : ''}</span>
                     </li>
                   ))}
                 </ul>
