@@ -19,8 +19,8 @@ const body = (over = {}) => ({
   lines: [milk, rice, oil],
   stapleUpdates: [
     { staple_id: STAPLE_MILK, product_id: 101, last_added_on: MONDAY },
-    { staple_id: STAPLE_RICE, product_id: 104, last_added_on: MONDAY, covered_until: '2027-01-10' },
-    { staple_id: STAPLE_SKIP, product_id: null, skip_next: false },
+    { staple_id: STAPLE_RICE, product_id: 104, last_added_on: MONDAY, orders_since_added: 0, covered_orders: 7 },
+    { staple_id: STAPLE_SKIP, product_id: null, orders_since_added: null, covered_orders: 0, skip_next: false },
   ],
   ...over,
 })

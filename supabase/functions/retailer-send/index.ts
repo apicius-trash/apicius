@@ -1,7 +1,7 @@
 // Send this week's preview to the household's AH list (rollout phase 6, docs/adr/0005).
 //
 // POST { weekStart: 'YYYY-MM-DD' (a Monday), lines: [{ productId | null, text, quantity, sources }],
-//        stapleUpdates: [{ staple_id, product_id | null, last_added_on?, covered_until?, skip_next? }] }
+//        stapleUpdates: [{ staple_id, product_id | null, last_added_on?, orders_since_added?, covered_orders?, skip_next? }] }
 //   → { runId, status: 'done' | 'partial' | 'failed', staplesUpdated, lines: [{ …, outcome, errorCode }] }
 //
 // The request is the preview the member is looking at (src/lib/weekPreview.js), but the server
@@ -104,7 +104,8 @@ Deno.serve(async (req) => {
             await tx`
               UPDATE public.household_staples SET
                 last_added_on = CASE WHEN ${has('last_added_on')} THEN ${u.last_added_on ?? null}::date ELSE last_added_on END,
-                covered_until = CASE WHEN ${has('covered_until')} THEN ${u.covered_until ?? null}::date ELSE covered_until END,
+                orders_since_added = CASE WHEN ${has('orders_since_added')} THEN ${u.orders_since_added ?? null}::smallint ELSE orders_since_added END,
+                covered_orders = CASE WHEN ${has('covered_orders')} THEN ${u.covered_orders ?? 0}::smallint ELSE covered_orders END,
                 skip_next     = CASE WHEN ${has('skip_next')} THEN false ELSE skip_next END,
                 updated_at    = now()
               WHERE id = ${u.staple_id} AND household_id = ${householdId}`
