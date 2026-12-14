@@ -88,11 +88,37 @@ describe('checkSendRequest', () => {
   describe('staple updates', () => {
     const added = (over = {}) => ({ staple_id: STAPLE_A, product_id: 101, last_added_on: MONDAY, ...over })
 
-    it('accepts the dates the planner sets, tied to the line they came from', () => {
-      const updates = [added(), added({ staple_id: STAPLE_B, covered_until: '2027-01-10' }), { staple_id: STAPLE_C, product_id: null, skip_next: false }]
+    it('accepts the counters the planner sets, tied to the line they came from', () => {
+      const updates = [
+        added({ orders_since_added: 0, covered_orders: 0 }),
+        added({ staple_id: STAPLE_B, orders_since_added: 0, covered_orders: 7 }),
+        { staple_id: STAPLE_C, product_id: null, orders_since_added: null, covered_orders: 0, skip_next: false },
+      ]
       const result = checkSendRequest(request({ stapleUpdates: updates }))
       expect(result.ok).toBe(true)
       expect(result.request.stapleUpdates).toEqual(updates)
+    })
+
+    it('accepts counters alone for a staple that was left out of the order (ADR 0024)', () => {
+      const updates = [
+        { staple_id: STAPLE_A, product_id: null, orders_since_added: 3, covered_orders: 2 },
+        { staple_id: STAPLE_B, product_id: null, orders_since_added: null, covered_orders: 0 },
+      ]
+      const result = checkSendRequest(request({ stapleUpdates: updates }))
+      expect(result.ok).toBe(true)
+      expect(result.request.stapleUpdates).toEqual(updates)
+    })
+
+    it('only accepts whole counters from 0 up, or null for orders_since_added', () => {
+      const counters = (over) => request({ stapleUpdates: [{ staple_id: STAPLE_A, product_id: null, orders_since_added: 1, covered_orders: 0, ...over }] })
+      for (const bad of [-1, 1.5, '2', NaN, 501, undefined, true]) refused(counters({ orders_since_added: bad }))
+      for (const bad of [-1, 1.5, '2', null, NaN, 501, true]) refused(counters({ covered_orders: bad }))
+      expect(checkSendRequest(counters({ orders_since_added: null })).ok).toBe(true)
+      expect(checkSendRequest(counters({ orders_since_added: 500, covered_orders: 500 })).ok).toBe(true)
+    })
+
+    it('no longer takes covered_until: stock cover is counted in orders', () => {
+      refused(request({ stapleUpdates: [added({ covered_until: '2027-01-10' })] }))
     })
 
     it('only lets the planner set last_added_on to the week being sent', () => {
@@ -112,7 +138,7 @@ describe('checkSendRequest', () => {
       refused(request({ stapleUpdates: [added({ quantity: 20 })] }))
       refused(request({ stapleUpdates: [added({ household_id: STAPLE_B })] }))
       refused(request({ stapleUpdates: [added({ staple_id: 'not-a-uuid' })] }))
-      refused(request({ stapleUpdates: [added({ covered_until: '2027-13-01' })] }))
+      refused(request({ stapleUpdates: [added({ covered_orders: -1 })] }))
       refused(request({ stapleUpdates: [{ staple_id: STAPLE_A, product_id: null }] }))
       refused(request({ stapleUpdates: 'x' }))
     })
@@ -181,6 +207,11 @@ describe('applicableStapleUpdates', () => {
 
   it('leaves a staple alone when its line was not sent at all', () => {
     expect(applicableStapleUpdates([update(STAPLE_A, 999)], outcomes)).toEqual([])
+  })
+
+  it('counts the order for staples that were left out, since they have no line', () => {
+    const counted = { staple_id: STAPLE_B, product_id: null, orders_since_added: 2, covered_orders: 0 }
+    expect(applicableStapleUpdates([update(STAPLE_A, 101), counted], outcomes)).toEqual([update(STAPLE_A, 101), counted])
   })
 
   it('clears a skip once the week is sent, even though it has no line', () => {

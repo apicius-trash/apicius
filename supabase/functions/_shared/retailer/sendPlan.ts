@@ -8,7 +8,7 @@
 //                             writes that add something: a new item, a higher quantity, or
 //                             unticking. Never removes, never lowers, never touches items that
 //                             are only on the AH list. Sending again after it worked writes nothing.
-//   applicableStapleUpdates() which staple dates to save after the writes: only for staples
+//   applicableStapleUpdates() which staple counters to save after the writes: only for staples
 //                             whose line is on the AH list afterwards, so a failed line leaves
 //                             the staple due for the next send.
 
@@ -19,7 +19,8 @@ export const MAX_LINE_QUANTITY = 20
 export const MAX_TEXT_LENGTH = 120
 const MAX_STAPLE_UPDATES = 100
 const SOURCES = new Set(['staple', 'stockup', 'recipe'])
-const STAPLE_FIELDS = new Set(['staple_id', 'product_id', 'last_added_on', 'covered_until', 'skip_next'])
+const MAX_COUNTER = 500 // orders: well above the longest cadence (12) and stock (ADR 0024)
+const STAPLE_FIELDS = new Set(['staple_id', 'product_id', 'last_added_on', 'orders_since_added', 'covered_orders', 'skip_next'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -36,7 +37,8 @@ export interface StapleUpdate {
   staple_id: string
   product_id: number | null
   last_added_on?: string
-  covered_until?: string | null
+  orders_since_added?: number | null // orders sent since it was last added; null = never added
+  covered_orders?: number // upcoming orders a bonus stock-up still covers
   skip_next?: false
 }
 
@@ -70,6 +72,10 @@ const clean = (v: string) => v.trim().replace(/\s+/g, ' ')
 /** How the AH list identifies an item: product id, or free text ignoring case and spacing. */
 export function lineKey(productId: number | null, text: string | null | undefined): string {
   return productId != null ? `p:${productId}` : `t:${clean(text ?? '').toLowerCase()}`
+}
+
+function isCounter(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_COUNTER
 }
 
 function isRealDate(text: unknown): text is string {
@@ -135,15 +141,17 @@ export function checkSendRequest(raw: unknown): SendCheck {
     const productId = readProductId(u.product_id)
     if (productId === undefined) return bad
     const has = (k: string) => Object.prototype.hasOwnProperty.call(u, k)
-    if (!has('last_added_on') && !has('covered_until') && !has('skip_next')) return bad
+    if (!has('last_added_on') && !has('orders_since_added') && !has('covered_orders') && !has('skip_next')) return bad
     if (has('last_added_on') && u.last_added_on !== weekStart) return bad
-    if (has('covered_until') && u.covered_until !== null && !isRealDate(u.covered_until)) return bad
+    if (has('orders_since_added') && u.orders_since_added !== null && !isCounter(u.orders_since_added)) return bad
+    if (has('covered_orders') && !isCounter(u.covered_orders)) return bad
     if (has('skip_next') && u.skip_next !== false) return bad
-    if ((has('last_added_on') || has('covered_until')) && (productId == null || !productIds.has(productId))) return bad
+    if (has('last_added_on') && (productId == null || !productIds.has(productId))) return bad
 
     const update: StapleUpdate = { staple_id: u.staple_id, product_id: productId }
     if (has('last_added_on')) update.last_added_on = u.last_added_on as string
-    if (has('covered_until')) update.covered_until = u.covered_until as string | null
+    if (has('orders_since_added')) update.orders_since_added = u.orders_since_added as number | null
+    if (has('covered_orders')) update.covered_orders = u.covered_orders as number
     if (has('skip_next')) update.skip_next = false
     stapleIds.add(u.staple_id)
     stapleUpdates.push(update)
