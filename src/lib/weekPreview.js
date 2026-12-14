@@ -21,17 +21,16 @@
 import { planWeek } from './planWeek'
 import { diffList } from './listDiff'
 import { aisleFor } from './aisles'
-import { nextDueWeek, nextDueText } from './staples'
+import { nextDueOrder, nextDueText } from './staples'
 import { ingredientKey } from './ingredientMerge'
 
 const REASON_TEXT = {
   first_time: 'First order',
-  cadence: 'Due this week',
-  running_out: 'Stock runs out this week',
+  cadence: 'Due this order',
   stock_up: 'On bonus: stocking up',
   not_yet: 'Not due yet',
   covered: 'Still in stock',
-  skipped: 'Skipped this week',
+  skipped: 'Skipped this order',
   inactive: 'Paused',
   missing_product: 'No AH product found',
 }
@@ -131,8 +130,8 @@ export function recipeTextLines(mergedItems = [], adjustedItems = []) {
  *                  Things on the AH list that are not in the plan are not counted.
  *   atHome         ingredients left off because the household always has them [{ key, text, amount }] (key: the mapping's)
  *   staples        [{ staple_id, name, included, reason, reasonText, packs, next, nextText }] in the order given;
- *                  next: Monday of the week it is ordered next (nextDueWeek), nextText: 'every 4 weeks · next: week of 7 Dec'
- *   stapleUpdates  the planner's staple fields [{ staple_id, product_id, last_added_on?, covered_until?, skip_next? }]
+ *                  next: in how many orders it is ordered next, 1 = the next order (nextDueOrder), nextText: 'every 4 orders · next: in 2 orders'
+ *   stapleUpdates  what an order saves on each staple [{ staple_id, product_id, orders_since_added, covered_orders, last_added_on?, skip_next? }] (product_id: the added staple's product, null when it is only counted; ADR 0024)
  *   review         things a person should look at: [{ reason: 'missing_product', staple_id, name }] for a
  *                  staple without a product, [{ reason: 'check_quantity', name, productId }] for a mapped
  *                  ingredient whose amount can't be compared with the pack (one pack was added)
@@ -326,10 +325,10 @@ export function buildWeekPreview({
     totals,
     atHome: [...atHome.values()].map(({ key, text, amounts }) => ({ key, text, amount: amounts.length ? amounts.join(' + ') : null })),
     staples: plan.stapleDecisions.map(d => {
-      // When it is ordered next, after this week's run (7 Dec 2026).
+      // In how many orders it is ordered next, after this order (ADR 0024).
       const staple = (staples ?? []).find(st => st.id === d.staple_id)
       const update = Object.assign({}, ...plan.stapleUpdates.filter(u => u.staple_id === d.staple_id).map(({ staple_id, ...f }) => f))
-      const next = staple ? nextDueWeek(staple, plan.weekStart, update) : null
+      const next = staple ? nextDueOrder(staple, Object.keys(update).length ? update : undefined) : null
       return {
         staple_id: d.staple_id,
         name: names.get(d.staple_id) ?? '',
@@ -348,7 +347,7 @@ export function buildWeekPreview({
     // its line is for (null for a skip that is only cleared).
     stapleUpdates: plan.stapleUpdates.map(({ staple_id, ...fields }) => ({
       staple_id,
-      product_id: 'last_added_on' in fields || 'covered_until' in fields ? Number(products[staple_id]?.externalId) : null,
+      product_id: 'last_added_on' in fields ? Number(products[staple_id]?.externalId) : null,
       ...fields,
     })),
   }

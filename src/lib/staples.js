@@ -1,21 +1,21 @@
-// Decides which household staples go on this week's list.
+// Decides which household staples go into an order.
 //
-// Dates are plain 'YYYY-MM-DD' strings in the household's own calendar
-// (its time_zone), never Date objects with a time. All arithmetic is done
-// in UTC on those calendar dates, so daylight-saving changes and a server
-// running in UTC cannot move a staple into the wrong week.
-//
-// Weeks run Monday to Sunday. Cadence is counted in whole weeks: a staple
-// added on any day of a week counts as added "that week".
+// ADR 0024: staples count ORDERS, not calendar weeks. Every real send to AH is one order,
+// whichever day it is built on. Two counters on each staple carry the state:
+//   orders_since_added  orders sent since the staple was last added (null = never added)
+//   covered_orders      upcoming orders, starting with the one being planned, that a bonus
+//                       stock-up already covers (0 = none)
+// cadence_weeks is read as "every N orders".
 //
 // Order of checks for one staple:
-//   1. inactive                         → not due
-//   2. skip_next                        → not due this week (flag cleared after the run)
-//   3. covered_until on/after Sunday    → not due (bonus stock lasts the week)
-//   4. covered_until within this week   → due ("running_out")
-//   5. never added before               → due ("first_time")
-//   6. cadence_weeks since last added   → due ("cadence"), otherwise "not_yet"
-// A covered_until date before this week is stale and ignored.
+//   1. inactive                          → not due
+//   2. skip_next                         → not due this order (flag cleared after the order)
+//   3. covered_orders > 0                → not due (bonus stock covers this order)
+//   4. never added before                → due ("first_time")
+//   5. orders_since_added + 1 >= cadence → due ("cadence"), otherwise "not_yet"
+//
+// The only date left is weekStartOf(): the Monday of the day an order is built, kept as the
+// record on household_weekly_runs. It no longer decides anything about staples.
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -32,67 +32,44 @@ function parseDate(text) {
   return ms
 }
 
-function formatDate(ms) {
-  return new Date(ms).toISOString().slice(0, 10)
-}
-
-// Monday of the week containing ms. getUTCDay(): 0 = Sunday … 6 = Saturday.
-function mondayOf(ms) {
-  const daysSinceMonday = (new Date(ms).getUTCDay() + 6) % 7
-  return ms - daysSinceMonday * DAY_MS
-}
-
 /** The Monday ('YYYY-MM-DD') of the week containing the given date, or null if the date is invalid. */
 export function weekStartOf(dateText) {
   const ms = parseDate(dateText)
-  return ms == null ? null : formatDate(mondayOf(ms))
+  if (ms == null) return null
+  const daysSinceMonday = (new Date(ms).getUTCDay() + 6) % 7
+  return new Date(ms - daysSinceMonday * DAY_MS).toISOString().slice(0, 10)
 }
 
-/**
- * Whether one staple is due in the week containing runDate.
- * Returns { due: boolean, reason } where reason is one of:
- * 'inactive', 'skipped', 'covered', 'running_out', 'first_time', 'cadence', 'not_yet'.
- * Throws if runDate is not a valid 'YYYY-MM-DD' date.
- */
-export function checkStaple(staple, runDate) {
-  const runMs = parseDate(runDate)
-  if (runMs == null) throw new Error(`Invalid run date: ${runDate}`)
-  const weekStart = mondayOf(runMs)
-  const weekEnd = weekStart + 6 * DAY_MS
+const cadenceOf = (staple) => (staple.cadence_weeks > 0 ? staple.cadence_weeks : 1)
 
+/**
+ * Whether one staple is due in the order being planned.
+ * Returns { due: boolean, reason } where reason is one of:
+ * 'inactive', 'skipped', 'covered', 'first_time', 'cadence', 'not_yet'.
+ */
+export function checkStaple(staple) {
   if (staple.active === false) return { due: false, reason: 'inactive' }
   if (staple.skip_next) return { due: false, reason: 'skipped' }
-
-  const coveredUntil = parseDate(staple.covered_until)
-  if (coveredUntil != null && coveredUntil >= weekStart) {
-    return coveredUntil >= weekEnd
-      ? { due: false, reason: 'covered' }
-      : { due: true, reason: 'running_out' }
-  }
-
-  const lastAdded = parseDate(staple.last_added_on)
-  if (lastAdded == null) return { due: true, reason: 'first_time' }
-
-  const cadence = staple.cadence_weeks > 0 ? staple.cadence_weeks : 1
-  const weeksSince = Math.round((weekStart - mondayOf(lastAdded)) / (7 * DAY_MS))
-  return weeksSince >= cadence
+  if (staple.covered_orders > 0) return { due: false, reason: 'covered' }
+  if (staple.orders_since_added == null) return { due: true, reason: 'first_time' }
+  return staple.orders_since_added + 1 >= cadenceOf(staple)
     ? { due: true, reason: 'cadence' }
     : { due: false, reason: 'not_yet' }
 }
 
 /**
- * Plans the staples for the week containing runDate.
+ * Plans the staples for the order being built.
  * Returns {
  *   due:       [{ staple_id, quantity, reason }]  — in the order given
- *   clearSkip: [staple_id]                        — skip_next flags to reset after the run
+ *   clearSkip: [staple_id]                        — skip_next flags to reset after the order
  * }
  */
-export function planDueStaples(staples, runDate) {
+export function planDueStaples(staples) {
   const due = []
   const clearSkip = []
 
   for (const staple of staples) {
-    const { due: isDue, reason } = checkStaple(staple, runDate)
+    const { due: isDue, reason } = checkStaple(staple)
     if (isDue) {
       due.push({ staple_id: staple.id, quantity: Math.max(1, staple.quantity ?? 1), reason })
     } else if (reason === 'skipped') {
@@ -104,29 +81,41 @@ export function planDueStaples(staples, runDate) {
 }
 
 /**
- * The next week a staple will be ordered after the week containing runDate (7 Dec 2026), as
- * that week's Monday 'YYYY-MM-DD'. update: what this week's run changes on the staple
- * (planWeek's stapleUpdates: last_added_on, covered_until, skip_next). Uses checkStaple(), so
- * cadence, skip and stock-up cover count the same way the weekly run counts them. Null for a
- * paused staple, an invalid date, or nothing within two years.
+ * What one real order does to a staple's counters (the send saves these; a preview never does).
+ * added: the staple was in the order. coveredOrders: the cover a stock-up has just set;
+ * left out, one order of existing cover is used up. skip_next is only returned when it was set.
  */
-export function nextDueWeek(staple, runDate, update = {}) {
-  const runMs = parseDate(runDate)
-  if (runMs == null || staple?.active === false) return null
-  const after = { ...staple, ...update }
-  if (update.skip_next === undefined && staple?.skip_next) after.skip_next = false // a skip is used up this week
-  let week = mondayOf(runMs)
-  for (let i = 0; i < 104; i++) {
-    week += 7 * DAY_MS
-    if (checkStaple(after, formatDate(week)).due) return formatDate(week)
+export function afterOrder(staple, { added = false, coveredOrders } = {}) {
+  const result = {
+    orders_since_added: added ? 0 : (staple.orders_since_added == null ? null : staple.orders_since_added + 1),
+    covered_orders: coveredOrders !== undefined ? coveredOrders : Math.max(0, (staple.covered_orders ?? 0) - 1),
+  }
+  if (staple.skip_next) result.skip_next = false
+  return result
+}
+
+/**
+ * In how many orders a staple is next ordered, counted after the order being planned:
+ * 1 = the next order. update: what this order saves on the staple (planWeek's stapleUpdates);
+ * left out, this order is counted as passing without adding the staple. Uses checkStaple(), so
+ * cadence, skip and stock-up cover count the same way an order counts them. Null for a paused
+ * staple or nothing within two years of weekly orders.
+ */
+export function nextDueOrder(staple, update) {
+  if (staple?.active === false) return null
+  let state = update === undefined ? { ...staple, ...afterOrder(staple) } : { ...staple, ...update }
+  if (update === undefined) state.skip_next = false
+  else if (update.skip_next === undefined && staple.skip_next) state.skip_next = false // a skip is used up
+  for (let i = 1; i <= 104; i++) {
+    if (checkStaple(state).due) return i
+    state = { ...state, ...afterOrder(state) }
   }
   return null
 }
 
-/** "every 4 weeks · next: week of 23 Nov" (next: nextDueWeek()'s Monday, or null). */
-export function nextDueText(next, cadenceWeeks) {
-  const cadence = cadenceWeeks > 1 ? `every ${cadenceWeeks} weeks` : 'every week'
-  if (!next) return cadence
-  const day = new Date(`${next}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-  return `${cadence} · next: week of ${day}`
+/** "every 4 orders · next: in 4 orders" (next: nextDueOrder()'s number, or null). */
+export function nextDueText(next, cadence) {
+  const often = cadence > 1 ? `every ${cadence} orders` : 'every order'
+  if (!next) return often
+  return `${often} · next: ${next === 1 ? 'next order' : `in ${next} orders`}`
 }

@@ -1,6 +1,7 @@
 // Builds one household's target list for a week by chaining the planner pieces:
 //
-//   staples      → planStockUp() (non-perishables on bonus), otherwise checkStaple() (due rules)
+//   staples      → planStockUp() (non-perishables on bonus), otherwise checkStaple() (due rules,
+//                  counted in orders: ADR 0024)
 //   ingredients  → grouped by canonical_name, mapped to products, summed in base units,
 //                  rounded to whole packs (packs.js); unmapped ones become free-text lines
 //   everything   → mergeTargetLines() so a product from a staple and a recipe is one line
@@ -10,7 +11,9 @@
 // then saves stapleUpdates.
 //
 // Inputs
-//   runDate      any 'YYYY-MM-DD' in the run week
+//   runDate      any 'YYYY-MM-DD' in the week the order is built (only recorded as weekStart)
+//   countsAsOrder false when the send only updates an order already sent (ADR 0024): the
+//                lines are planned the same way but no staple counter changes. Default true.
 //   staples      staple rows (see staples.js) with product_id
 //   products     { [product_id]: { externalId, salesUnitSize, mechanism } }
 //   ingredients  recipe ingredients already scaled to the chosen servings:
@@ -19,13 +22,13 @@
 //                (amount_rule: 'auto' | 'per_recipe' | 'per_week', see AMOUNT_RULES)
 //
 // Output
-//   weekStart        Monday of the run week
+//   weekStart        Monday of the week the order is built (a record; it decides nothing about staples)
 //   lines            merged target lines for diffList()
 //   stapleUpdates    fields to save back per staple
 //   stapleDecisions  why each staple was or was not included (for the review screen)
 //   review           things a person should check: unmatched, check_quantity, missing_product
 
-import { weekStartOf, checkStaple } from './staples'
+import { weekStartOf, checkStaple, afterOrder } from './staples'
 import { planStockUp } from './stockup'
 import { parsePackSize, ingredientToBase, packsNeeded } from './packs'
 import { mergeTargetLines } from './listDiff'
@@ -53,22 +56,22 @@ function planStaples(staples, products, weekStart) {
       continue
     }
 
-    const stock = planStockUp(staple, { mechanism: product.mechanism, runDate: weekStart })
+    const stock = planStockUp(staple, { mechanism: product.mechanism })
     if (stock.reason === 'stock_up') {
       lines.push({ productId: product.externalId, packs: stock.packs, source: 'stockup' })
-      updates.push({ staple_id: staple.id, last_added_on: weekStart, covered_until: stock.covered_until })
+      updates.push({ staple_id: staple.id, last_added_on: weekStart, ...afterOrder(staple, { added: true, coveredOrders: stock.covered_orders }) })
       decide(true, 'stock_up', stock.packs)
       continue
     }
 
-    const { due, reason } = checkStaple(staple, weekStart)
+    const { due, reason } = checkStaple(staple)
     if (due) {
       const packs = Math.max(1, staple.quantity ?? 1)
       lines.push({ productId: product.externalId, packs, source: 'staple' })
-      updates.push({ staple_id: staple.id, last_added_on: weekStart })
+      updates.push({ staple_id: staple.id, last_added_on: weekStart, ...afterOrder(staple, { added: true }) })
       decide(true, reason, packs)
     } else {
-      if (reason === 'skipped') updates.push({ staple_id: staple.id, skip_next: false })
+      if (reason !== 'inactive') updates.push({ staple_id: staple.id, ...afterOrder(staple) })
       decide(false, reason)
     }
   }
@@ -162,7 +165,7 @@ function planIngredients(ingredients, products, mappings) {
 }
 
 /** Plans one household's week. Throws if runDate is not a valid 'YYYY-MM-DD' date. */
-export function planWeek({ runDate, staples = [], products = {}, ingredients = [], mappings = {} }) {
+export function planWeek({ runDate, staples = [], products = {}, ingredients = [], mappings = {}, countsAsOrder = true }) {
   const weekStart = weekStartOf(runDate)
   if (weekStart == null) throw new Error(`Invalid run date: ${runDate}`)
 
@@ -172,7 +175,7 @@ export function planWeek({ runDate, staples = [], products = {}, ingredients = [
   return {
     weekStart,
     lines: mergeTargetLines([...fromStaples.lines, ...fromRecipes.lines]),
-    stapleUpdates: fromStaples.updates,
+    stapleUpdates: countsAsOrder ? fromStaples.updates : [],
     stapleDecisions: fromStaples.decisions,
     review: [...fromStaples.review, ...fromRecipes.review],
   }
