@@ -141,7 +141,7 @@ function StapleForm({ initial, onSave, onCancel, searchProducts }) {
             onChange={(e) => set({ cadenceWeeks: Number(e.target.value) })}
           >
             {Array.from({ length: STAPLE_LIMITS.cadenceWeeks[1] }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n === 1 ? 'every week' : `every ${n} weeks`}</option>
+              <option key={n} value={n}>{n === 1 ? 'every order' : `every ${n} orders`}</option>
             ))}
           </select>
           <FieldError message={errors.cadenceWeeks} />
@@ -158,7 +158,7 @@ function StapleForm({ initial, onSave, onCancel, searchProducts }) {
           <label className="mt-2 flex flex-wrap items-center gap-2">
             <span>Up to</span>
             <Input className="h-8 w-20" type="number" min={STAPLE_LIMITS.maxWeeksStock[0]} max={STAPLE_LIMITS.maxWeeksStock[1]} step="1" value={form.maxWeeksStock} onChange={(e) => set({ maxWeeksStock: e.target.value })} />
-            <span>weeks' worth</span>
+            <span>orders' worth</span>
           </label>
         )}
         <FieldError message={errors.maxWeeksStock} />
@@ -181,7 +181,7 @@ function StapleRow({ staple, onEdit, onUpdate, onRemove }) {
   }
   const product = staple.product
     ? [staple.product.title, staple.product.sales_unit_size].filter(Boolean).join(' · ')
-    : `Searches AH for "${staple.search_term}" each week`
+    : `Searches AH for "${staple.search_term}" each order`
 
   return (
     <li className={`flex flex-wrap items-start gap-3 py-3 ${staple.active === false ? 'opacity-60' : ''}`}>
@@ -258,7 +258,7 @@ export default function StaplesCard() {
           <p className="text-muted-foreground">Staples come with Albert Heijn linking, which isn't switched on for your household yet.</p>
         ) : (
           <>
-            <p className="text-muted-foreground">Things you buy regularly. Each week the app adds the ones that are due to your AH list, alongside this week's recipes.</p>
+            <p className="text-muted-foreground">Things you buy regularly. Each order you send counts as one: the app adds the staples that are due to your AH list, alongside the recipes, whatever day you order. "Every 2 orders" means every second order you send.</p>
             {editing === 'new' && (
               <div className="max-w-xl">
               <StapleForm

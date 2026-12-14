@@ -30,7 +30,7 @@ export function toStapleRow(input) {
   if (searchTerm && (searchTerm.length < STAPLE_LIMITS.searchMin || searchTerm.length > STAPLE_LIMITS.searchMax)) {
     errors.searchTerm = `The search term needs ${STAPLE_LIMITS.searchMin}–${STAPLE_LIMITS.searchMax} characters.`
   } else if (!productId && !searchTerm) {
-    errors.searchTerm = 'Pick an AH product, or give a search term the app can use each week.'
+    errors.searchTerm = 'Pick an AH product, or give a search term the app can use for each order.'
   }
 
   const [qMin, qMax] = STAPLE_LIMITS.quantity
@@ -39,14 +39,14 @@ export function toStapleRow(input) {
 
   const [cMin, cMax] = STAPLE_LIMITS.cadenceWeeks
   const cadence = wholeNumber(input.cadenceWeeks, STAPLE_LIMITS.cadenceWeeks)
-  if (cadence === null) errors.cadenceWeeks = `Choose every ${cMin} to ${cMax} weeks.`
+  if (cadence === null) errors.cadenceWeeks = `Choose every ${cMin} to ${cMax} orders.`
 
   const stockUp = input.stockUp === true
   let maxWeeks = null
   if (stockUp) {
     const [mMin, mMax] = STAPLE_LIMITS.maxWeeksStock
     maxWeeks = wholeNumber(input.maxWeeksStock, STAPLE_LIMITS.maxWeeksStock)
-    if (maxWeeks === null) errors.maxWeeksStock = `Stock up to a whole number of weeks, ${mMin} to ${mMax}.`
+    if (maxWeeks === null) errors.maxWeeksStock = `Stock up to a whole number of orders, ${mMin} to ${mMax}.`
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
@@ -64,11 +64,11 @@ export function toStapleRow(input) {
   }
 }
 
-// One line for the staples list, e.g. "Skipping next order · 2 every 3 weeks".
+// One line for the staples list, e.g. "Skipping next order · 2 every 3 orders".
 export function describeStaple(staple) {
-  const how = `${staple.quantity} every ${staple.cadence_weeks === 1 ? 'week' : `${staple.cadence_weeks} weeks`}`
+  const how = `${staple.quantity} every ${staple.cadence_weeks === 1 ? 'order' : `${staple.cadence_weeks} orders`}`
   const parts = [how]
-  if (!staple.perishable && staple.max_weeks_stock) parts.push(`stocks up on bonus (up to ${staple.max_weeks_stock} weeks)`)
+  if (!staple.perishable && staple.max_weeks_stock) parts.push(`stocks up on bonus (up to ${staple.max_weeks_stock} orders)`)
   if (staple.active === false) parts.unshift('Paused')
   else if (staple.skip_next) parts.unshift('Skipping next order')
   return parts.join(' · ')
