@@ -13,6 +13,7 @@
 // sameSiteImage(image, page)    an image address Gemini reported, kept only on the page's own site.
 
 import { cleanCourse } from './courses.ts'
+import { settleDiet } from './diets.ts'
 
 export const RECIPE_LIMITS = {
   name: 120,
@@ -51,6 +52,7 @@ export interface CleanRecipe {
   cuisine: string | null
   protein_source: string | null
   course: string | null
+  diet: string | null
   nutrition_printed: Record<string, unknown> | null
   nutrition_estimate: Record<string, unknown> | null
   tags: string[]
@@ -218,6 +220,7 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
     if (tags.length === RECIPE_LIMITS.tags) break
   }
 
+  const protein_source = oneOf(raw.protein_source, PROTEINS)
   return {
     ok: true,
     recipe: {
@@ -228,8 +231,9 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
       servings: wholeNumber(raw.servings, 1, RECIPE_LIMITS.servings),
       difficulty: oneOf(raw.difficulty, DIFFICULTIES),
       cuisine: shortText(raw.cuisine),
-      protein_source: oneOf(raw.protein_source, PROTEINS),
+      protein_source,
       course: cleanCourse(raw.course),
+      diet: settleDiet(raw.diet, protein_source),
       // Checked number by number by mergeNutrition in parse-recipe.
       nutrition_printed: isObject(raw.nutrition_printed) ? raw.nutrition_printed : null,
       nutrition_estimate: isObject(raw.nutrition_estimate) ? raw.nutrition_estimate : null,
