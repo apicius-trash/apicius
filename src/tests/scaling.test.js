@@ -200,3 +200,18 @@ describe('scaleStepText', () => {
     expect(scaleStepText(undefined, 2, US)).toBeUndefined()
   })
 })
+
+describe('scaleIngredients weights', () => {
+  it('scales the weight estimate with the quantity', () => {
+    const [flour] = scaleIngredients([{ quantity: 1, unit: 'cup', weight_g: 120 }], 2)
+    expect(flour.weight_g).toBe(240)
+  })
+
+  it('keeps a missing weight missing', () => {
+    const [salt] = scaleIngredients([{ quantity: 1, unit: 'tsp', weight_g: null }, ], 3)
+    expect(salt.weight_g).toBeNull()
+    const [pepper] = scaleIngredients([{ quantity: 1, unit: 'tsp' }], 3)
+    expect('weight_g' in pepper).toBe(false)
+  })
+
+})

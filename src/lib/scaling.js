@@ -65,6 +65,7 @@ export function scaleIngredients(ingredients, scaleFactor) {
   return ingredients.map(ing => ({
     ...ing,
     quantity: ing.quantity != null ? roundForDisplay(ing.quantity * scaleFactor, ing.unit) : null,
+    ...(ing.weight_g != null ? { weight_g: ing.weight_g * scaleFactor } : {}),
   }))
 }
 

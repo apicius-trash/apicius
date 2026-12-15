@@ -25,6 +25,7 @@ export const RECIPE_LIMITS = {
   minutes: 1440,
   servings: 50,
   quantity: 100_000,
+  weight_g: 50_000, // estimated grams for one ingredient line
 } as const
 
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard']
@@ -37,6 +38,7 @@ export interface CleanIngredient {
   unit: string | null
   preparation: string | null
   display_order: number
+  weight_g: number | null
 }
 
 export interface CleanRecipe {
@@ -192,6 +194,7 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
     if (!ingName) continue
     if (ingName.length > RECIPE_LIMITS.shortText) return invalid
     const quantity = toNumber(item.quantity)
+    const weight = toNumber(item.weight_g)
     const order = item.display_order
     ingredients.push({
       name: ingName,
@@ -200,6 +203,7 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
       unit: shortText(item.unit),
       preparation: shortText(item.preparation),
       display_order: typeof order === 'number' && Number.isInteger(order) && order > 0 ? order : ingredients.length + 1,
+      weight_g: weight !== null && weight > 0 && weight <= RECIPE_LIMITS.weight_g ? weight : null,
     })
   }
   if (ingredients.length === 0 || ingredients.length > RECIPE_LIMITS.ingredients) return invalid
