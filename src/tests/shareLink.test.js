@@ -38,8 +38,14 @@ describe('sharedIngredientLine', () => {
     expect(sharedIngredientLine({ name: 'onion', quantity: 1, unit: null, preparation: 'finely diced' })).toBe('1 onion, finely diced')
   })
   it('rounds the amount the way the recipe page does', () => {
-    expect(sharedIngredientLine({ name: 'flour', quantity: 2.345, unit: 'cup', preparation: null })).toBe('2.3 cup flour')
+    expect(sharedIngredientLine({ name: 'flour', quantity: 2.345, unit: 'cup', preparation: null })).toBe('2⅓ cup flour')
     expect(sharedIngredientLine({ name: 'milk', quantity: 249.6, unit: 'ml', preparation: null })).toBe('250 ml milk')
+  })
+  it('shows cups, teaspoons and tablespoons as fractions', () => {
+    expect(sharedIngredientLine({ name: 'sugar', quantity: 0.5, unit: 'cup', preparation: null })).toBe('½ cup sugar')
+    expect(sharedIngredientLine({ name: 'salt', quantity: 1.5, unit: 'tsp', preparation: null })).toBe('1½ tsp salt')
+    expect(sharedIngredientLine({ name: 'oil', quantity: 0.667, unit: 'tbsp', preparation: 'cold' })).toBe('⅔ tbsp oil, cold')
+    expect(sharedIngredientLine({ name: 'cayenne', quantity: 0.03, unit: 'tsp', preparation: null })).toBe('a pinch cayenne')
   })
   it('leaves out a missing amount or unit', () => {
     expect(sharedIngredientLine({ name: 'salt', quantity: null, unit: null, preparation: null })).toBe('salt')

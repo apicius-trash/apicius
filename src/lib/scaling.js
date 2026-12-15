@@ -7,6 +7,7 @@
 // Never touches what's stored in the database: scaling is purely a
 // display-time transform, same principle as src/lib/units.js.
 
+import { measureParts } from './fractions'
 import { toBaseUnit, roundForDisplay, normalizeUnit as readMeasurement, bestUnitInSystem } from './units'
 
 function normalizeUnit(unit) {
@@ -63,7 +64,7 @@ export function scaleIngredients(ingredients, scaleFactor) {
   if (!scaleFactor || scaleFactor === 1) return ingredients
   return ingredients.map(ing => ({
     ...ing,
-    quantity: ing.quantity != null ? roundForDisplay(ing.quantity * scaleFactor) : null,
+    quantity: ing.quantity != null ? roundForDisplay(ing.quantity * scaleFactor, ing.unit) : null,
   }))
 }
 
@@ -152,18 +153,28 @@ export function scaleStepText(stepText, scaleFactor, prefs) {
     const scaledHigh = high == null ? null : high * factor
     const top = scaledHigh ?? scaledLow
 
+    // One number as text in `unitName`: a fraction for cups, teaspoons and tablespoons, else a rounded decimal.
+    const show = (value, unitName) => measureParts(value, unitName, String(roundForDisplay(value, unitName)))
+    const join = (lowValue, highValue, unitName) => {
+      const a = show(lowValue, unitName)
+      if (highValue == null) return a
+      const b = show(highValue, unitName)
+      // "a pinch–1 tsp" reads badly: inside a range a pinch is shown as ⅛
+      const low = a.amount === 'a pinch' ? { amount: '⅛', unit: a.unit || unitName } : a
+      const high = b.amount === 'a pinch' ? { amount: '⅛', unit: b.unit || unitName } : b
+      return { amount: `${low.amount}${rangeSeparator}${high.amount}`, unit: high.unit }
+    }
+
     if (convert) {
       const target = bestUnitInSystem(top * unit.toBase, unit.type, preferred)
       if (target) {
-        const show = (value) => roundForDisplay((value * unit.toBase) / target.toBase)
-        const amount = scaledHigh == null ? `${show(scaledLow)}` : `${show(scaledLow)}${rangeSeparator}${show(scaledHigh)}`
-        return `${amount} ${target.label}`
+        const parts = join((scaledLow * unit.toBase) / target.toBase, scaledHigh == null ? null : (scaledHigh * unit.toBase) / target.toBase, target.unit)
+        return parts.unit ? `${parts.amount} ${target.label}` : parts.amount
       }
     }
 
-    const amount = scaledHigh == null
-      ? `${roundForDisplay(scaledLow)}`
-      : `${roundForDisplay(scaledLow)}${rangeSeparator}${roundForDisplay(scaledHigh)}`
-    return `${amount}${space}${unitWordFor(unitWord, roundForDisplay(top))}`
+    const parts = join(scaledLow, scaledHigh, unitWord)
+    if (!parts.unit) return parts.amount // "a pinch" stands without a unit
+    return `${parts.amount}${space}${unitWordFor(unitWord, roundForDisplay(top, unitWord))}`
   })
 }

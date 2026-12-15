@@ -20,6 +20,7 @@
 // blank unit are the same count, and plural count units read as singular.
 
 import { normalizeUnit, bestUnitInSystem } from './units'
+import { measureText } from './fractions'
 
 // Words that mean the same thing in ingredient names. Extend as new pairs show up.
 const WORD_SYNONYMS = { veggie: 'vegetable', veggies: 'vegetables', cilantro: 'coriander' }
@@ -274,6 +275,7 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
 }
 
 const formatQty = (qty) => parseFloat(qty.toFixed(2))
+const amountOf = (qty, unit) => measureText(qty, unit, String(formatQty(qty)))
 
 /**
  * One shopping-list line per ingredient (7 Dec 2026): merged items with the same name but
@@ -291,7 +293,7 @@ export function groupSameIngredient(items) {
     // Several spellings ("boneless, skinless chicken breast", "chicken breast with … spices"):
     // show the plain ingredient name they share.
     if (new Set(g.items.map(i => i.name.toLowerCase())).size > 1) g = { ...g, name: g.key }
-    const amounts = g.items.filter(i => i.computedQty != null).map(i => `${formatQty(i.computedQty)}${i.unit ? ` ${i.unit}` : ''}`)
+    const amounts = g.items.filter(i => i.computedQty != null).map(i => amountOf(i.computedQty, i.unit))
     return { ...g, amountText: amounts.length ? amounts.join(' + ') : null }
   })
 }

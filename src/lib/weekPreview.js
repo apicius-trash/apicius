@@ -23,6 +23,7 @@ import { diffList } from './listDiff'
 import { aisleFor } from './aisles'
 import { nextDueOrder, nextDueText } from './staples'
 import { ingredientKey } from './ingredientMerge'
+import { measureText } from './fractions'
 
 const REASON_TEXT = {
   first_time: 'First order',
@@ -70,7 +71,7 @@ function buyItems(mergedItems, adjustedItems) {
       text,
       qty: isNumber(qty) ? qty : null,
       unit: item.unit ?? null,
-      amount: isNumber(qty) ? `${formatQty(qty)}${item.unit ? ` ${item.unit}` : ''}` : null,
+      amount: isNumber(qty) ? measureText(qty, item.unit, String(formatQty(qty))) : null,
       recipes: [...new Set((item.contributions ?? []).map(c => c?.recipeName).filter(Boolean))],
     })
   }

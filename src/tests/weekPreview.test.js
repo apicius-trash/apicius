@@ -296,6 +296,15 @@ describe('buildWeekPreview with ingredient mappings', () => {
     expect(preview.changes.map(c => c.productId)).toEqual([301])
   })
 
+  it('shows at-home amounts in cups, teaspoons and tablespoons as fractions', () => {
+    const preview = buildWeekPreview({
+      runDate: MONDAY,
+      mergedItems: [item('flour|volume:us', 'Flour', 1.5, 'cup'), item('salt|volume:us', 'Salt', 0.333, 'tsp'), item('rice|mass:us', 'Rice', 1.5, 'lb')],
+      mappings: [atHome('flour', 'Flour'), atHome('salt', 'Salt'), atHome('rice', 'Rice')],
+    })
+    expect(preview.atHome.map(a => a.amount)).toEqual(['1½ cup', '⅓ tsp', '1.5 lb'])
+  })
+
   it('leaves an ingredient marked as always at home off the list, and says so', () => {
     const preview = buildWeekPreview({
       runDate: MONDAY,
