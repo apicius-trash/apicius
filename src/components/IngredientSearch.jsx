@@ -35,7 +35,7 @@ export default function IngredientSearchBar({
   return (
     <div ref={containerRef} className="flex flex-col gap-2.5">
       <label htmlFor="ingredient-search" className="text-sm text-muted-foreground">
-        Find recipes that use all of these ingredients
+        Search by recipe name or course, or add ingredients a recipe must use
       </label>
       <div className="relative">
         <div
@@ -67,7 +67,7 @@ export default function IngredientSearchBar({
             id="ingredient-search"
             type="search"
             autoComplete="off"
-            placeholder={selected.length ? 'Add another ingredient…' : 'Add an ingredient, e.g. chicken'}
+            placeholder={selected.length ? 'Add another ingredient…' : 'Try poblano, dessert, or an ingredient like chicken'}
             value={query}
             onChange={e => { onQueryChange(e.target.value); setOpen(true) }}
             onFocus={() => setOpen(true)}
@@ -94,7 +94,7 @@ export default function IngredientSearchBar({
         )}
         {open && query.trim().length >= 2 && !loading && availableSuggestions.length === 0 && (
           <div className="absolute z-10 mt-1 w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-md px-4 py-2.5 text-sm text-muted-foreground">
-            No matching ingredients
+            No matching ingredients (recipes are still filtered by name and course)
           </div>
         )}
       </div>
