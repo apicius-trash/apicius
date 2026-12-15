@@ -20,7 +20,7 @@ import RecipePhotoStrip from '@/components/RecipePhotoStrip'
 import CookPhotoStrip from '@/components/CookPhotoStrip'
 import { CookbookPagesView, CookbookSourceLine } from '@/components/CookbookSource'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
-import { applySwap, swapModesFor } from '@/lib/proteinSwap'
+import { applySwap, recipeDiet, swapMenuFor } from '@/lib/proteinSwap'
 import { supabase } from '@/lib/supabase'
 import { useRecipeIngredients } from '@/hooks/useRecipeIngredients'
 import { useRecipeStepImages } from '@/hooks/useRecipeStepImages'
@@ -86,7 +86,7 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
   const originalSteps = recipe.steps ?? []
   const { stepImageUrls } = useRecipeStepImages(recipe.files_recipe_id ?? recipe.id, originalSteps.length, { allowGaps: Boolean(recipe.source_url) })
   const swapped = useMemo(
-    () => applySwap({ ingredients: originalIngredients, steps: originalSteps, swap: swap?.row ?? null, mode: swap?.mode }),
+    () => applySwap({ ingredients: originalIngredients, steps: originalSteps, swap: swap?.row ?? null, mode: swap?.mode, diet: recipeDiet(recipe) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [originalIngredients, recipe.steps, swap?.row, swap?.mode]
   )
@@ -421,7 +421,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
   const { session: viewSession, adminMode: viewerAdminMode } = useAuth()
   // The original PDF is for its uploader and admins only (ADR 0017); others see the extracted recipe.
   const canSeePdf = canOpenOriginalPdf(recipe, viewSession?.user?.id, viewerAdminMode)
-  const swapModes = recipe.status === 'ready' ? swapModesFor(recipe) : null
+  const swapMenu = recipe.status === 'ready' ? swapMenuFor(recipe) : null
   const pickChoice = useMemo(
     () => (pick?.swap_id ? { mode: pick.swap_mode, swapId: pick.swap_id } : { mode: 'original', swapId: null }),
     [pick?.swap_id, pick?.swap_mode]
@@ -619,8 +619,8 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
             onEdited?.(id)
             if (changed) updateNutrition(id).then(ok => { if (ok) onEdited?.(id) })
           }} />
-          {swapModes && (
-            <SwapProteinSection recipe={recipe} modes={swapModes} choice={choice} onChange={handleSwapChange} inList={inList} />
+          {swapMenu && (
+            <SwapProteinSection recipe={recipe} menu={swapMenu} choice={choice} swapRow={swapRow} onChange={handleSwapChange} inList={inList} />
           )}
           <NutritionCard recipe={recipe} swapped={activeSwap != null} />
         </section>

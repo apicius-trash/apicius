@@ -32,6 +32,13 @@ describe('weekRecipeLabel', () => {
     expect(weekRecipeLabel({ servings: 2, swap_id: 's', swap_mode: 'all' }, veg)).toBe('2 servings · All with meat')
     expect(weekRecipeLabel({ servings: 2, swap_id: 's', swap_mode: 'half' }, meat)).toBe('2 servings · Half & half')
   })
+  it('names the swap exactly when its option is known (vegan swaps)', () => {
+    const row = { servings: 2, swap_id: 's', swap_mode: 'all' }
+    expect(weekRecipeLabel(row, meat, { direction: 'to_vegan' })).toBe('2 servings · All vegan')
+    expect(weekRecipeLabel({ ...row, swap_mode: 'half' }, meat, { direction: 'to_vegan' })).toBe('2 servings · Meat + vegan')
+    expect(weekRecipeLabel({ ...row, swap_mode: 'half' }, veg, { direction: 'mixed_meat_vegan' })).toBe('2 servings · Meat + vegan')
+    expect(weekRecipeLabel({ servings: 2 }, meat, { direction: 'to_vegan' })).toBe('2 servings')
+  })
   it('leaves out a swap whose recipe protein is unknown, or with no swap', () => {
     expect(weekRecipeLabel({ servings: 2, swap_id: 's', swap_mode: 'all' }, {})).toBe('2 servings')
     expect(weekRecipeLabel({ servings: 2, swap_id: null, swap_mode: 'all' }, meat)).toBe('2 servings')

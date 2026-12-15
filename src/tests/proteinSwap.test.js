@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon,
   recipeDiet, swapFamiliesFor, swapChoicesFor, sharedApplies,
+  swapMenuFor, choiceIdFor, choiceKeepsOption, swapLabel,
 } from '@/lib/proteinSwap'
 
 // A recipe's ingredients as the app loads them (amounts for the recipe's own servings).
@@ -400,5 +401,123 @@ describe('applySwap with a vegan diet', () => {
     expect(names(swapIngredientsMap(selections, map, swaps, { r1: 'vegan' }).r1)).toEqual(['Tofu 150', 'Paneer 150', 'Vegetable stock 500'])
     // Without it, to_vegetarian is read as coming from meat, as before.
     expect(names(swapIngredientsMap(selections, map, swaps).r1)).toEqual(['Tofu 150', 'Paneer 150', 'Cheese rind broth 500'])
+  })
+})
+
+// --- Vegan swaps, the two-step menu (docs/adr/0027) ---
+
+describe('swapMenuFor', () => {
+  it('a meat recipe: everyone → original meat, vegetarian, vegan; half and half → the three pairs', () => {
+    const menu = swapMenuFor({ protein_source: 'Chicken' })
+    expect(menu.diet).toBe('meat')
+    expect(menu.everyone.map((c) => [c.id, c.label, c.family, c.mode])).toEqual([
+      ['original', 'Meat', null, 'original'],
+      ['all_vegetarian', 'Vegetarian', 'to_vegetarian', 'all'],
+      ['all_vegan', 'Vegan', 'to_vegan', 'all'],
+    ])
+    expect(menu.everyone[0].original).toBe(true)
+    expect(menu.everyone[1].original).toBeFalsy()
+    expect(menu.half.map((c) => [c.id, c.label, c.family, c.mode])).toEqual([
+      ['half_meat_vegetarian', 'Meat + vegetarian', 'to_vegetarian', 'half'],
+      ['half_meat_vegan', 'Meat + vegan', 'to_vegan', 'half'],
+      ['half_vegetarian_vegan', 'Vegetarian + vegan', 'mixed_vegetarian_vegan', 'half'],
+    ])
+  })
+
+  it('every recipe offers every option: a vegan recipe still gets all three diets and pairs', () => {
+    const menu = swapMenuFor({ protein_source: 'Vegetarian', diet: 'vegan' })
+    expect(menu.everyone.map((c) => c.id)).toEqual(['all_meat', 'all_vegetarian', 'original'])
+    expect(menu.everyone.map((c) => c.label)).toEqual(['Meat', 'Vegetarian', 'Vegan'])
+    expect(menu.half.map((c) => c.family)).toEqual(['mixed_meat_vegetarian', 'to_meat', 'to_vegetarian'])
+  })
+
+  it('a vegetarian recipe marks vegetarian as the original', () => {
+    const menu = swapMenuFor({ protein_source: 'Vegetarian' })
+    expect(menu.diet).toBe('vegetarian')
+    expect(menu.everyone.find((c) => c.original).label).toBe('Vegetarian')
+  })
+
+  it('null when the diet is unknown', () => {
+    expect(swapMenuFor({})).toBeNull()
+  })
+})
+
+describe('choiceIdFor (what a saved pick is, in the menu)', () => {
+  it('original, or nothing picked', () => {
+    expect(choiceIdFor('meat', null, 'original')).toBe('original')
+    expect(choiceIdFor('meat', null, null)).toBe('original')
+  })
+  it('everyone on another diet', () => {
+    expect(choiceIdFor('meat', 'to_vegetarian', 'all')).toBe('all_vegetarian')
+    expect(choiceIdFor('meat', 'to_vegan', 'all')).toBe('all_vegan')
+    expect(choiceIdFor('vegetarian', 'to_meat', 'all')).toBe('all_meat')
+  })
+  it('half and half with the original diet', () => {
+    expect(choiceIdFor('meat', 'to_vegetarian', 'half')).toBe('half_meat_vegetarian')
+    expect(choiceIdFor('vegetarian', 'to_meat', 'half')).toBe('half_meat_vegetarian')
+    expect(choiceIdFor('vegan', 'to_vegetarian', 'half')).toBe('half_vegetarian_vegan')
+  })
+  it('a pair of the two other diets, which is always half and half', () => {
+    expect(choiceIdFor('meat', 'mixed_vegetarian_vegan', 'half')).toBe('half_vegetarian_vegan')
+    expect(choiceIdFor('vegetarian', 'mixed_meat_vegan', 'half')).toBe('half_meat_vegan')
+    expect(choiceIdFor('vegan', 'mixed_meat_vegetarian', 'all')).toBe('half_meat_vegetarian')
+  })
+  it('older picks with no stored diet are read from the direction', () => {
+    expect(choiceIdFor(null, 'to_vegetarian', 'half')).toBe('half_meat_vegetarian')
+    expect(choiceIdFor(null, 'to_meat', 'all')).toBe('all_meat')
+  })
+  it('null for a direction it cannot place', () => {
+    expect(choiceIdFor(null, 'to_vegan', 'half')).toBeNull()
+    expect(choiceIdFor('meat', 'nonsense', 'all')).toBeNull()
+  })
+})
+
+describe('choiceKeepsOption (switching between choices that use the same saved option)', () => {
+  const swap = { id: 's1', direction: 'to_vegetarian' }
+  it('keeps the option when the new choice uses the same family', () => {
+    expect(choiceKeepsOption({ family: 'to_vegetarian' }, swap)).toBe(true)
+  })
+  it('drops it for another family, for original, or with no option', () => {
+    expect(choiceKeepsOption({ family: 'to_vegan' }, swap)).toBe(false)
+    expect(choiceKeepsOption({ family: null }, swap)).toBe(false)
+    expect(choiceKeepsOption({ family: 'to_vegetarian' }, null)).toBe(false)
+  })
+})
+
+describe('swapLabel', () => {
+  it('everyone', () => {
+    expect(swapLabel('to_vegetarian', 'all', 'meat')).toBe('All vegetarian')
+    expect(swapLabel('to_vegan', 'all', 'meat')).toBe('All vegan')
+    expect(swapLabel('to_meat', 'all', 'vegetarian')).toBe('All with meat')
+  })
+  it('half and half names the two diets', () => {
+    expect(swapLabel('to_vegetarian', 'half', 'meat')).toBe('Meat + vegetarian')
+    expect(swapLabel('to_vegan', 'half', 'vegetarian')).toBe('Vegetarian + vegan')
+    expect(swapLabel('mixed_meat_vegan', 'half', 'vegetarian')).toBe('Meat + vegan')
+  })
+  it('without a stored diet it is read from the direction', () => {
+    expect(swapLabel('to_vegetarian', 'half', null)).toBe('Meat + vegetarian')
+    expect(swapLabel('to_vegan', 'half', null)).toBe('Half & half')
+  })
+  it('a mode it does not know gives nothing', () => {
+    expect(swapLabel('to_vegetarian', 'original', 'meat')).toBeNull()
+  })
+})
+
+describe('swapThinkingIcon with a vegan diet', () => {
+  it('a sprout stands for vegan', () => {
+    expect(swapThinkingIcon('to_vegan', 'all', 'meat')).toEqual({ from: 'drumstick', to: 'sprout' })
+    expect(swapThinkingIcon('to_meat', 'all', 'vegan')).toEqual({ from: 'sprout', to: 'drumstick' })
+    expect(swapThinkingIcon('to_vegetarian', 'all', 'vegan')).toEqual({ from: 'sprout', to: 'leaf' })
+  })
+  it('half and half ends on the two diets it serves', () => {
+    expect(swapThinkingIcon('to_vegan', 'half', 'meat')).toEqual({ from: 'drumstick', to: ['drumstick', 'sprout'] })
+    expect(swapThinkingIcon('to_vegetarian', 'half', 'vegan')).toEqual({ from: 'sprout', to: ['leaf', 'sprout'] })
+  })
+  it('a pair of the two other diets leaves the original behind', () => {
+    expect(swapThinkingIcon('mixed_vegetarian_vegan', 'half', 'meat')).toEqual({ from: 'drumstick', to: ['leaf', 'sprout'] })
+  })
+  it('keeps the old answers when no diet is given', () => {
+    expect(swapThinkingIcon('to_vegetarian', 'half')).toEqual({ from: 'drumstick', to: 'both' })
   })
 })

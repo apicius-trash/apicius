@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { STAPLE_SELECT } from '@/hooks/useStaples'
 import { mergeIngredients } from '@/lib/ingredientMerge'
-import { swapIngredientsMap } from '@/lib/proteinSwap'
+import { recipeDiet, swapIngredientsMap } from '@/lib/proteinSwap'
 import { buildWeekPreview, toSendRequest } from '@/lib/weekPreview'
 
 // This week's preview (rollout phase 5): a dry run of what the weekly shop would change
@@ -85,7 +85,7 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
       const swapIds = [...new Set(recipeSelections.map(r => r.swap_id).filter(Boolean))]
       const [staples, recipes, ingredients, week, swaps, runs] = await Promise.all([
         supabase.from('household_staples').select(STAPLE_SELECT).eq('household_id', household.id).order('name'),
-        ids.length ? supabase.from('recipes').select('id, name, servings').in('id', ids) : none,
+        ids.length ? supabase.from('recipes').select('id, name, servings, protein_source, diet').in('id', ids) : none,
         ids.length ? supabase.from('ingredients').select('*').in('recipe_id', ids) : none,
         supabase.functions.invoke('retailer-week', { body: {} }),
         swapIds.length ? supabase.from('recipe_swaps').select('*').in('id', swapIds) : none,
@@ -109,7 +109,7 @@ export function useWeekPreview({ recipeSelections, adjustedItems }, mappings = [
         runDate: todayIn(household.timeZone),
         staples: staples.data ?? [],
         liveProducts: week.data?.products ?? {},
-        mergedItems: mergeIngredients(recipeSelections, swapIngredientsMap(recipeSelections, ingredientsMap, swapsById), recipesMap, unitPrefs),
+        mergedItems: mergeIngredients(recipeSelections, swapIngredientsMap(recipeSelections, ingredientsMap, swapsById, Object.fromEntries(Object.entries(recipesMap).map(([id, r]) => [id, recipeDiet(r)]))), recipesMap, unitPrefs),
         adjustedItems,
         currentList: week.data?.list ?? [],
         skippedLookups: week.data?.skippedLookups ?? 0,
