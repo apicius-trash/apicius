@@ -14,6 +14,7 @@ import { RECIPE_FILTERS, normalizeRecipeFilter, filterRecipes, groupFilterKey, g
 import { useGroups } from '@/hooks/useGroups'
 import { equipmentInUse, filterByEquipment } from '@/lib/equipment'
 import { coursesInUse, filterByCourse } from '@/lib/courses'
+import { searchWords, matchesRecipeText } from '@/lib/recipeSearch'
 import { recipeCardMeta, catalogueHeading, weekListNote } from '@/lib/recipeCard'
 import { cookedCardLabel } from '@/lib/cookDetection'
 import { reparseCheck } from '@/lib/recipeEdit'
@@ -196,7 +197,7 @@ function ReviewCard({ recipe, canDecide, held }) {
   )
 }
 
-export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientTerms = [] }) {
+export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientTerms = [], searchText = '' }) {
   const { session, adminMode } = useAuth()
   const [recipes, setRecipes] = useState([])
   const [profiles, setProfiles] = useState({})
@@ -565,9 +566,14 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   const groupGone = Boolean(savedGroupId) && !groupsLoading && !groups.some(g => g.id === savedGroupId)
   const activeFilter = groupGone ? 'all' : ownerFilter
   const ownerRecipes = filterRecipes(recipes, activeFilter, { userId: session.user.id, friendIds, groups })
-  const ingredientRecipes = ingredientMatches
+  const ingredientOnlyRecipes = ingredientMatches
     ? ownerRecipes.filter(r => r.status === 'ready' ? ingredientMatches.has(r.id) : true)
     : ownerRecipes
+  // What is typed in the search box also narrows ready recipes by name and course (idea-recipe-search).
+  const searching = searchWords(searchText).length > 0
+  const ingredientRecipes = searching
+    ? ingredientOnlyRecipes.filter(r => r.status !== 'ready' || matchesRecipeText(r, searchText))
+    : ingredientOnlyRecipes
   // Equipment chips (src/lib/equipment.js, read from the steps) narrow ready recipes only.
   const equipmentOptions = [...new Set([...equipmentInUse(ingredientRecipes.filter(r => r.status === 'ready')), ...equipmentFilter])]
   const equipmentMatches = new Set(filterByEquipment(ingredientRecipes.filter(r => r.status === 'ready'), equipmentFilter).map(r => r.id))
@@ -613,12 +619,22 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
     )
   }
 
-  if (ingredientMatches && ownerRecipes.length > 0 && ingredientRecipes.length === 0) {
+  if (ingredientMatches && ownerRecipes.length > 0 && ingredientOnlyRecipes.length === 0) {
     return (
       <EmptyState
         icon={<FileText className="h-7 w-7 text-muted-foreground" />}
         title="No matches found"
         text="None of your recipes contain those ingredients"
+      />
+    )
+  }
+
+  if (searching && ownerRecipes.length > 0 && ingredientRecipes.length === 0) {
+    return (
+      <EmptyState
+        icon={<FileText className="h-7 w-7 text-muted-foreground" />}
+        title="No matches found"
+        text={`No recipe name or course matches "${searchText.trim()}"${ingredientTerms.length ? ' together with those ingredients' : ''}`}
       />
     )
   }

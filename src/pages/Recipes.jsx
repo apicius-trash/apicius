@@ -120,6 +120,7 @@ export default function Recipes() {
             onToggle={shoppingList.toggleRecipe}
             ingredientMatches={ingredientMatches}
             ingredientTerms={selectedIngredients}
+            searchText={ingredientQuery}
           />
           </div>
 

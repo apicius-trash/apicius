@@ -1,70 +1,105 @@
+// Searching the Recipes tab by recipe name and course (idea-recipe-search, 15 Dec 2026).
+// One typed phrase: every word must appear in the recipe's name or course, partial words ok.
 import { describe, it, expect } from 'vitest'
-import {
-  MAX_RECIPE_PAGES, recipeSearchPrompt, recipePagesFrom, searchSuggestionsHtml,
-} from '../../supabase/functions/_shared/recipeSearch.ts'
+import { normalizeSearchText, searchWords, matchesRecipeText, filterByText } from '@/lib/recipeSearch'
 
-const chunk = (uri, title) => ({ web: { uri, title } })
-const candidate = (chunks, html = '<div class="chips">Pad Thai recipe</div>') => ({
-  groundingMetadata: { webSearchQueries: ['pad thai recipe'], searchEntryPoint: { renderedContent: html }, groundingChunks: chunks },
-})
+const poblanos = { id: 'a', name: "Pork Chili 'n' Cheese Stuffed Poblanos", course: 'Mains' }
+const brownies = { id: 'b', name: 'Fudgy Brownies', course: 'Desserts' }
+const soup = { id: 'c', name: 'Jalapeño Corn Soup', course: 'Soups' }
+const unsorted = { id: 'd', name: 'Mystery Dish', course: null }
+const all = [poblanos, brownies, soup, unsorted]
 
-describe('recipeSearchPrompt', () => {
-  it('asks for recipe pages for the dish, with cuisine and country when known', () => {
-    const p = recipeSearchPrompt({ name: 'Pad Thai', cuisine: 'Thai', country: 'Thailand' })
-    expect(p).toMatch(/Pad Thai/)
-    expect(p).toMatch(/Thai/)
-    expect(p).toMatch(/recipe/i)
-    expect(p).toMatch(/3/)
+describe('normalizeSearchText', () => {
+  it('lowercases, drops accents and apostrophes, and squeezes spaces', () => {
+    expect(normalizeSearchText("  Jalapeño   'N' Cheese ")).toBe('jalapeno n cheese')
+    expect(normalizeSearchText('Crème Brûlée')).toBe('creme brulee')
+    expect(normalizeSearchText('Mom’s Pie')).toBe('moms pie')
   })
-  it('works with only a name, and keeps it to one tidy line without quotes', () => {
-    const p = recipeSearchPrompt({ name: ' Oma"s \n stamppot ' })
-    expect(p).toMatch(/Omas stamppot/)
-    expect(p).not.toMatch(/"s/)
+
+  it('gives an empty string for anything but text', () => {
+    for (const value of [null, undefined, 5, {}]) expect(normalizeSearchText(value)).toBe('')
   })
 })
 
-describe('recipePagesFrom', () => {
-  it('gives up to 3 pages in Google’s order, with their titles', () => {
-    const pages = recipePagesFrom(candidate([
-      chunk('https://vertexaisearch.cloud.google.com/grounding-api-redirect/a', 'hot-thai-kitchen.com'),
-      chunk('https://vertexaisearch.cloud.google.com/grounding-api-redirect/b', 'seriouseats.com'),
-      chunk('https://vertexaisearch.cloud.google.com/grounding-api-redirect/c', 'bbcgoodfood.com'),
-      chunk('https://vertexaisearch.cloud.google.com/grounding-api-redirect/d', 'allrecipes.com'),
-    ]))
-    expect(MAX_RECIPE_PAGES).toBe(3)
-    expect(pages).toEqual([
-      { title: 'hot-thai-kitchen.com', url: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/a' },
-      { title: 'seriouseats.com', url: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/b' },
-      { title: 'bbcgoodfood.com', url: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/c' },
-    ])
+describe('searchWords', () => {
+  it('splits a phrase into normalized words', () => {
+    expect(searchWords('  Stuff   POBL ')).toEqual(['stuff', 'pobl'])
   })
-  it('skips repeats, non-https links and chunks without a link', () => {
-    const pages = recipePagesFrom(candidate([
-      chunk('https://example.com/a', 'A'),
-      chunk('https://example.com/a', 'A again'),
-      chunk('http://example.com/b', 'B'),
-      chunk('javascript:alert(1)', 'C'),
-      { retrievedContext: {} },
-      chunk('https://example.com/d', ''),
-    ]))
-    expect(pages).toEqual([
-      { title: 'A', url: 'https://example.com/a' },
-      { title: 'example.com', url: 'https://example.com/d' },
-    ])
-  })
-  it('is empty without grounding', () => {
-    expect(recipePagesFrom({})).toEqual([])
-    expect(recipePagesFrom(null)).toEqual([])
+  it('is empty for blank input', () => {
+    expect(searchWords('')).toEqual([])
+    expect(searchWords('   ')).toEqual([])
+    expect(searchWords(null)).toEqual([])
   })
 })
 
-describe('searchSuggestionsHtml', () => {
-  it('gives Google’s Search Suggestions as returned', () => {
-    expect(searchSuggestionsHtml(candidate([]))).toBe('<div class="chips">Pad Thai recipe</div>')
+describe('matchesRecipeText', () => {
+  it('matches part of the name, in any letter case', () => {
+    expect(matchesRecipeText(poblanos, 'poblano')).toBe(true)
+    expect(matchesRecipeText(poblanos, 'STUFFED')).toBe(true)
+    expect(matchesRecipeText(poblanos, 'obla')).toBe(true)
   })
-  it('is null when missing, empty or very large', () => {
-    expect(searchSuggestionsHtml({})).toBeNull()
-    expect(searchSuggestionsHtml(candidate([], ''))).toBeNull()
-    expect(searchSuggestionsHtml(candidate([], 'x'.repeat(70_000)))).toBeNull()
+
+  it('needs every word, in any order, partial words ok', () => {
+    expect(matchesRecipeText(poblanos, 'stuff pobl')).toBe(true)
+    expect(matchesRecipeText(poblanos, 'pobl stuff')).toBe(true)
+    expect(matchesRecipeText(poblanos, 'stuffed chicken')).toBe(false)
+  })
+
+  it('matches the course, so "dessert" finds Desserts and "soup" finds Soups', () => {
+    expect(matchesRecipeText(brownies, 'dessert')).toBe(true)
+    expect(matchesRecipeText(soup, 'soup')).toBe(true)
+    expect(matchesRecipeText(poblanos, 'mains')).toBe(true)
+  })
+
+  it('mixes name and course words: "brownies dessert"', () => {
+    expect(matchesRecipeText(brownies, 'brownies dessert')).toBe(true)
+    expect(matchesRecipeText(brownies, 'brownies soup')).toBe(false)
+  })
+
+  it('ignores accents and apostrophes on both sides', () => {
+    expect(matchesRecipeText(soup, 'jalapeno')).toBe(true)
+    expect(matchesRecipeText(soup, 'jalapeño')).toBe(true)
+    expect(matchesRecipeText(poblanos, "chili n cheese")).toBe(true)
+    expect(matchesRecipeText(poblanos, "chili 'n' cheese")).toBe(true)
+  })
+
+  it('does not match words that are not there', () => {
+    expect(matchesRecipeText(brownies, 'chicken')).toBe(false)
+  })
+
+  it('a recipe with no course matches on its name only', () => {
+    expect(matchesRecipeText(unsorted, 'mystery')).toBe(true)
+    expect(matchesRecipeText(unsorted, 'mains')).toBe(false)
+  })
+
+  it('a blank phrase matches everything', () => {
+    expect(matchesRecipeText(brownies, '')).toBe(true)
+    expect(matchesRecipeText(brownies, '   ')).toBe(true)
+    expect(matchesRecipeText(brownies, null)).toBe(true)
+  })
+
+  it('copes with a recipe that has no name', () => {
+    expect(matchesRecipeText({ id: 'x' }, 'soup')).toBe(false)
+    expect(matchesRecipeText({ id: 'x', name: null, course: 'Soups' }, 'soup')).toBe(true)
+  })
+})
+
+describe('filterByText', () => {
+  it('keeps the matching recipes in their order', () => {
+    expect(filterByText(all, 's').map(r => r.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(filterByText(all, 'soup').map(r => r.id)).toEqual(['c'])
+    expect(filterByText(all, 'dessert brown').map(r => r.id)).toEqual(['b'])
+  })
+
+  it('gives the same list back for a blank phrase, and an empty one when nothing matches', () => {
+    expect(filterByText(all, '')).toBe(all)
+    expect(filterByText(all, '  ')).toBe(all)
+    expect(filterByText(all, 'zzz')).toEqual([])
+  })
+
+  it('never changes the list it is given', () => {
+    const copy = [...all]
+    filterByText(all, 'soup')
+    expect(all).toEqual(copy)
   })
 })
