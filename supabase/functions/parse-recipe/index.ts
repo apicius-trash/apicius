@@ -301,7 +301,7 @@ NUTRITION: Fill two separate objects, both per serving, each with the same eight
 - "nutrition_estimate": your own estimate of ALL eight values per serving, worked out from the ingredient list (the first-column quantities and the servings count above), whether or not the PDF prints them. Use null only if the ingredient list gives you nothing to estimate from.
 - Round calories to a whole number and grams to one decimal place. Use plain numbers (e.g. 420, 12.5) with no units in the value itself.
 
-PACKAGED ITEMS: Meal-kit cards often give only a count with no unit for something that comes in a package, meaning one of the kit's own packets (e.g. "Cannellini Beans 1", "Mushroom Stock Concentrate 2"). A shopper can't buy "1 cannellini beans", so set "unit" to the grocery package that replaces it, and keep "quantity" as the count on the card:
+PACKAGED ITEMS: Meal-kit cards often give only a count with no unit for something that comes in a package, meaning one of the kit's own packets (e.g. "Cannellini Beans 1", "Mushroom Stock Concentrate 2"). This applies ONLY when the card gives no unit at all. When the card gives a weight or volume, even for something sold in a can or jar, copy that unit and quantity exactly ("Black Beans 13.4 ounce" → quantity: 13.4, unit: "ounce"; never "13.4 can"). For a count with no unit, a shopper can't buy "1 cannellini beans", so set "unit" to the grocery package that replaces it, and keep "quantity" as the count on the card:
 - beans, chickpeas, lentils, coconut milk, tinned tomatoes or corn → "can"
 - stock or broth concentrate → "stock cube"
 - spice blends, seasoning mixes, dried herbs → "packet"
