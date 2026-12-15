@@ -20,11 +20,22 @@ import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { groupByAisle } from '@/lib/aisles'
 import { computeScaleFactorFromIngredient } from '@/lib/scaling'
 import { unitOptionsFor, unitOptionValueFor } from '@/lib/units'
+import { measureText, measureParts } from '@/lib/fractions'
 import { toast } from 'sonner'
 
 function formatQty(qty) {
   if (qty === null || qty === undefined) return null
   return parseFloat(qty.toFixed(2))
+}
+
+// Amount and unit as text: cups, teaspoons and tablespoons as fractions (1½ cup), the rest as decimals.
+function qtyWithUnit(qty, unit) {
+  return measureText(qty, unit, String(formatQty(qty)))
+}
+
+// Just the amount ("1½"), for the stepper where the unit is shown elsewhere.
+function qtyAmount(qty, unit) {
+  return measureParts(qty, unit, String(formatQty(qty))).amount
 }
 
 function formatServings(servings) {
@@ -264,9 +275,7 @@ export default function ShoppingListPanel({ shoppingList }) {
         const qty = getBuyQty(item)
         const name = shoppingName(item.name)
         if (qty === null) return name
-        const rounded = formatQty(qty)
-        if (item.unit) return `${name} (${rounded} ${item.unit})`
-        return `${name} (${rounded})`
+        return `${name} (${qtyWithUnit(qty, item.unit)})`
       })
 
     navigator.clipboard
@@ -368,7 +377,7 @@ export default function ShoppingListPanel({ shoppingList }) {
     const members = group.items.filter(m => !isChecked(m))
     const amount = members
       .filter(m => m.computedQty !== null)
-      .map(m => `${formatQty(getBuyQty(m))}${m.unit ? ` ${m.unit}` : ''}`)
+      .map(m => qtyWithUnit(getBuyQty(m), m.unit))
       .join(' + ')
     const recipes = [...new Set(members.flatMap(m => m.contributions.map(c => c.recipeName)))]
     return (
@@ -397,7 +406,7 @@ export default function ShoppingListPanel({ shoppingList }) {
     const isEditing = editingKey === item.key
     // Only what to buy: preparation notes ("rinsed and drained", "grated") stay on the recipe.
     const label = shoppingName(item.name)
-    const qtyText = item.computedQty !== null ? `${formatQty(buyQty)}${item.unit ? ` ${item.unit}` : ''}` : null
+    const qtyText = item.computedQty !== null ? qtyWithUnit(buyQty, item.unit) : null
 
     if (checked) {
       return (
@@ -414,7 +423,7 @@ export default function ShoppingListPanel({ shoppingList }) {
           <span className="flex-1 text-[15px] text-muted-foreground line-through">{label}</span>
           {item.computedQty !== null && (
             <span className="text-sm text-muted-foreground tabular-nums">
-              {formatQty(item.computedQty)}{item.unit ? ` ${item.unit}` : ''}
+              {qtyWithUnit(item.computedQty, item.unit)}
             </span>
           )}
         </div>
@@ -444,7 +453,7 @@ export default function ShoppingListPanel({ shoppingList }) {
               <button type="button" className={mini} aria-label={`Less ${item.name}`} onClick={() => handleQtyStep(item, -1)}>
                 <Minus className="h-4 w-4" />
               </button>
-              <span className="min-w-10 text-center font-semibold text-primary-text tabular-nums">{formatQty(buyQty)}</span>
+              <span className="min-w-10 text-center font-semibold text-primary-text tabular-nums">{qtyAmount(buyQty, item.unit)}</span>
               <button
                 type="button"
                 className={`${mini} disabled:opacity-40 disabled:hover:bg-card`}
@@ -476,8 +485,7 @@ export default function ShoppingListPanel({ shoppingList }) {
                     {item.contributions.map((c, i) => (
                       <div key={i} className="flex items-baseline gap-1">
                         <span className="font-medium tabular-nums">
-                          {c.scaledQty !== null ? formatQty(c.scaledQty) : '?'}
-                          {item.unit ? ` ${item.unit}` : ''}
+                          {c.scaledQty !== null ? qtyWithUnit(c.scaledQty, item.unit) : '?'}
                         </span>
                         <span className="text-muted-foreground">· {c.recipeName}</span>
                         {c.scaleFactor !== 1 && (

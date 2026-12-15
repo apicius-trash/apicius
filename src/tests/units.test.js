@@ -95,3 +95,32 @@ describe('unitOptionValueFor', () => {
     expect(unitOptionsFor(null).map(o => o.value)).toContain(unitOptionValueFor(null))
   })
 })
+
+// US cups, teaspoons and tablespoons are shown as fractions (src/lib/fractions.js), so the
+// amount must not be rounded to one decimal first: 0.667 cup is ⅔, 0.7 would be ⅔ or ½ by luck.
+import { roundForDisplay } from '@/lib/units'
+
+describe('roundForDisplay with a unit', () => {
+  it('keeps three decimals for cups, teaspoons and tablespoons, whatever the size', () => {
+    expect(roundForDisplay(0.66666, 'cup')).toBe(0.667)
+    expect(roundForDisplay(2.3333, 'tsp')).toBe(2.333)
+    expect(roundForDisplay(12.4, 'Tbsp')).toBe(12.4)
+    expect(roundForDisplay(10.5, 'cups')).toBe(10.5)
+  })
+
+  it('rounds everything else as before', () => {
+    expect(roundForDisplay(2.34, 'g')).toBe(2.3)
+    expect(roundForDisplay(12.4, 'g')).toBe(12)
+    expect(roundForDisplay(2.34)).toBe(2.3)
+    expect(roundForDisplay(12.4, null)).toBe(12)
+  })
+})
+
+describe('convertIngredientUnit keeps fraction units precise', () => {
+  it('converts metric to US cups without rounding to a decimal first', () => {
+    expect(convertIngredientUnit(400, 'ml', { volume_unit: 'us' })).toEqual({ quantity: 1.667, unit: 'cup' })
+  })
+  it('still rounds other target units to one decimal', () => {
+    expect(convertIngredientUnit(80, 'ml', { volume_unit: 'us' })).toEqual({ quantity: 2.7, unit: 'fl oz' })
+  })
+})

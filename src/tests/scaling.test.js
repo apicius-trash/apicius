@@ -78,8 +78,14 @@ describe('scaleIngredients', () => {
 
   it('rounds scaled quantities for display', () => {
     // below 10 → one decimal place; 10 and above → whole number
-    expect(scaleIngredients([{ quantity: 1, unit: 'cup' }], 1 / 3)[0].quantity).toBe(0.3)
+    expect(scaleIngredients([{ quantity: 1, unit: 'g' }], 1 / 3)[0].quantity).toBe(0.3)
     expect(scaleIngredients([{ quantity: 5, unit: 'g' }], 2.5)[0].quantity).toBe(13)
+  })
+
+  it('keeps cups, teaspoons and tablespoons precise enough to show as fractions (⅔ must not become 0.7)', () => {
+    expect(scaleIngredients([{ quantity: 1, unit: 'cup' }], 1 / 3)[0].quantity).toBe(0.333)
+    expect(scaleIngredients([{ quantity: 2, unit: 'tbsp' }], 1 / 3)[0].quantity).toBe(0.667)
+    expect(scaleIngredients([{ quantity: 1.5, unit: 'tsp' }], 7)[0].quantity).toBe(10.5)
   })
 
   it('does not mutate the original ingredients', () => {
@@ -134,7 +140,7 @@ describe('scaleStepText', () => {
   })
 
   it('reads fractions however they are written', () => {
-    expect(scaleStepText('Add ¼ cup water.', 2, US)).toBe('Add 0.5 cup water.')
+    expect(scaleStepText('Add ¼ cup water.', 2, US)).toBe('Add ½ cup water.')
     expect(scaleStepText('Add 1½ cups water.', 2, US)).toBe('Add 3 cups water.')
     expect(scaleStepText('Add 1 1/2 cups water.', 2, US)).toBe('Add 3 cups water.')
     expect(scaleStepText('Add 1/2 teaspoon sugar.', 4, US)).toBe('Add 2 teaspoons sugar.')
@@ -169,8 +175,23 @@ describe('scaleStepText', () => {
   })
 
   it('rounds like the ingredient list', () => {
-    expect(scaleStepText('Add 1 tablespoon of oil.', 1.5, US)).toBe('Add 1.5 tablespoons of oil.')
-    expect(scaleStepText('Add 3 cups of water.', 3.5, US)).toBe('Add 11 cups of water.')
+    expect(scaleStepText('Add 1 tablespoon of oil.', 1.5, US)).toBe('Add 1½ tablespoons of oil.')
+    expect(scaleStepText('Add 3 cups of water.', 3.5, US)).toBe('Add 10½ cups of water.')
+  })
+
+  it('shows cups, teaspoons and tablespoons as fractions, not decimals', () => {
+    expect(scaleStepText('Add 1 cup of milk.', 1 / 3, US)).toBe('Add ⅓ cup of milk.')
+    expect(scaleStepText('Add 2 cups of milk.', 1 / 3, US)).toBe('Add ⅔ cup of milk.')
+    expect(scaleStepText('Stir in 1 tsp salt.', 0.75, US)).toBe('Stir in ¾ tsp salt.')
+  })
+
+  it('says a pinch for a teaspoon amount that scales below a sixteenth', () => {
+    expect(scaleStepText('Add 1/8 tsp cayenne.', 0.25, US)).toBe('Add a pinch cayenne.')
+  })
+
+  it('keeps weights and metric amounts as decimals', () => {
+    expect(scaleStepText('Add 1 lb of beef.', 1.5, US)).toBe('Add 1.5 lb of beef.')
+    expect(scaleStepText('Add 100 g of butter.', 0.25, { volume_unit: 'metric', mass_unit: 'metric' })).toBe('Add 25 g of butter.')
   })
 
   it('passes missing text through', () => {

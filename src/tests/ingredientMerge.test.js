@@ -403,6 +403,17 @@ describe('groupSameIngredient (one shopping-list line per ingredient, 7 Dec)', (
     expect(groups[0].amountText).toBe('1 tbsp + 2')
   })
 
+  it('shows cups, teaspoons and tablespoons as fractions on the shopping list', () => {
+    const items = [
+      { key: 'flour|volume:us', name: 'flour', computedQty: 1.5, unit: 'cup' },
+      { key: 'flour|count:', name: 'flour', computedQty: 2, unit: null },
+      { key: 'salt|volume:us', name: 'salt', computedQty: 0.333, unit: 'tsp' },
+      { key: 'rice|mass:us', name: 'rice', computedQty: 1.5, unit: 'lb' },
+    ]
+    const groups = groupSameIngredient(items)
+    expect(groups.map(g => g.amountText)).toEqual(['1½ cup + 2', '⅓ tsp', '1.5 lb'])
+  })
+
   it('leaves single items alone', () => {
     const items = merge([{ id: 'a', ingredients: [ing('honey', 4, 'tsp'), ing('lemon', 2)] }])
     const groups = groupSameIngredient(items)

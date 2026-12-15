@@ -26,6 +26,7 @@ import { useRecipeIngredients } from '@/hooks/useRecipeIngredients'
 import { useRecipeStepImages } from '@/hooks/useRecipeStepImages'
 import { useAuth } from '@/context/AuthContext'
 import { convertIngredientUnit, formatTemperatureText } from '@/lib/units'
+import { measureParts } from '@/lib/fractions'
 import { scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { scaleFactorFromState } from '@/lib/scaleState'
 import ScaleControls, { segment } from '@/components/ScaleControls'
@@ -34,8 +35,9 @@ import { initialScaleState, servingsFromScale } from '@/lib/listServings'
 
 // Amount ("2 tbsp") and name ("butter, softened") shown in two columns.
 function ingredientParts(ingredient, unitPrefs) {
-  const { quantity, unit } = convertIngredientUnit(ingredient.quantity, ingredient.unit, unitPrefs)
-  const amount = [quantity != null ? String(quantity) : null, unit || null].filter(Boolean).join(' ')
+  const converted = convertIngredientUnit(ingredient.quantity, ingredient.unit, unitPrefs)
+  const { amount: shown, unit } = measureParts(converted.quantity, converted.unit)
+  const amount = [shown || null, unit || null].filter(Boolean).join(' ')
   const name = ingredient.preparation ? `${ingredient.name}, ${ingredient.preparation}` : ingredient.name
   return { amount, name }
 }

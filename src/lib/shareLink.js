@@ -1,6 +1,7 @@
 // Share links (docs/adr/0020): wording and formatting for the public page /r/:token and the Link part of
 // the Share panel. Pure.
 import { convertIngredientUnit, roundForDisplay } from '@/lib/units'
+import { measureParts } from '@/lib/fractions'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -21,8 +22,11 @@ export function linkExpiryText(expiresAt, now = new Date()) {
 /** One ingredient as a line: "2 tbsp olive oil", "1 onion, finely diced". prefs (unitPrefsFor) converts the amount. */
 export function sharedIngredientLine(ingredient, prefs) {
   const { name, preparation } = ingredient ?? {}
-  const { quantity, unit } = convertIngredientUnit(ingredient?.quantity, ingredient?.unit, prefs)
-  const amount = typeof quantity === 'number' && quantity > 0 ? String(roundForDisplay(quantity)) : ''
+  const converted = convertIngredientUnit(ingredient?.quantity, ingredient?.unit, prefs)
+  const { quantity } = converted
+  const { amount, unit } = typeof quantity === 'number' && quantity > 0
+    ? measureParts(quantity, converted.unit, String(roundForDisplay(quantity, converted.unit)))
+    : { amount: '', unit: converted.unit }
   const main = [amount, unit, name].filter(part => typeof part === 'string' ? part.trim() : part).join(' ')
   return preparation ? `${main}, ${preparation}` : main
 }

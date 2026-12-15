@@ -108,7 +108,11 @@ export function normalizeUnit(rawUnit) {
 // that, so small quantities (like 2.3 tsp) don't collapse to "2". Exported
 // for reuse by src/lib/scaling.js, which applies the same rounding to
 // scaled ingredient quantities.
-export function roundForDisplay(value) {
+export function roundForDisplay(value, rawUnit) {
+  // Cups, teaspoons and tablespoons are shown as fractions (src/lib/fractions.js),
+  // so keep enough precision for ⅔ to stay ⅔ and not 0.7.
+  const unit = resolveUnit(rawUnit)?.canonical
+  if (unit === 'tsp' || unit === 'tbsp' || unit === 'cup') return Math.round(value * 1000) / 1000
   if (value >= 10) return Math.round(value)
   return Math.round(value * 10) / 10
 }
@@ -170,7 +174,7 @@ export function convertIngredientUnit(quantity, rawUnit, prefs) {
   if (!display) return { quantity, unit: rawUnit }
 
   return {
-    quantity: roundForDisplay(baseValue / display.factor),
+    quantity: roundForDisplay(baseValue / display.factor, display.unit),
     unit: DISPLAY_UNIT_LABEL[display.unit] ?? display.unit,
   }
 }
