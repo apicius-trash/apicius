@@ -4,6 +4,7 @@ import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
 import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
+import { WEIGHT_RULES } from '../_shared/ingredientWeights.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
 import {
   IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings, PERSONAL_DATA_PROMPT,
@@ -293,7 +294,7 @@ const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the 
 
 ${INGREDIENT_RULES}
 
-WEIGHT ESTIMATES: "weight_g" is your estimate, in grams, of the WHOLE amount written on that ingredient line ("quantity" times "unit", at the recipe's own servings), as listed, before any preparation. Use the usual weight of the item (1 medium onion is about 110, 1 large egg about 50, 1 garlic clove about 5) or the density of the ingredient (1 cup all-purpose flour about 120, 1 cup granulated sugar about 200, 1 tbsp olive oil about 14, 1 cup milk about 245). For a can, jar or packet with no size on the card, use the usual size. Round to a sensible number; do not pretend to precision. Use null when the line is already a weight (unit g, kg, oz or lb: the number is already a weight), when "quantity" is null, when the amount is "to taste", "a pinch", "as needed" or similar, and for anything you cannot judge. Never invent a weight to fill the field.
+${WEIGHT_RULES}
 
 DUAL-QUANTITY INGREDIENTS: Some recipes list quantities for multiple serving sizes in the same column, separated by a delimiter such as "|" or "/". Examples: "4 oz | 8 oz", "1 | 2", "2 Cloves | 4 Cloves", "¾ Cup | 1½ Cups". When you see this pattern:
 - Always extract the FIRST value as "quantity" and the FIRST unit as "unit" (e.g. "4 oz | 8 oz" → quantity: 4, unit: "oz"; "¾ Cup | 1½ Cups" → quantity: 0.75, unit: "Cup").
