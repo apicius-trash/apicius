@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon } from '@/lib/proteinSwap'
+import {
+  SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon,
+  recipeDiet, swapFamiliesFor, swapChoicesFor, sharedApplies,
+} from '@/lib/proteinSwap'
 
 // A recipe's ingredients as the app loads them (amounts for the recipe's own servings).
 const ing = (id, name, quantity, unit = null, extra = {}) => ({
@@ -195,5 +198,207 @@ describe('swapThinkingIcon', () => {
   })
   it('nothing for the original', () => {
     expect(swapThinkingIcon('to_vegetarian', 'original')).toBeNull()
+  })
+})
+
+// --- Vegan swaps (docs/adr/0027) ---
+
+describe('recipeDiet', () => {
+  it('uses the stored diet when it is one of the three', () => {
+    expect(recipeDiet({ diet: 'vegan', protein_source: 'Vegetarian' })).toBe('vegan')
+    expect(recipeDiet({ diet: 'meat', protein_source: 'Chicken' })).toBe('meat')
+    expect(recipeDiet({ diet: 'vegetarian', protein_source: 'Vegetarian' })).toBe('vegetarian')
+  })
+
+  it('falls back to the protein: Vegetarian means vegetarian, any other protein means meat', () => {
+    expect(recipeDiet({ protein_source: 'Vegetarian' })).toBe('vegetarian')
+    expect(recipeDiet({ protein_source: 'Beef' })).toBe('meat')
+    expect(recipeDiet({ diet: null, protein_source: 'Seafood' })).toBe('meat')
+  })
+
+  it('ignores a stored diet that is not one of the three', () => {
+    expect(recipeDiet({ diet: 'pescatarian', protein_source: 'Chicken' })).toBe('meat')
+  })
+
+  it('is null when nothing is known', () => {
+    expect(recipeDiet({})).toBeNull()
+    expect(recipeDiet({ protein_source: null, diet: null })).toBeNull()
+    expect(recipeDiet(null)).toBeNull()
+  })
+})
+
+describe('swapFamiliesFor', () => {
+  it('lists the two other diets and their pair for each diet', () => {
+    expect(swapFamiliesFor('meat')).toEqual(['to_vegetarian', 'to_vegan', 'mixed_vegetarian_vegan'])
+    expect(swapFamiliesFor('vegetarian')).toEqual(['to_meat', 'to_vegan', 'mixed_meat_vegan'])
+    expect(swapFamiliesFor('vegan')).toEqual(['to_meat', 'to_vegetarian', 'mixed_meat_vegetarian'])
+  })
+
+  it('is empty for an unknown diet', () => {
+    expect(swapFamiliesFor(null)).toEqual([])
+    expect(swapFamiliesFor('fruitarian')).toEqual([])
+  })
+})
+
+describe('swapChoicesFor', () => {
+  const ids = (r) => swapChoicesFor(r).choices.map(c => c.id)
+  const families = (r) => swapChoicesFor(r).choices.map(c => c.family)
+
+  it('is null when the diet is unknown', () => {
+    expect(swapChoicesFor({})).toBeNull()
+  })
+
+  it('a meat recipe: Original, everyone vegetarian or vegan, and the three pairs', () => {
+    const r = { protein_source: 'Chicken' }
+    expect(swapChoicesFor(r).diet).toBe('meat')
+    expect(ids(r)).toEqual(['original', 'all_vegetarian', 'all_vegan', 'half_meat_vegetarian', 'half_meat_vegan', 'half_vegetarian_vegan'])
+    expect(families(r)).toEqual([null, 'to_vegetarian', 'to_vegan', 'to_vegetarian', 'to_vegan', 'mixed_vegetarian_vegan'])
+    expect(swapChoicesFor(r).choices.map(c => c.mode)).toEqual(['original', 'all', 'all', 'half', 'half', 'half'])
+  })
+
+  it('a vegetarian recipe: the pair of meat and vegan is the mixed family', () => {
+    const r = { protein_source: 'Vegetarian' }
+    expect(ids(r)).toEqual(['original', 'all_meat', 'all_vegan', 'half_meat_vegetarian', 'half_meat_vegan', 'half_vegetarian_vegan'])
+    expect(families(r)).toEqual([null, 'to_meat', 'to_vegan', 'to_meat', 'mixed_meat_vegan', 'to_vegan'])
+  })
+
+  it('a vegan recipe (stored diet): the pair of meat and vegetarian is the mixed family', () => {
+    const r = { protein_source: 'Vegetarian', diet: 'vegan' }
+    expect(ids(r)).toEqual(['original', 'all_meat', 'all_vegetarian', 'half_meat_vegetarian', 'half_meat_vegan', 'half_vegetarian_vegan'])
+    expect(families(r)).toEqual([null, 'to_meat', 'to_vegetarian', 'mixed_meat_vegetarian', 'to_meat', 'to_vegetarian'])
+  })
+
+  it('tells the page whether a choice is for everyone or a pair, with the diets and a label', () => {
+    const { choices } = swapChoicesFor({ protein_source: 'Chicken' })
+    expect(choices[0]).toMatchObject({ kind: 'original', diets: ['meat'], label: 'Original' })
+    expect(choices[1]).toMatchObject({ kind: 'everyone', diets: ['vegetarian'], label: 'All vegetarian' })
+    expect(choices[2]).toMatchObject({ kind: 'everyone', diets: ['vegan'], label: 'All vegan' })
+    expect(choices[5]).toMatchObject({ kind: 'pair', diets: ['vegetarian', 'vegan'], label: 'Vegetarian + vegan' })
+    expect(choices[3].label).toBe('Meat + vegetarian')
+  })
+})
+
+describe('sharedApplies (the strictest diet served decides shared ingredients)', () => {
+  it('always applies when everyone gets the new diet', () => {
+    for (const direction of ['to_meat', 'to_vegetarian', 'to_vegan']) {
+      for (const diet of ['meat', 'vegetarian', 'vegan']) expect(sharedApplies(direction, 'all', diet)).toBe(true)
+    }
+  })
+
+  it('half and half: applies when the dish ends up stricter than the recipe', () => {
+    expect(sharedApplies('to_vegetarian', 'half', 'meat')).toBe(true)
+    expect(sharedApplies('to_vegan', 'half', 'meat')).toBe(true)
+    expect(sharedApplies('to_vegan', 'half', 'vegetarian')).toBe(true)
+  })
+
+  it('half and half: does not apply when the stricter half is the original', () => {
+    expect(sharedApplies('to_meat', 'half', 'vegetarian')).toBe(false)
+    expect(sharedApplies('to_meat', 'half', 'vegan')).toBe(false)
+    expect(sharedApplies('to_vegetarian', 'half', 'vegan')).toBe(false)
+  })
+
+  it('a pair of the two other diets always applies', () => {
+    for (const direction of ['mixed_vegetarian_vegan', 'mixed_meat_vegan', 'mixed_meat_vegetarian']) {
+      expect(sharedApplies(direction, 'half', null)).toBe(true)
+    }
+  })
+
+  it('without the recipe diet, the old directions keep their meaning', () => {
+    expect(sharedApplies('to_vegetarian', 'half')).toBe(true)
+    expect(sharedApplies('to_meat', 'half')).toBe(false)
+  })
+
+  it('never applies for the original or without a swap', () => {
+    expect(sharedApplies('to_vegan', 'original', 'meat')).toBe(false)
+    expect(sharedApplies(null, 'half', 'meat')).toBe(false)
+  })
+})
+
+describe('applySwap with a vegan diet', () => {
+  const dairy = {
+    ingredients: [ing('1', 'Halloumi', 200, 'g'), ing('2', 'Butter', 2, 'tbsp'), ing('3', 'Onion', 1)],
+    steps: ['Fry the halloumi in butter.'],
+  }
+  const toVegan = {
+    direction: 'to_vegan',
+    changes: [
+      { kind: 'portion', replaces: ['Halloumi'], add: { name: 'Smoked tofu', canonical_name: 'tofu', quantity: 200, unit: 'g', preparation: null } },
+      { kind: 'shared', replaces: ['Butter'], add: { name: 'Plant butter', canonical_name: 'plant butter', quantity: 2, unit: 'tbsp', preparation: null } },
+    ],
+    steps_all: ['Fry the tofu in plant butter.'],
+    steps_half: ['Fry the halloumi and the tofu side by side, both in plant butter.'],
+  }
+
+  it('half and half from vegetarian to vegan: the protein is split, the butter is plant butter for everyone', () => {
+    const out = applySwap({ ...dairy, swap: toVegan, mode: 'half', diet: 'vegetarian' })
+    expect(names(out.ingredients)).toEqual(['Halloumi 100', 'Smoked tofu 100', 'Plant butter 2', 'Onion 1'])
+    expect(out.steps).toEqual(toVegan.steps_half)
+  })
+
+  it('all vegan: everything is replaced', () => {
+    expect(names(applySwap({ ...dairy, swap: toVegan, mode: 'all', diet: 'vegetarian' }).ingredients)).toEqual(['Smoked tofu 200', 'Plant butter 2', 'Onion 1'])
+  })
+
+  const veganRecipe = {
+    ingredients: [ing('1', 'Tofu', 300, 'g'), ing('2', 'Vegetable stock', 500, 'mL')],
+    steps: ['Simmer the tofu.'],
+  }
+  const veganToVeg = {
+    direction: 'to_vegetarian',
+    changes: [
+      { kind: 'portion', replaces: ['Tofu'], add: { name: 'Paneer', canonical_name: 'paneer', quantity: 300, unit: 'g', preparation: null } },
+      { kind: 'shared', replaces: ['Vegetable stock'], add: { name: 'Cheese rind broth', canonical_name: 'broth', quantity: 500, unit: 'mL', preparation: null } },
+    ],
+    steps_all: ['Simmer the paneer.'],
+    steps_half: ['Simmer the tofu and the paneer.'],
+  }
+
+  it('half and half from vegan to vegetarian: the shared base stays vegan', () => {
+    const out = applySwap({ ...veganRecipe, swap: veganToVeg, mode: 'half', diet: 'vegan' })
+    expect(names(out.ingredients)).toEqual(['Tofu 150', 'Paneer 150', 'Vegetable stock 500'])
+  })
+
+  it('a pair of the two other diets: the protein goes entirely, one replacement per half, shared for everyone', () => {
+    const mixed = {
+      direction: 'mixed_vegetarian_vegan',
+      changes: [
+        { kind: 'portion', replaces: ['Chicken thighs'],
+          add: { name: 'Halloumi', canonical_name: 'halloumi', quantity: 400, unit: 'g', preparation: 'sliced' },
+          add_strict: { name: 'Firm tofu', canonical_name: 'tofu', quantity: 300, unit: 'g', preparation: 'cubed' } },
+        { kind: 'shared', replaces: ['Chicken stock'], add: { name: 'Vegetable stock', canonical_name: 'vegetable stock', quantity: 500, unit: 'mL', preparation: null } },
+      ],
+      steps_all: [],
+      steps_half: ['Fry the halloumi in one pan and the tofu in another.', 'Add the vegetable stock to both.'],
+    }
+    const out = applySwap({ ...recipe, swap: mixed, mode: 'half', diet: 'meat' })
+    expect(names(out.ingredients)).toEqual(['Halloumi 200', 'Firm tofu 150', 'Vegetable stock 500', 'Onion 1', 'Fish sauce 1'])
+    expect(out.ingredients[0].swap).toBe('added')
+    expect(out.ingredients[1].swap).toBe('added')
+    expect(out.steps).toEqual(mixed.steps_half)
+  })
+
+  it('a pair change with only one replacement still removes the original protein', () => {
+    const mixed = {
+      direction: 'mixed_vegetarian_vegan',
+      changes: [{ kind: 'portion', replaces: ['Chicken thighs'], add: null, add_strict: { name: 'Firm tofu', quantity: 300, unit: 'g' } }],
+      steps_half: ['Cook.'],
+    }
+    const out = applySwap({ ...recipe, swap: mixed, mode: 'half', diet: 'meat' })
+    expect(names(out.ingredients).slice(0, 2)).toEqual(['Firm tofu 150', 'Chicken stock 500'])
+  })
+
+  it('a swapped-in line keeps its weight estimate, halved when it feeds half the servings', () => {
+    const weighed = { ...toVeg, changes: [{ ...toVeg.changes[0], add: { ...toVeg.changes[0].add, weight_g: 600 } }] }
+    expect(applySwap({ ...recipe, swap: weighed, mode: 'all' }).ingredients[0].weight_g).toBe(600)
+    expect(applySwap({ ...recipe, swap: weighed, mode: 'half' }).ingredients[1].weight_g).toBe(300)
+  })
+
+  it('swapIngredientsMap uses the recipe diet when it is given', () => {
+    const selections = [{ recipe_id: 'r1', swap_id: 's1', swap_mode: 'half' }]
+    const map = { r1: veganRecipe.ingredients }
+    const swaps = { s1: veganToVeg }
+    expect(names(swapIngredientsMap(selections, map, swaps, { r1: 'vegan' }).r1)).toEqual(['Tofu 150', 'Paneer 150', 'Vegetable stock 500'])
+    // Without it, to_vegetarian is read as coming from meat, as before.
+    expect(names(swapIngredientsMap(selections, map, swaps).r1)).toEqual(['Tofu 150', 'Paneer 150', 'Cheese rind broth 500'])
   })
 })
