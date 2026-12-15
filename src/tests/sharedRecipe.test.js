@@ -96,7 +96,7 @@ describe('publicRecipeView', () => {
     nutrition_estimated: ['calories_kcal'],
   }
   const ingredients = [
-    { id: 'i2', recipe_id: 'r1', name: 'salt', canonical_name: 'salt', quantity: 1, unit: 'tsp', preparation: null, display_order: 2 },
+    { id: 'i2', recipe_id: 'r1', name: 'salt', canonical_name: 'salt', quantity: 1, unit: 'tsp', preparation: null, display_order: 2, weight_g: 6 },
     { id: 'i1', recipe_id: 'r1', name: 'onion', canonical_name: 'onion', quantity: 1, unit: null, preparation: 'diced', display_order: 1 },
   ]
 
@@ -111,11 +111,11 @@ describe('publicRecipeView', () => {
     expect(v.steps).toEqual(['Chop.', 'Boil.'])
     expect(v.tags).toEqual(['quick'])
   })
-  it('lists ingredients in display order with only name, quantity, unit and preparation', () => {
+  it('lists ingredients in display order with only name, quantity, unit, preparation and weight', () => {
     const v = publicRecipeView(recipe, ingredients, null)
     expect(v.ingredients).toEqual([
-      { name: 'onion', quantity: 1, unit: null, preparation: 'diced' },
-      { name: 'salt', quantity: 1, unit: 'tsp', preparation: null },
+      { name: 'onion', quantity: 1, unit: null, preparation: 'diced', weight_g: null },
+      { name: 'salt', quantity: 1, unit: 'tsp', preparation: null, weight_g: 6 },
     ])
   })
   it('gives the nutrition values and which are estimates', () => {

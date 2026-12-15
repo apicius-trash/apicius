@@ -69,6 +69,7 @@ export function publicRecipeView(
       quantity: orNull(row.quantity),
       unit: orNull(row.unit),
       preparation: orNull(row.preparation),
+      weight_g: orNull(row.weight_g),
     }))
 
   const nutrition: Record<string, unknown> = {}

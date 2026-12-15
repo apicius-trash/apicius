@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   if (linkState(link, recipe ? { status: recipe.status, owner_suspended: ownerSuspended } : null, now) !== 'ok') return unavailable()
 
   const { data: ingredients } = await admin.from('ingredients')
-    .select('name, quantity, unit, preparation, display_order').eq('recipe_id', recipe.id)
+    .select('name, quantity, unit, preparation, display_order, weight_g').eq('recipe_id', recipe.id)
 
   // An edited copy has no cover of its own; it shows the cover of the recipe it was copied from.
   let coverPath: string | null = recipe.cover_path ?? null
