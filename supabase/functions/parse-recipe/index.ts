@@ -6,6 +6,7 @@ import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeO
 import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
 import { WEIGHT_RULES } from '../_shared/ingredientWeights.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
+import { DIET_PROMPT } from '../_shared/diets.ts'
 import {
   IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings, PERSONAL_DATA_PROMPT,
   type PhotoVerdict,
@@ -154,6 +155,7 @@ interface ParsedRecipe {
   cuisine: string | null
   protein_source: string | null
   course?: string | null
+  diet?: string | null
   nutrition_printed?: Partial<Record<NutritionKey, unknown>> | null
   nutrition_estimate?: Partial<Record<NutritionKey, unknown>> | null
   tags: string[]
@@ -275,6 +277,7 @@ const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the 
   "cuisine": "cuisine type in English if identifiable (e.g. Mexican, Italian), null otherwise",
   "protein_source": "exactly one of: Chicken, Beef, Pork, Turkey, Seafood, Vegetarian, Other — pick the dish's single dominant protein (e.g. a dish with both chicken and shrimp: pick whichever the dish is centered on; a meat substitute or a dish with no meat/fish: Vegetarian; a protein that doesn't fit any listed category, e.g. lamb or duck: Other), or null if the dish genuinely has no identifiable protein (e.g. a plain side salad or a dessert)",
   ${COURSE_PROMPT},
+  ${DIET_PROMPT},
   "nutrition_printed": { "calories_kcal": numeric or null, "fat_g": numeric or null, "saturated_fat_g": numeric or null, "carbs_g": numeric or null, "sugar_g": numeric or null, "fibre_g": numeric or null, "protein_g": numeric or null, "salt_g": numeric or null } — only values printed on the PDF, see NUTRITION below,
   "nutrition_estimate": { the same eight keys, numeric or null } — your own estimate from the ingredients, see NUTRITION below,
   "tags": ["array", "of", "tags", "in English"],
@@ -821,6 +824,7 @@ Deno.serve(async (req) => {
       cuisine: parsed.cuisine ?? null,
       protein_source: parsed.protein_source ?? null,
       course: parsed.course ?? null,
+      diet: parsed.diet ?? null,
       ...nutrition.values,
       nutrition_estimated: nutrition.estimated,
       tags: parsed.tags ?? [],

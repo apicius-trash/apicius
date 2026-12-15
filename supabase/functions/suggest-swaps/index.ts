@@ -1,17 +1,21 @@
 // Protein swap options for a recipe (docs/adr/0010).
 //
-// POST { recipeId, direction: 'to_vegetarian' | 'to_meat', more?: boolean }
+// POST { recipeId, direction, more?: boolean }
+//   direction: one of the six families (docs/adr/0027): 'to_vegetarian', 'to_meat', 'to_vegan', or a
+//   half-and-half pair 'mixed_vegetarian_vegan', 'mixed_meat_vegan', 'mixed_meat_vegetarian' — only the ones
+//   that suit the recipe's own diet (a meat recipe gets to_vegetarian, to_vegan and their pair).
 //   → { swaps: [recipe_swaps rows of the latest batch] }
 //
 // Returns the saved options for that recipe and direction; when there are none, or with
 // more: true ("Suggest other options"), asks Gemini for 3–4 new ones (avoiding the titles
 // already offered), checks them (_shared/swapOptions.ts) and saves them as a new batch.
 // Gemini gets only the recipe (name, cuisine, servings, ingredients, steps): nothing
-// about the user. Limits: 20 batches per recipe and direction; 40 saved options per user
-// per 24 hours.
+// about the user. Limits: 20 batches per recipe and direction; 60 saved options per user
+// per 24 hours (there are six families now).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { checkSwapOptions, swapPrompt } from '../_shared/swapOptions.ts'
+import { familyAllowed, isSwapFamily, recipeDiet } from '../_shared/diets.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -26,7 +30,7 @@ const MODELS = [
 ]
 const ATTEMPT_TIMEOUT_MS = 55_000
 const MAX_BATCHES = 20
-const MAX_OPTIONS_PER_DAY = 40
+const MAX_OPTIONS_PER_DAY = 60
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -86,14 +90,16 @@ Deno.serve(async (req) => {
   let body: { recipeId?: unknown; direction?: unknown; more?: unknown }
   try { body = await req.json() } catch { return fail(400, 'bad_request', 'Something went wrong. Try again.') }
   const recipeId = typeof body.recipeId === 'string' ? body.recipeId : ''
-  const direction = body.direction === 'to_vegetarian' || body.direction === 'to_meat' ? body.direction : null
+  const direction = isSwapFamily(body.direction) ? body.direction : null
   if (!recipeId || !direction) return fail(400, 'bad_request', 'Something went wrong. Try again.')
 
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
   const { data: recipe } = await db.from('recipes')
-    .select('id, name, cuisine, protein_source, servings, steps, status')
+    .select('id, name, cuisine, protein_source, diet, servings, steps, status')
     .eq('id', recipeId).maybeSingle()
   if (!recipe || recipe.status !== 'ready') return fail(404, 'not_ready', 'That recipe is not ready yet.')
+  const diet = recipeDiet(recipe)
+  if (!familyAllowed(direction, diet)) return fail(400, 'bad_request', 'Something went wrong. Try again.')
 
   const { data: existing } = await db.from('recipe_swaps')
     .select('*').eq('recipe_id', recipeId).eq('direction', direction)
@@ -119,10 +125,10 @@ Deno.serve(async (req) => {
     servings: recipe.servings,
     ingredients,
     steps: Array.isArray(recipe.steps) ? recipe.steps : [],
-  }, direction, [...new Set(rows.map((r) => r.title))])
+  }, direction, [...new Set(rows.map((r) => r.title))], diet)
   const started = Date.now()
   const reply = await askGemini(prompt)
-  const options = checkSwapOptions(reply, ingredients.map((i) => i.name))
+  const options = checkSwapOptions(reply, ingredients.map((i) => i.name), direction)
   console.log(`suggest-swaps: ${direction} batch ${lastBatch + 1}: ${options.length} options in ${Date.now() - started} ms`)
   if (options.length === 0) return fail(502, 'no_options', "Couldn't come up with swaps for this recipe right now. Try again.")
 

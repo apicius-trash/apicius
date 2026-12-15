@@ -31,7 +31,7 @@ describe('cleanParsedRecipe', () => {
   it('keeps a normal recipe as it is', () => {
     const result = clean()
     expect(result.ok).toBe(true)
-    expect(result.recipe).toEqual({ ...reply(), course: null })
+    expect(result.recipe).toEqual({ ...reply(), course: null, diet: 'meat' })
   })
 
   it('refuses a reply that is not an object', () => {
@@ -377,5 +377,27 @@ describe('sameSiteImage', () => {
     expect(sameSiteImage(null, page)).toBeNull()
     expect(sameSiteImage(42, page)).toBeNull()
     expect(sameSiteImage('https://www.example.com/a.jpg', 'not a url')).toBeNull()
+  })
+})
+
+describe('cleanParsedRecipe diet (docs/adr/0027)', () => {
+  it('keeps the diet Gemini gave when it fits the protein', () => {
+    expect(clean({ protein_source: 'Vegetarian', diet: 'vegan' }).recipe.diet).toBe('vegan')
+    expect(clean({ protein_source: 'Vegetarian', diet: ' Vegetarian ' }).recipe.diet).toBe('vegetarian')
+  })
+
+  it('a meat or fish protein is always meat', () => {
+    expect(clean({ protein_source: 'Chicken', diet: 'vegan' }).recipe.diet).toBe('meat')
+    expect(clean({ protein_source: 'Beef' }).recipe.diet).toBe('meat')
+  })
+
+  it('a Vegetarian protein is never meat; with no usable diet it is left empty', () => {
+    expect(clean({ protein_source: 'Vegetarian', diet: 'meat' }).recipe.diet).toBe('vegetarian')
+    expect(clean({ protein_source: 'Vegetarian', diet: 'whatever' }).recipe.diet).toBeNull()
+    expect(clean({ protein_source: 'Vegetarian' }).recipe.diet).toBeNull()
+  })
+
+  it('no protein means no diet', () => {
+    expect(clean({ protein_source: null, diet: 'vegan' }).recipe.diet).toBeNull()
   })
 })

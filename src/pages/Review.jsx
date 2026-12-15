@@ -13,6 +13,7 @@ import { suspendUser } from '@/hooks/suspendUser'
 import { backfillCourses } from '@/hooks/backfillCourses'
 import { backfillIngredientOrder } from '@/hooks/backfillIngredientOrder'
 import { backfillIngredientWeights } from '@/hooks/backfillIngredientWeights'
+import { backfillRecipeDiet } from '@/hooks/backfillRecipeDiet'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
 // Admins only (docs/adr/0017-moderating-uploads.md): the uploads Gemini flagged, and those an
@@ -671,6 +672,48 @@ function IngredientWeightsBackfill() {
   )
 }
 
+// Tells vegan from vegetarian for older vegetarian recipes (ADR 0027), 25 recipes at a time, until none are
+// left or a round changes nothing. Admins only; the function checks it too.
+function RecipeDietBackfill() {
+  const [missing, setMissing] = useState(null)
+  const [running, setRunning] = useState(false)
+
+  const count = useCallback(async () => {
+    const { count: n, error } = await supabase.from('recipes').select('id', { count: 'exact', head: true })
+      .eq('status', 'ready').eq('protein_source', 'Vegetarian').is('diet', null)
+    setMissing(error ? 'error' : (n ?? 0))
+  }, [])
+  useEffect(() => { count() }, [count])
+
+  async function run() {
+    setRunning(true)
+    const toastId = toast.loading('Checking vegetarian recipes…')
+    const result = await backfillRecipeDiet(({ remaining }) => toast.loading(`Checking vegetarian recipes… ${remaining} left`, { id: toastId }))
+    setRunning(false)
+    if (result.error) toast.error(result.error, { id: toastId })
+    else toast.success(result.remaining > 0 ? `Done for now: ${result.remaining} recipes could not be checked.` : 'All vegetarian recipes are checked.', { id: toastId })
+    count()
+  }
+
+  if (missing === null) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (missing === 'error') return <p className="text-sm text-muted-foreground">Couldn&apos;t load the count. Try reloading the page.</p>
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-muted-foreground flex-1 min-w-[12rem]">
+          {missing === 0 ? 'Every vegetarian recipe is marked vegetarian or vegan.' : `${missing} vegetarian recipe${missing === 1 ? ' is' : 's are'} not yet marked vegetarian or vegan.`}
+        </p>
+        {missing > 0 && (
+          <Button variant="outline" size="sm" className="rounded-full" disabled={running} onClick={run}>
+            {running ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+            Check with Gemini
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function Review() {
   const { isAdmin } = useAuth()
   const [suspendedKey, setSuspendedKey] = useState(0)
@@ -748,6 +791,14 @@ export default function Review() {
         </p>
       </div>
       <IngredientWeightsBackfill />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Vegan or vegetarian</h2>
+        <p className="text-sm text-muted-foreground">
+          Vegan swaps need to know which vegetarian recipes are already vegan. New recipes are marked when they are read; recipes added earlier can be checked here.
+          Gemini sees only each recipe&apos;s name and ingredient names.
+        </p>
+      </div>
+      <RecipeDietBackfill />
     </div>
   )
 }
