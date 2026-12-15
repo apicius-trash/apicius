@@ -130,6 +130,15 @@ describe('applySwap', () => {
     expect(names(applySwap({ ...recipe, swap, mode: 'half' }).ingredients).at(-1)).toBe('Tofu 150')
   })
 
+  it('halves the weight estimate with the quantity in Half & half; a swapped-in line has none yet', () => {
+    const weighed = { ...recipe, ingredients: recipe.ingredients.map(i => ({ ...i, weight_g: 400 })) }
+    const out = applySwap({ ...weighed, swap: toVeg, mode: 'half' })
+    expect(out.ingredients[0].weight_g).toBe(200)
+    expect(out.ingredients[1].swap).toBe('added')
+    expect(out.ingredients[1].weight_g).toBeUndefined()
+    expect(out.ingredients[3]).toMatchObject({ name: 'Onion', weight_g: 400 })
+  })
+
   it('keeps an unknown amount unknown when halving', () => {
     const r = { ingredients: [ing('1', 'Chicken thighs', null)], steps: [] }
     expect(applySwap({ ...r, swap: toVeg, mode: 'half' }).ingredients[0].quantity).toBeNull()

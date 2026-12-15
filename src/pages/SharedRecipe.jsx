@@ -12,6 +12,8 @@ import { scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { formatTemperatureText } from '@/lib/units'
 import StepText, { StepColorSwitch } from '@/components/StepText'
 import { useStepColors } from '@/hooks/useStepColors'
+import { useWeights } from '@/hooks/useWeights'
+import { WeightSwitch, WeightNote, hasWeights } from '@/components/IngredientWeights'
 import { sharedIngredientLine, sharedTimes, joinFailureMessage, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
 const NUTRITION = [
@@ -81,6 +83,7 @@ function RecipeView({ recipe, daysLeft, token }) {
   const ingredients = useMemo(() => recipe.ingredients.map((ingredient, i) => ({ ...ingredient, id: String(i) })), [recipe])
   const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, null))
   const [stepColors, setStepColors] = useStepColors()
+  const [showWeights, setShowWeights] = useWeights()
   const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))
   const setScaleState = (patch) => setScaleStateRaw(prev => ({ ...prev, ...patch }))
   const prefs = unitPrefsFor(system)
@@ -113,13 +116,19 @@ function RecipeView({ recipe, daysLeft, token }) {
         <section>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">Ingredients</h2>
+            {hasWeights(ingredients) && <WeightSwitch on={showWeights} onChange={setShowWeights} />}
             <div role="group" aria-label="Units" className="flex gap-1 rounded-full border border-border bg-card p-1">
               <button type="button" aria-pressed={system === 'us'} className={segment(system === 'us')} onClick={() => setSystem('us')}>US · °F</button>
               <button type="button" aria-pressed={system === 'metric'} className={segment(system === 'metric')} onClick={() => setSystem('metric')}>Metric · °C</button>
             </div>
           </div>
           <ul className="list-disc space-y-1 pl-5">
-            {shown.map(ingredient => <li key={ingredient.id}>{sharedIngredientLine(ingredient, prefs)}</li>)}
+            {shown.map(ingredient => (
+              <li key={ingredient.id}>
+                {sharedIngredientLine(ingredient, prefs)}
+                {showWeights && <WeightNote ingredient={ingredient} prefs={prefs} />}
+              </li>
+            ))}
           </ul>
         </section>
       )}
