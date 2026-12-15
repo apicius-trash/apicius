@@ -32,7 +32,8 @@ Reply with a JSON list only, one entry per recipe, in this shape: [{"id": "the r
 ${blocks.join('\n\n')}`
 }
 
-function toWeight(raw: unknown): number | null {
+/** A usable weight estimate from Gemini: a number (or numeric text) above 0 and at most 50,000 g, else null. */
+export function cleanWeight(raw: unknown): number | null {
   const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(raw) ? Number(raw) : NaN
   return Number.isFinite(n) && n > 0 && n <= RECIPE_LIMITS.weight_g ? n : null
 }
@@ -55,7 +56,7 @@ export function parseWeightBatch(raw: unknown, ids: string[], lengths: Record<st
     const clean: Record<number, number> = {}
     for (const [key, value] of Object.entries(weights as Record<string, unknown>)) {
       const num = Number(key)
-      const grams = toWeight(value)
+      const grams = cleanWeight(value)
       if (Number.isInteger(num) && num >= 1 && num <= n && grams !== null) clean[num] = grams
     }
     out[id] = clean
