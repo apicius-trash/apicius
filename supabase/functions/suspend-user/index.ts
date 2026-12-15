@@ -10,7 +10,7 @@
 // Hiding the person's recipes, photos and comments is done by the read policies (migration 20261210000002).
 // Logs hold no names or addresses.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { checkSuspendRequest, parseSuspendRequest } from '../_shared/suspension.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!

@@ -14,7 +14,7 @@
 // "Powered by Geoapify · © OpenStreetMap contributors". Per person: 300 lookups an hour. Logs
 // hold the mode, cache hit, status and timing only, never a location, search text or the key.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
   ATTRIBUTION, cacheKey, checkPlaceRequest, placeFromReverse, placesFromSearch, reverseUrl, searchUrl,
 } from '../_shared/places.ts'

@@ -10,7 +10,7 @@
 // about the user. Limits: 20 batches per recipe and direction; 40 saved options per user
 // per 24 hours.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { checkSwapOptions, swapPrompt } from '../_shared/swapOptions.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!

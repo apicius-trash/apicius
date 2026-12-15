@@ -8,7 +8,7 @@
 // switch on; on preview and local the fake adapter is used (shared/retailer/index.ts), so a
 // real AH account is never touched there.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { getLinkStatus, linkAccount, unlinkAccount } from '../_shared/retailer/accountLinking.ts'
 import { retailerAdapterFor } from '../_shared/retailer/index.ts'
 import { createSql, pgLinkStore } from '../_shared/retailer/pgStores.ts'

@@ -9,7 +9,7 @@
 // stays unmarked, so `remaining` can stay above zero; the app stops when a call updates nothing.
 // Logs hold counts only, never recipe names.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { ORDER_BATCH, backfillOrderPrompt, parseOrderBatch, planIngredientUpdates } from '../_shared/ingredientOrder.ts'
 import type { OrderResult } from '../_shared/ingredientOrder.ts'
 

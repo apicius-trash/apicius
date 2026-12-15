@@ -11,7 +11,7 @@
 // as "AI estimate") unless the owner picked or typed one (set_food_photo_dish). Limit: 400 requests per person a
 // day (public.use_dish_suggest). Logs hold counts and timing, never the photo or the dish names.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { checkDishSuggestions, dishPrompt, type Dish } from '../_shared/dishes.ts'
 import { blockedVerdict, photoVerdict, safetySettings } from '../_shared/moderation.ts'
 

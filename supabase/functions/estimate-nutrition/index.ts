@@ -8,7 +8,7 @@
 // and ingredients (_shared/editNutrition.ts); every value it returns is saved as an estimate.
 // When Gemini fails, nothing changes and the app says the old values stay.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { NUTRITION_KEYS, checkNutrition, nutritionPrompt } from '../_shared/editNutrition.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!

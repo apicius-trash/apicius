@@ -8,7 +8,7 @@
 // or other people) and the cover is a one-hour signed link. Each address may open 60 links a minute.
 // Logs hold no tokens, addresses or recipe names.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
   RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, linkState, daysLeft, publicRecipeView,
 } from '../_shared/sharedRecipe.ts'
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   if (linkState(link, recipe ? { status: recipe.status, owner_suspended: ownerSuspended } : null, now) !== 'ok') return unavailable()
 
   const { data: ingredients } = await admin.from('ingredients')
-    .select('name, quantity, unit, preparation, display_order').eq('recipe_id', recipe.id)
+    .select('name, quantity, unit, preparation, display_order, weight_g').eq('recipe_id', recipe.id)
 
   // An edited copy has no cover of its own; it shows the cover of the recipe it was copied from.
   let coverPath: string | null = recipe.cover_path ?? null
