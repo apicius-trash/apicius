@@ -28,6 +28,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0022](0022-i-cooked-this.md) | "I cooked this": a button that logs a cook (counts as Yes) with a rating, a comment and up to 3 checked recipe-only photos | Proposed |
 | [0023](0023-email-sign-in.md) | Sign in with an emailed one-time code for people without a Google account; still invite-only | Proposed |
 | [0024](0024-staples-count-orders.md) | Staples count orders, not calendar weeks: cadence and bonus stock-up follow the orders actually sent | Proposed |
+| [0025](0025-ingredient-colors-in-steps.md) | Ingredients in the steps are color-coded by shopping aisle, underlined, with a tap-for-amount popup; matched cautiously in the browser from the recipe's ingredient list | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
