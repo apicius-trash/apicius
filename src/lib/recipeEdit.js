@@ -144,3 +144,26 @@ export function reparseCheck(recipe, editorName) {
     warning: `This recipe was edited by ${editorName || 'someone'} on ${day}. Reparse reads the original again and replaces those edits.`,
   }
 }
+
+const unitKey = (u) => (u == null || u === '' ? null : u)
+
+/**
+ * Weights after an edit (ADR 0026 point 10). `edited` is the checked ingredient list (with ids of the lines
+ * that existed); `before` is the list as it was, with weight_g. A line keeps its weight when its name and unit
+ * are unchanged: as is when the amount is the same, scaled by the same ratio when only the amount changed.
+ * A renamed line, a changed unit, a new line, or a line with no amount before or after gets no weight (null),
+ * because the old estimate no longer fits.
+ */
+export function keepWeights(edited, before) {
+  const old = new Map((before ?? []).filter(b => b?.id != null).map(b => [b.id, b]))
+  return (edited ?? []).map(line => {
+    const was = line?.id != null ? old.get(line.id) : undefined
+    const oldQ = Number(was?.quantity), newQ = Number(line?.quantity), oldW = Number(was?.weight_g)
+    let weight = null
+    if (was && was.name === line.name && unitKey(was.unit) === unitKey(line.unit)
+      && oldW > 0 && oldQ > 0 && newQ > 0) {
+      weight = oldQ === newQ ? oldW : Math.round((oldW * newQ / oldQ) * 10) / 10
+    }
+    return { ...line, weight_g: weight !== null && weight >= 0.1 && weight <= 50000 ? weight : null }
+  })
+}
