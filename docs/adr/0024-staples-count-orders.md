@@ -41,3 +41,14 @@ A second effect, which this ADR does not change: AH bonuses reset on Monday and 
 - **Guess the week from the day of the build** (a Friday to Sunday build counts as next week): rejected; wrong guesses leave staples out silently, the problem this fixes.
 - **Keep calendar weeks and add a "count this as next week" button:** rejected; it fixes one case and leaves the rule hard to explain.
 - **Keep dates in the data and only change how the planner reads them:** rejected for stock-up and cadence; the orders actually placed are the real record, and an order count is easier to explain than a date.
+
+## Status of the steps (14 Dec 2026)
+
+- (a) this ADR: done.
+- (b) planner counts orders (`staples.js`, `stockup.js`, `planWeek.js`, `weekPreview.js`, `orderGuard.js`) with tests: done.
+- (c) migration `20261214000001_staples_count_orders.sql` (`orders_since_added`, `covered_orders`, backfill): done.
+- (d) `retailer-send` and `sendPlan.ts` validate and save the counters: done.
+- (e) screens: "every N orders" wording, "next order / in N orders" in the preview, and the "Is this a new order?" question for a second send within 4 days (`SendToAhPanel.jsx`): done.
+- (f) docs: this section, `docs/database.md` and the record of processing: done.
+- Later: a migration that drops `covered_until` (and `last_added_on` if nothing reads it) once the counters have run in production for a few weeks.
+- Open: AH bonuses apply by delivery date (see Decision 7); showing both this week's and next week's bonus on Friday to Sunday builds is a separate idea on the board.
