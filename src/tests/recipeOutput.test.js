@@ -237,6 +237,67 @@ describe('cleanParsedRecipe', () => {
       expect(q(Number.NaN)).toBeNull()
     })
 
+    it(`refuse the reply with more than ${RECIPE_LIMITS.steps} steps or a step over ${RECIPE_LIMITS.step} characters`, () => {
+      expect(clean({ steps: Array(RECIPE_LIMITS.steps).fill('Stir.') }).ok).toBe(true)
+      expect(clean({ steps: Array(RECIPE_LIMITS.steps + 1).fill('Stir.') })).toEqual({ ok: false, reason: 'gemini_invalid_schema' })
+      expect(clean({ steps: ['a'.repeat(RECIPE_LIMITS.step + 1)] })).toEqual({ ok: false, reason: 'gemini_invalid_schema' })
+    })
+  })
+
+  describe('ingredients', () => {
+    it('need at least one with a name', () => {
+      for (const ingredients of [undefined, [], [ingredient({ name: '' })], ['garlic']]) {
+        expect(clean({ ingredients })).toEqual({ ok: false, reason: 'gemini_invalid_schema' })
+      }
+    })
+
+    it('drop entries without a usable name, and number display_order when it is missing', () => {
+      const { recipe } = clean({ ingredients: [ingredient({ name: ' ' }), ingredient({ name: ' garlic ', display_order: undefined })] })
+      expect(recipe.ingredients).toEqual([ingredient({ name: 'garlic', display_order: 1 })])
+    })
+
+    it('clean each field', () => {
+      const { recipe } = clean({
+        ingredients: [{ name: 'flour', canonical_name: 'a'.repeat(RECIPE_LIMITS.shortText + 1), quantity: '200', unit: ' g ', preparation: 4, display_order: 2.5 }],
+      })
+      expect(recipe.ingredients).toEqual([{ name: 'flour', canonical_name: null, quantity: 200, unit: 'g', preparation: null, display_order: 1 }])
+    })
+
+    it('keep a quantity as a number in range, reading fractions and decimal commas written as text', () => {
+      const q = (quantity) => clean({ ingredients: [ingredient({ quantity })] }).recipe.ingredients[0].quantity
+      expect(q(0.75)).toBe(0.75)
+      expect(q(' 1.5 ')).toBe(1.5)
+      expect(q('1,5')).toBe(1.5)
+      expect(q('1/2')).toBe(0.5)
+      expect(q('1 1/2')).toBe(1.5)
+      expect(q('½')).toBe(0.5)
+      expect(q('1½')).toBe(1.5)
+      expect(q('1 ¾')).toBe(1.75)
+      expect(q('⅓')).toBeCloseTo(1 / 3)
+      expect(q('1/0')).toBeNull()
+      expect(q('2 cups')).toBeNull()
+      expect(q(-1)).toBeNull()
+      expect(q(RECIPE_LIMITS.quantity + 1)).toBeNull()
+      expect(q(Number.NaN)).toBeNull()
+    })
+
+    it('reads a can size as the can size, not as a number of cans (13.4 oz can of black beans)', () => {
+      const beans = (quantity, unit = 'can') => clean({ ingredients: [ingredient({ name: 'Black Beans', quantity, unit })] }).recipe.ingredients[0]
+      expect(beans(13.4)).toMatchObject({ quantity: 1, unit: 'can' })
+      expect(beans(14.5)).toMatchObject({ quantity: 1, unit: 'can' })
+      expect(beans(15)).toMatchObject({ quantity: 1, unit: 'can' })
+    })
+
+    it('leaves real can counts alone', () => {
+      const beans = (quantity, unit = 'can') => clean({ ingredients: [ingredient({ name: 'Black Beans', quantity, unit })] }).recipe.ingredients[0]
+      expect(beans(1)).toMatchObject({ quantity: 1, unit: 'can' })
+      expect(beans(0.5)).toMatchObject({ quantity: 0.5, unit: 'can' })
+      expect(beans(2)).toMatchObject({ quantity: 2, unit: 'can' })
+      expect(beans(6)).toMatchObject({ quantity: 6, unit: 'can' })
+      expect(beans(13.4, 'oz')).toMatchObject({ quantity: 13.4, unit: 'oz' }) // a weight is a weight
+      expect(beans(13.4, 'jar')).toMatchObject({ quantity: 13.4, unit: 'jar' }) // only cans are corrected
+    })
+
     it(`refuse the reply with more than ${RECIPE_LIMITS.ingredients}`, () => {
       expect(clean({ ingredients: Array(RECIPE_LIMITS.ingredients).fill(ingredient()) }).ok).toBe(true)
       expect(clean({ ingredients: Array(RECIPE_LIMITS.ingredients + 1).fill(ingredient()) })).toEqual({ ok: false, reason: 'gemini_invalid_schema' })
