@@ -10,6 +10,8 @@ import { initialScaleState } from '@/lib/listServings'
 import { scaleFactorFromState } from '@/lib/scaleState'
 import { scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { formatTemperatureText } from '@/lib/units'
+import StepText, { StepColorSwitch } from '@/components/StepText'
+import { useStepColors } from '@/hooks/useStepColors'
 import { sharedIngredientLine, sharedTimes, joinFailureMessage, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
 const NUTRITION = [
@@ -78,6 +80,7 @@ function RecipeView({ recipe, daysLeft, token }) {
   // Visitors have no saved unit preferences, so they pick US or metric here.
   const ingredients = useMemo(() => recipe.ingredients.map((ingredient, i) => ({ ...ingredient, id: String(i) })), [recipe])
   const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, null))
+  const [stepColors, setStepColors] = useStepColors()
   const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))
   const setScaleState = (patch) => setScaleStateRaw(prev => ({ ...prev, ...patch }))
   const prefs = unitPrefsFor(system)
@@ -123,10 +126,20 @@ function RecipeView({ recipe, daysLeft, token }) {
 
       {recipe.steps.length > 0 && (
         <section>
-          <h2 className="mb-2 text-lg font-bold">Steps</h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Steps</h2>
+            {ingredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
+          </div>
           <ol className="list-decimal space-y-3 pl-5">
             {recipe.steps.map((step, i) => (
-              <li key={i}>{formatTemperatureText(scaleStepText(step, scaleFactor, prefs), prefs.temperature_unit)}</li>
+              <li key={i}>
+                <StepText
+                  text={formatTemperatureText(scaleStepText(step, scaleFactor, prefs), prefs.temperature_unit)}
+                  ingredients={shown}
+                  enabled={stepColors}
+                  amountFor={(ingredient) => sharedIngredientLine(ingredient, prefs)}
+                />
+              </li>
             ))}
           </ol>
         </section>
