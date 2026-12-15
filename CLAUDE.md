@@ -59,7 +59,7 @@ Ten GitHub Actions workflows, each frontend/migrations/functions area split into
 - `deploy-frontend-preview.yml` — human PRs to `main`. Runs `vercel build` and deploys to preview. Posts preview URL as a PR comment.
 - `deploy-frontend-prod.yml` — pushes to `main`. Runs `vercel build --prod` and deploys to production.
 - `deploy-migrations-preview.yml` / `deploy-migrations-prod.yml` — `supabase db push` to the preview / production project when `supabase/migrations/**` changes.
-- `deploy-functions-preview.yml` / `deploy-functions-prod.yml` — deploys edge functions to the preview / production project when `supabase/functions/**` changes.
+- `deploy-functions-preview.yml` / `deploy-functions-prod.yml` — deploys edge functions to the preview / production project when `supabase/functions/**` changes. Each function is listed by name in these two files: a new function folder must get a `supabase functions deploy <name>` line in both, or it is never deployed.
 - `cleanup-migrations-preview.yml` — PRs touching `supabase/migrations/**` closed without merging. Clears that PR's migration history rows on preview so they don't block later PRs. Doesn't undo schema changes — see docs/architecture.md > Preview drift.
 - `dependabot-build.yml` — Dependabot PRs only. Build check with no secrets.
 - `test.yml` — all PRs to `main`, including Dependabot. Runs `npm test` with no secrets. Required status check on `main`, so a failing test blocks the merge.
