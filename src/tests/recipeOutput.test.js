@@ -7,7 +7,7 @@ import {
 } from '../../supabase/functions/_shared/recipeOutput.ts'
 
 const ingredient = (over = {}) => ({
-  name: 'chicken breast', canonical_name: 'chicken', quantity: 2, unit: null, preparation: 'diced', display_order: 1, ...over,
+  name: 'chicken breast', canonical_name: 'chicken', quantity: 2, unit: null, preparation: 'diced', display_order: 1, weight_g: null, ...over,
 })
 const reply = (over = {}) => ({
   name: 'Korean Beef Bibimbap',
@@ -207,6 +207,17 @@ describe('cleanParsedRecipe', () => {
       }
     })
 
+    it('keeps a weight estimate that is a number above 0 and at most 50,000 g', () => {
+      const { recipe } = clean({ ingredients: [ingredient({ weight_g: 120.5 }), ingredient({ weight_g: '85', display_order: 2 }), ingredient({ weight_g: 50_000, display_order: 3 })] })
+      expect(recipe.ingredients.map(i => i.weight_g)).toEqual([120.5, 85, 50_000])
+    })
+
+    it('turns a weight that is zero, negative, too large or not a number into null', () => {
+      const weights = [0, -3, 50_001, 'a lot', NaN, undefined, null, {}]
+      const { recipe } = clean({ ingredients: weights.map((w, i) => ingredient({ weight_g: w, display_order: i + 1 })) })
+      expect(recipe.ingredients.map(i => i.weight_g)).toEqual(weights.map(() => null))
+    })
+
     it('drop entries without a usable name, and number display_order when it is missing', () => {
       const { recipe } = clean({ ingredients: [ingredient({ name: ' ' }), ingredient({ name: ' garlic ', display_order: undefined })] })
       expect(recipe.ingredients).toEqual([ingredient({ name: 'garlic', display_order: 1 })])
@@ -216,7 +227,7 @@ describe('cleanParsedRecipe', () => {
       const { recipe } = clean({
         ingredients: [{ name: 'flour', canonical_name: 'a'.repeat(RECIPE_LIMITS.shortText + 1), quantity: '200', unit: ' g ', preparation: 4, display_order: 2.5 }],
       })
-      expect(recipe.ingredients).toEqual([{ name: 'flour', canonical_name: null, quantity: 200, unit: 'g', preparation: null, display_order: 1 }])
+      expect(recipe.ingredients).toEqual([{ name: 'flour', canonical_name: null, quantity: 200, unit: 'g', preparation: null, display_order: 1, weight_g: null }])
     })
 
     it('keep a quantity as a number in range, reading fractions and decimal commas written as text', () => {
