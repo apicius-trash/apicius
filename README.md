@@ -12,7 +12,7 @@ Apicius is a web app for collecting your recipes, planning the week and building
 
 - **Add recipes** from a HelloFresh PDF, a link to a recipe page, or photos of a cookbook page. Gemini reads each one into a name, ingredients, steps and nutrition, in English. It also turns away anything that isn't a recipe and holds back anything inappropriate for an admin to review before anyone else sees it. Food photos and link-import images get the same check.
 - **Find recipes** by ingredient, equipment, course (mains, desserts, soups…), or whose they are (all, mine, friends').
-- **Cook** with scaling by servings or ingredient, °C/°F and metric/US units, protein swaps (vegetarian, meat, or half and half), and ingredient names in the steps colored by type (tap one for its amount).
+- **Cook** with scaling by servings or ingredient, °C/°F and metric/US units, protein swaps (vegetarian, meat, or half and half), ingredient names in the steps colored by type (tap one for its amount), and an optional switch that shows an estimated weight ("~120 g") beside each ingredient.
 - **Edit** your own recipes, or save a private copy of anyone else's.
 - **Shop together:** one shopping list per household, merged across recipes and grouped by aisle.
 - **Order automatically** (optional): link an Albert Heijn account, preview the week, and send the list to AH.

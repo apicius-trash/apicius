@@ -29,6 +29,8 @@ import { convertIngredientUnit, formatTemperatureText } from '@/lib/units'
 import { measureParts } from '@/lib/fractions'
 import StepText, { StepColorSwitch } from '@/components/StepText'
 import { useStepColors } from '@/hooks/useStepColors'
+import { useWeights } from '@/hooks/useWeights'
+import { WeightSwitch, WeightNote, hasWeights } from '@/components/IngredientWeights'
 import { scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { scaleFactorFromState } from '@/lib/scaleState'
 import ScaleControls, { segment } from '@/components/ScaleControls'
@@ -79,6 +81,7 @@ function PagePhotos({ paths }) {
 function InstructionsView({ recipe, swap = null, pick = null, onServings, inList = false }) {
   const { unitPrefs } = useAuth()
   const [stepColors, setStepColors] = useStepColors()
+  const [showWeights, setShowWeights] = useWeights()
   const { ingredients: originalIngredients, loading } = useRecipeIngredients(recipe.id)
   const originalSteps = recipe.steps ?? []
   const { stepImageUrls } = useRecipeStepImages(recipe.files_recipe_id ?? recipe.id, originalSteps.length, { allowGaps: Boolean(recipe.source_url) })
@@ -129,7 +132,10 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[28px] font-bold">Ingredients</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[28px] font-bold">Ingredients</h2>
+          {!loading && hasWeights(ingredients) && <WeightSwitch on={showWeights} onChange={setShowWeights} />}
+        </div>
         {loading && <p className="text-sm text-muted-foreground">Loading ingredients…</p>}
         {!loading && ingredients.length === 0 && (
           <p className="text-sm text-muted-foreground">No ingredients recorded for this recipe.</p>
@@ -143,6 +149,7 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
                   <span className="min-w-[72px] font-semibold text-primary-text">{amount}</span>
                   <span>
                     {name}
+                    {showWeights && <WeightNote ingredient={ing} prefs={unitPrefs} />}
                     {ing.swap === 'added' && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[12px] font-semibold text-primary-text">swap</span>}
                     {ing.swap === 'halved' && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">half</span>}
                   </span>

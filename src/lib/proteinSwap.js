@@ -51,7 +51,7 @@ export function applySwap({ ingredients, steps, swap, mode }) {
     if (matched.length > 0) {
       order = list[matched[0]].display_order
       if (split) {
-        for (const index of matched) list[index] = { ...list[index], quantity: halve(list[index].quantity), swap: 'halved' }
+        for (const index of matched) list[index] = { ...list[index], quantity: halve(list[index].quantity), ...(list[index].weight_g != null ? { weight_g: halve(list[index].weight_g) } : {}), swap: 'halved' }
         insertAt = matched[matched.length - 1] + 1
       } else {
         for (const index of [...matched].reverse()) list.splice(index, 1)
