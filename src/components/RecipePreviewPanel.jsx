@@ -27,6 +27,8 @@ import { useRecipeStepImages } from '@/hooks/useRecipeStepImages'
 import { useAuth } from '@/context/AuthContext'
 import { convertIngredientUnit, formatTemperatureText } from '@/lib/units'
 import { measureParts } from '@/lib/fractions'
+import StepText, { StepColorSwitch } from '@/components/StepText'
+import { useStepColors } from '@/hooks/useStepColors'
 import { scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { scaleFactorFromState } from '@/lib/scaleState'
 import ScaleControls, { segment } from '@/components/ScaleControls'
@@ -76,6 +78,7 @@ function PagePhotos({ paths }) {
 // onServings(servings) whenever the scale gives a serving count (the panel keeps it for the list).
 function InstructionsView({ recipe, swap = null, pick = null, onServings, inList = false }) {
   const { unitPrefs } = useAuth()
+  const [stepColors, setStepColors] = useStepColors()
   const { ingredients: originalIngredients, loading } = useRecipeIngredients(recipe.id)
   const originalSteps = recipe.steps ?? []
   const { stepImageUrls } = useRecipeStepImages(recipe.files_recipe_id ?? recipe.id, originalSteps.length, { allowGaps: Boolean(recipe.source_url) })
@@ -151,7 +154,10 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-[28px] font-bold">Steps</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[28px] font-bold">Steps</h2>
+          {steps.length > 0 && displayIngredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
+        </div>
         {steps.length === 0 && (
           <p className="text-sm text-muted-foreground">No instructions recorded for this recipe.</p>
         )}
@@ -173,7 +179,12 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
                   </span>
                   <p className="mt-1 text-base leading-relaxed">
                     <span className="sr-only">Step {i + 1}: </span>
-                    {formatTemperatureText(scaleStepText(step, scaleFactor, unitPrefs), unitPrefs.temperature_unit)}
+                    <StepText
+                      text={formatTemperatureText(scaleStepText(step, scaleFactor, unitPrefs), unitPrefs.temperature_unit)}
+                      ingredients={displayIngredients}
+                      enabled={stepColors}
+                      amountFor={(ing) => { const { amount, name } = ingredientParts(ing, unitPrefs); return [amount, name].filter(Boolean).join(' ') }}
+                    />
                   </p>
                 </div>
               </li>

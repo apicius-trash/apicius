@@ -58,6 +58,13 @@
   --secondary: #2E7553;            /* sage, darkened for light mode */
   --secondary-foreground: #FBF6F0;
   --muted: #F4ECE3;
+  /* Ingredient names in recipe steps, by shopping aisle (docs/adr/0025); each is 4.5:1 or better on the page and cards. */
+  --ing-produce: #2E7553;
+  --ing-meat: #B3363A;
+  --ing-dairy: #2F63B8;
+  --ing-bakery: #7A6200;
+  --ing-pantry: #6D4AA8;
+  --ing-spice: #0F7B8A;
   --muted-foreground: #6B5748;
   --accent: #F4ECE3;
   --accent-foreground: #2A1D15;
@@ -87,6 +94,12 @@
   --secondary: #9ED3B4;            /* sage */
   --secondary-foreground: #15100D;
   --muted: #271F1A;
+  --ing-produce: #8FD1A9;
+  --ing-meat: #F29A9D;
+  --ing-dairy: #8DB6F0;
+  --ing-bakery: #E0C15A;
+  --ing-pantry: #BFA4EC;
+  --ing-spice: #6CCBD8;
   --muted-foreground: #C2B2A3;
   --accent: #271F1A;
   --accent-foreground: #F5EDE5;
@@ -138,3 +151,18 @@
   .swap-dot:nth-child(2) { left: calc(50% - 0.25rem); }
   .swap-dot:nth-child(3) { left: calc(100% - 0.5rem); }
 }
+
+/* An ingredient named in a recipe step: colored by type, and always underlined so color is not the only cue. */
+.step-ingredient {
+  color: var(--ing-color);
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+.step-ingredient[data-kind='produce'] { --ing-color: var(--ing-produce); }
+.step-ingredient[data-kind='meat'] { --ing-color: var(--ing-meat); }
+.step-ingredient[data-kind='dairy'] { --ing-color: var(--ing-dairy); }
+.step-ingredient[data-kind='bakery'] { --ing-color: var(--ing-bakery); }
+.step-ingredient[data-kind='pantry'] { --ing-color: var(--ing-pantry); }
+.step-ingredient[data-kind='spice'] { --ing-color: var(--ing-spice); }
