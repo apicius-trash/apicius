@@ -1,27 +1,36 @@
-import { Drumstick, Leaf } from 'lucide-react'
+import { Drumstick, Leaf, Sprout } from 'lucide-react'
 import { swapThinkingIcon } from '@/lib/proteinSwap'
 
-// Shown while Gemini looks for protein swaps (7 Dec 2026): the recipe's protein on the left,
-// the new one on the right (both, for half & half), with dots travelling from one to the
-// other. The dots stay still when the device asks for reduced motion.
-const VEG = 'bg-secondary/15 text-secondary'
-const MEAT = 'bg-primary/15 text-primary-text'
+// Shown while Gemini looks for protein swaps (7 Dec 2026): the recipe's own diet on the left, the new one on
+// the right (two when the dish is split), with dots travelling from one to the other. A drumstick is meat,
+// a leaf vegetarian, a sprout vegan (ADR 0027). The dots stay still when the device asks for reduced motion.
+const STYLE = {
+  leaf: { Icon: Leaf, tone: 'bg-secondary/15 text-secondary' },
+  sprout: { Icon: Sprout, tone: 'bg-secondary/15 text-secondary' },
+  drumstick: { Icon: Drumstick, tone: 'bg-primary/15 text-primary-text' },
+}
 
 function Bubble({ icon }) {
   const box = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
-  if (icon === 'leaf') return <span className={`${box} ${VEG}`}><Leaf className="h-6 w-6" /></span>
-  if (icon === 'drumstick') return <span className={`${box} ${MEAT}`}><Drumstick className="h-6 w-6" /></span>
-  return (
-    <span className="flex shrink-0 items-center gap-1">
-      <span className={`${box} h-9 w-9 ${VEG}`}><Leaf className="h-5 w-5" /></span>
-      <span className={`${box} h-9 w-9 ${MEAT}`}><Drumstick className="h-5 w-5" /></span>
-    </span>
-  )
+  const names = icon === 'both' ? ['leaf', 'drumstick'] : Array.isArray(icon) ? icon : null
+  if (names) {
+    return (
+      <span className="flex shrink-0 items-center gap-1">
+        {names.map((name) => {
+          const { Icon, tone } = STYLE[name]
+          return <span key={name} className={`${box} h-9 w-9 ${tone}`}><Icon className="h-5 w-5" /></span>
+        })}
+      </span>
+    )
+  }
+  const { Icon, tone } = STYLE[icon]
+  return <span className={`${box} ${tone}`}><Icon className="h-6 w-6" /></span>
 }
 
-export default function SwapThinking({ direction, mode, children }) {
-  const icons = swapThinkingIcon(direction, mode)
-  const dot = icons?.to === 'drumstick' ? 'bg-primary-text' : 'bg-secondary'
+export default function SwapThinking({ direction, mode, diet = null, children }) {
+  const icons = swapThinkingIcon(direction, mode, diet)
+  const last = Array.isArray(icons?.to) ? icons.to[icons.to.length - 1] : icons?.to
+  const dot = last === 'drumstick' ? 'bg-primary-text' : 'bg-secondary'
   return (
     <div className="flex flex-wrap items-center gap-4 py-2" aria-live="polite">
       {icons && (

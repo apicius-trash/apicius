@@ -15,7 +15,7 @@ import { useAuth } from '@/context/AuthContext'
 import { mergeIngredients, groupSameIngredient, shoppingName } from '@/lib/ingredientMerge'
 import { matchSummary } from '@/lib/ingredientMappings'
 import { useIngredientMappings } from '@/hooks/useIngredientMappings'
-import { SWAP_MODES, swapIngredientsMap } from '@/lib/proteinSwap'
+import { recipeDiet, swapIngredientsMap, swapLabel } from '@/lib/proteinSwap'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { groupByAisle } from '@/lib/aisles'
 import { computeScaleFactorFromIngredient } from '@/lib/scaling'
@@ -190,7 +190,7 @@ export default function ShoppingListPanel({ shoppingList }) {
     }
 
     Promise.all([
-      supabase.from('recipes').select('id, name, servings, cover_path').in('id', ids),
+      supabase.from('recipes').select('id, name, servings, cover_path, protein_source, diet').in('id', ids),
       supabase.from('ingredients').select('*').in('recipe_id', ids),
     ]).then(([{ data: recipeData }, { data: ingData }]) => {
       setRecipes(recipeData ?? [])
@@ -218,8 +218,8 @@ export default function ShoppingListPanel({ shoppingList }) {
 
   const swapsById = useSwapsById(recipeSelections.map(r => r.swap_id))
   const swappedIngredientsMap = useMemo(
-    () => swapIngredientsMap(recipeSelections, ingredientsMap, swapsById),
-    [recipeSelections, ingredientsMap, swapsById]
+    () => swapIngredientsMap(recipeSelections, ingredientsMap, swapsById, Object.fromEntries(Object.entries(recipesMap).map(([id, r]) => [id, recipeDiet(r)]))),
+    [recipeSelections, ingredientsMap, swapsById, recipesMap]
   )
 
   const mergedItems = useMemo(
@@ -327,7 +327,7 @@ export default function ShoppingListPanel({ shoppingList }) {
             <span className="text-base font-semibold leading-snug">{name}</span>
             {swap && (
               <span className="text-[13px] text-muted-foreground">
-                {SWAP_MODES[swap.direction]?.[swap_mode] ?? 'Swapped'}: {swap.title}
+                {swapLabel(swap.direction, swap_mode, recipeDiet(recipe)) ?? 'Swapped'}: {swap.title}
               </span>
             )}
           </span>

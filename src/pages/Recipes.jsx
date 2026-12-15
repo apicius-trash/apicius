@@ -7,6 +7,7 @@ import { useIngredientSuggestions, useIngredientFilter } from '@/hooks/useIngred
 import IngredientSearchBar from '@/components/IngredientSearch'
 import WeekRecipes from '@/components/WeekRecipes'
 import { useWeekRecipes } from '@/hooks/useWeekRecipes'
+import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { savedPickFor, weekRecipeLabel } from '@/lib/weekRecipes'
 
 const segment = (active) =>
@@ -35,6 +36,7 @@ export default function Recipes() {
 
   // A recipe opened from This week's recipes: the saved row (servings and swap to show).
   const [weekRow, setWeekRow] = useState(null)
+  const weekSwaps = useSwapsById(weekRow?.swap_id ? [weekRow.swap_id] : [])
   const handleClose = useCallback(() => { setSelectedRecipe(null); setWeekRow(null) }, [])
   const openFromCatalogue = useCallback((recipe) => { setWeekRow(null); setSelectedRecipe(recipe) }, [])
   const openFromWeek = useCallback((row) => { setWeekRow(row); setSelectedRecipe(row.recipe) }, [])
@@ -158,7 +160,7 @@ export default function Recipes() {
             onSetSwap={weekRow ? undefined : shoppingList.setSwap}
             onAddWithSwap={shoppingList.addRecipeWithSwap}
             onSetServings={weekRow ? undefined : shoppingList.setServings}
-            note={weekRow ? `This week's recipe: ${weekRecipeLabel(weekRow, selectedRecipe)}` : null}
+            note={weekRow ? `This week's recipe: ${weekRecipeLabel(weekRow, selectedRecipe, weekSwaps[weekRow.swap_id] ?? null)}` : null}
             onEdited={(id) => supabase.from('recipes').select('*').eq('id', id).maybeSingle().then(({ data }) => { if (data) setSelectedRecipe(data) })}
           />
         </div>

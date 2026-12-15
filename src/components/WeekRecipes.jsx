@@ -4,6 +4,7 @@ import { Check, FileText, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { savedWhenText, weekRecipeLabel } from '@/lib/weekRecipes'
+import { useSwapsById } from '@/hooks/useRecipeSwaps'
 
 // "This week's recipes" on the Recipes tab (1 Dec 2026): the household's saved set, each with
 // the servings and swap it was shopped for. Opening one shows it swapped and scaled.
@@ -31,6 +32,7 @@ export default function WeekRecipes({ week, onOpen }) {
 }
 
 function WeekRecipeCard({ row, onOpen, onRemove }) {
+  const swapRow = useSwapsById([row.swap_id])[row.swap_id] ?? null
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const name = row.recipe.name ?? row.recipe.filename
@@ -50,7 +52,7 @@ function WeekRecipeCard({ row, onOpen, onRemove }) {
         </span>
         <span className="flex flex-col gap-1 p-4 pb-2">
           <span className="text-lg font-bold leading-tight">{name}</span>
-          <span className="text-sm text-muted-foreground">{weekRecipeLabel(row, row.recipe)}</span>
+          <span className="text-sm text-muted-foreground">{weekRecipeLabel(row, row.recipe, swapRow)}</span>
         </span>
       </button>
       <div className="mt-auto flex justify-end px-3 pb-3">

@@ -71,6 +71,61 @@ export function sharedApplies(direction, mode, diet) {
   return RANK[target] > RANK[original]
 }
 
+/** Where a family of options sits between two diets: [a, b] in order of strictness, or null when unknown. */
+function pairFor(direction, diet) {
+  if (typeof direction !== 'string') return null
+  const mixed = direction.match(/^mixed_(meat|vegetarian|vegan)_(meat|vegetarian|vegan)$/)
+  if (mixed) return [mixed[1], mixed[2]]
+  const target = direction.match(/^to_(meat|vegetarian|vegan)$/)?.[1]
+  if (!target) return null
+  const original = DIETS.includes(diet) ? diet : (target === 'vegetarian' ? 'meat' : target === 'meat' ? 'vegetarian' : null)
+  if (!original || original === target) return null
+  return RANK[original] < RANK[target] ? [original, target] : [target, original]
+}
+
+/**
+ * The recipe page's two-step menu (docs/adr/0027): { diet, everyone, half }. everyone lists the three diets
+ * (the recipe's own is the Original, id 'original'); half lists the three pairs. Every item:
+ * { id, label, family, mode, ... }. Null when the recipe's diet is unknown.
+ */
+export function swapMenuFor(recipe) {
+  const choices = swapChoicesFor(recipe)
+  if (!choices) return null
+  const { diet } = choices
+  const everyone = DIETS.map((d) => (d === diet
+    ? { id: 'original', label: capital(d), family: null, mode: 'original', diet: d, original: true }
+    : { id: `all_${d}`, label: capital(d), family: `to_${d}`, mode: 'all', diet: d, original: false }))
+  const half = choices.choices.filter((c) => c.kind === 'pair')
+  return { diet, everyone, half }
+}
+
+/** Which menu item a saved pick (its option's direction and mode) is, or null when it cannot be placed. */
+export function choiceIdFor(diet, direction, mode) {
+  if (mode !== 'all' && mode !== 'half') return 'original'
+  const pair = pairFor(direction, diet)
+  if (!pair) return null
+  const mixed = direction.startsWith('mixed_')
+  if (mode === 'half' || mixed) return `half_${pair[0]}_${pair[1]}`
+  const target = direction.replace(/^to_/, '')
+  return target === diet ? 'original' : `all_${target}`
+}
+
+/** Whether the option already chosen still fits a newly picked menu item (the same family). */
+export function choiceKeepsOption(choice, swapRow) {
+  return Boolean(choice?.family) && swapRow?.direction === choice.family
+}
+
+/** "All vegetarian", "All with meat", "Meat + vegan"…: a saved pick in words, or null when not swapped. */
+export function swapLabel(direction, mode, diet) {
+  if (mode !== 'all' && mode !== 'half') return null
+  const pair = pairFor(direction, diet)
+  if (mode === 'all' && !String(direction).startsWith('mixed_')) {
+    const target = String(direction).replace(/^to_/, '')
+    return target === 'meat' ? 'All with meat' : `All ${target}`
+  }
+  return pair ? `${capital(pair[0])} + ${pair[1]}` : 'Half & half'
+}
+
 export const SWAP_MODES = {
   to_vegetarian: { original: 'Original', all: 'All vegetarian', half: 'Half & half' },
   to_meat: { original: 'Original', all: 'All with meat', half: 'Half & half' },
@@ -172,10 +227,23 @@ export function swapIngredientsMap(selections, ingredientsMap, swapsById, dietsB
   return out
 }
 
-/** The icon shown while Gemini looks for swaps (7 Dec 2026): 'leaf' | 'drumstick' | 'split' | null. */
-export function swapThinkingIcon(direction, mode) {
+const ICON = { meat: 'drumstick', vegetarian: 'leaf', vegan: 'sprout' }
+
+/**
+ * The icons shown while Gemini looks for swaps (7 Dec 2026): { from, to }, from the recipe's own diet to the new one.
+ * Icons: 'drumstick' (meat), 'leaf' (vegetarian), 'sprout' (vegan). `to` is two icons when the dish is split;
+ * without the recipe's diet, a split between meat and vegetarian is 'both' as before.
+ */
+export function swapThinkingIcon(direction, mode, diet = null) {
   if (mode !== 'all' && mode !== 'half') return null
-  const from = direction === 'to_meat' ? 'leaf' : 'drumstick'
-  if (mode === 'half') return { from, to: 'both' }
-  return { from, to: direction === 'to_meat' ? 'drumstick' : 'leaf' }
+  const mixed = typeof direction === 'string' && direction.startsWith('mixed_')
+  const target = typeof direction === 'string' ? direction.replace(/^to_/, '') : ''
+  const original = DIETS.includes(diet) ? diet : (target === 'meat' ? 'vegetarian' : 'meat')
+  const pair = pairFor(direction, DIETS.includes(diet) ? diet : null)
+  if (mixed) return { from: ICON[original], to: pair.map((d) => ICON[d]) }
+  if (mode === 'half') {
+    if (!DIETS.includes(diet) && (target === 'vegetarian' || target === 'meat')) return { from: ICON[original], to: 'both' }
+    return pair ? { from: ICON[original], to: pair.map((d) => ICON[d]) } : null
+  }
+  return { from: ICON[original], to: ICON[target] }
 }
