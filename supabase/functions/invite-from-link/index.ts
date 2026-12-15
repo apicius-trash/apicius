@@ -12,7 +12,7 @@
 // Secrets (shared with send-invite-email): RESEND_API_KEY, REPORT_EMAIL_FROM, APP_URL.
 // Logs hold counts only: no addresses, tokens or names.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { buildInviteEmail } from '../_shared/inviteEmail.ts'
 import { resendPayload } from '../_shared/reportEmail.ts'
 import {

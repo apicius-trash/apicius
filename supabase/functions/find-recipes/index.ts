@@ -10,7 +10,7 @@
 // one and imports it by pasting its link into the existing link import. Limit: 50 searches per
 // person a day (public.use_recipe_search). Logs hold counts and timing, never the dish.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { recipePagesFrom, recipeSearchPrompt, searchSuggestionsHtml } from '../_shared/recipeSearch.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!

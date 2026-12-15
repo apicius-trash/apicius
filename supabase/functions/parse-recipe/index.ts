@@ -1,4 +1,4 @@
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { extractRecipeData, helloFreshStepImages, linkFilename, pagePhotos, pageImage, pageText, recipeSourceText } from '../_shared/recipeLink.ts'
 import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'

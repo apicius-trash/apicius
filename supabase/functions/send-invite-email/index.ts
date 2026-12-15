@@ -13,7 +13,7 @@
 // Secrets (Supabase secrets, per project, shared with notify-report): RESEND_API_KEY, REPORT_EMAIL_FROM, APP_URL.
 // Without them nothing is claimed or sent. The invited address is only read here and sent to Resend; logs hold counts only.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { buildInviteEmail } from '../_shared/inviteEmail.ts'
 import { resendPayload } from '../_shared/reportEmail.ts'
 

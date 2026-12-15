@@ -8,7 +8,7 @@
 // could not place is left empty, so `remaining` can stay above zero; the app stops when a call
 // updates nothing. Logs hold counts only, never recipe names.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { COURSE_BATCH, backfillPrompt, parseCourseBatch } from '../_shared/courses.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!

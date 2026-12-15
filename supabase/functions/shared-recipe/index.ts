@@ -8,7 +8,7 @@
 // or other people) and the cover is a one-hour signed link. Each address may open 60 links a minute.
 // Logs hold no tokens, addresses or recipe names.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
   RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, linkState, daysLeft, publicRecipeView,
 } from '../_shared/sharedRecipe.ts'

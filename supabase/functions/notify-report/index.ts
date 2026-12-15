@@ -14,7 +14,7 @@
 // Admin addresses are read from the auth system here and never leave this function except to Resend.
 // Logs hold counts only.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { buildReportEmail, cleanRecipients, resendPayload } from '../_shared/reportEmail.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!

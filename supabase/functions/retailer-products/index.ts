@@ -12,7 +12,7 @@
 // switch on and a linked account. On preview and local the fake adapter answers
 // (shared/retailer/index.ts), so a real AH account is never touched there.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { withAccessToken } from '../_shared/retailer/accountTokens.ts'
 import { retailerAdapterFor } from '../_shared/retailer/index.ts'
 import { createSql, pgTokenStore } from '../_shared/retailer/pgStores.ts'

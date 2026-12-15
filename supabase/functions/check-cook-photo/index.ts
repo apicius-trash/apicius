@@ -10,7 +10,7 @@
 // that is still pending is judged, so a photo an admin approved is never held again. Logs hold the
 // verdict and timing, never the photo.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { PHOTO_CHECK_PROMPT, blockedVerdict, photoVerdict, safetySettings } from '../_shared/moderation.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
