@@ -1,6 +1,6 @@
 // Recipe editing (ADR 0015): checking an edit before save_recipe_edit() checks it again.
 import { describe, it, expect } from 'vitest'
-import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck } from '@/lib/recipeEdit'
+import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck, keepWeights } from '@/lib/recipeEdit'
 
 describe('parseQuantity', () => {
   it('reads whole numbers, decimals with . or , and fractions', () => {
@@ -173,5 +173,66 @@ describe('reparseCheck (ADR 0015 point 8)', () => {
   })
   it('a copy has no source of its own: no Reparse', () => {
     expect(reparseCheck({ is_copy: true, edited_at: '2026-12-06T09:15:00Z' }, 'Maria')).toEqual({ allowed: false, warning: null })
+  })
+})
+
+describe('keepWeights (ADR 0026 point 10)', () => {
+  const before = [
+    { id: 'a', name: 'flour', quantity: 1, unit: 'cup', preparation: null, weight_g: 120 },
+    { id: 'b', name: 'onion', quantity: 2, unit: null, preparation: null, weight_g: 300 },
+    { id: 'c', name: 'salt', quantity: 1, unit: 'tsp', preparation: null, weight_g: null },
+  ]
+  const edit = (over, id = 'a') => ({ id, name: 'flour', quantity: 1, unit: 'cup', preparation: null, ...over })
+  const weightOf = (edited, ids = before) => keepWeights([edited], ids)[0].weight_g
+
+  it('keeps the weight of a line that did not change', () => {
+    expect(weightOf(edit({}))).toBe(120)
+  })
+
+  it('keeps the weight when only the preparation note changes', () => {
+    expect(weightOf(edit({ preparation: 'sifted' }))).toBe(120)
+  })
+
+  it('scales the weight by the same ratio when only the quantity changes', () => {
+    expect(weightOf(edit({ quantity: 2 }))).toBe(240)
+    expect(weightOf(edit({ quantity: 0.5 }))).toBe(60)
+    expect(weightOf(edit({ id: 'b', name: 'onion', quantity: 3, unit: null }))).toBe(450)
+  })
+
+  it('rounds the scaled weight to one decimal', () => {
+    expect(weightOf(edit({ quantity: 3 }), [{ ...before[0], quantity: 9, weight_g: 100 }])).toBe(33.3)
+  })
+
+  it('clears the weight when the name changes', () => {
+    expect(weightOf(edit({ name: 'rye flour' }))).toBeNull()
+    expect(weightOf(edit({ name: 'rye flour', quantity: 2 }))).toBeNull()
+  })
+
+  it('clears the weight when the unit changes', () => {
+    expect(weightOf(edit({ unit: 'tbsp' }))).toBeNull()
+    expect(weightOf(edit({ unit: null }))).toBeNull()
+  })
+
+  it('clears the weight when the amount becomes empty or zero, or there was none before', () => {
+    expect(weightOf(edit({ quantity: null }))).toBeNull()
+    expect(weightOf(edit({ quantity: 0 }))).toBeNull()
+    expect(weightOf(edit({ quantity: 2 }), [{ ...before[0], quantity: null }])).toBeNull()
+  })
+
+  it('gives no weight to a new line, an unknown id, or a line that had none', () => {
+    expect(weightOf(edit({ id: null }))).toBeNull()
+    expect(weightOf(edit({ id: 'zzz' }))).toBeNull()
+    expect(weightOf(edit({ id: 'c', name: 'salt', quantity: 2, unit: 'tsp' }))).toBeNull()
+  })
+
+  it('treats a missing unit the same as an empty one', () => {
+    expect(weightOf(edit({ id: 'b', name: 'onion', quantity: 2, unit: '' }))).toBe(300)
+  })
+
+  it('keeps the other fields and the order of the lines', () => {
+    const out = keepWeights([edit({ id: 'b', name: 'onion', quantity: 4, unit: null }), edit({})], before)
+    expect(out.map(i => i.id)).toEqual(['b', 'a'])
+    expect(out[0]).toMatchObject({ name: 'onion', quantity: 4, weight_g: 600 })
+    expect(out[1]).toMatchObject({ name: 'flour', weight_g: 120 })
   })
 })
