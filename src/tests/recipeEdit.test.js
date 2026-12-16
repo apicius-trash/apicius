@@ -1,6 +1,7 @@
 // Recipe editing (ADR 0015): checking an edit before save_recipe_edit() checks it again.
 import { describe, it, expect } from 'vitest'
-import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck, keepWeights } from '@/lib/recipeEdit'
+import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck, keepWeights,
+  stepsFormFrom, addStep, removeStep, moveStep, stepsChanged, planStepPhotos, photosForSteps } from '@/lib/recipeEdit'
 
 describe('parseQuantity', () => {
   it('reads whole numbers, decimals with . or , and fractions', () => {
@@ -234,5 +235,159 @@ describe('keepWeights (ADR 0026 point 10)', () => {
     expect(out.map(i => i.id)).toEqual(['b', 'a'])
     expect(out[0]).toMatchObject({ name: 'onion', quantity: 4, weight_g: 600 })
     expect(out[1]).toMatchObject({ name: 'flour', weight_g: 120 })
+  })
+})
+
+// --- Editing steps (docs/adr/0028) ---
+
+const stepRow = (text, photo = null, key = text) => ({ key, text, photo })
+
+describe('stepsFormFrom', () => {
+  it('pairs each step with its photo id, in order', () => {
+    expect(stepsFormFrom(['Chop.', 'Fry.'], ['p1', null]))
+      .toEqual([{ key: 's0', text: 'Chop.', photo: 'p1' }, { key: 's1', text: 'Fry.', photo: null }])
+  })
+  it('no photos, or fewer photos than steps, means no photo', () => {
+    expect(stepsFormFrom(['A', 'B']).map(s => s.photo)).toEqual([null, null])
+    expect(stepsFormFrom(['A', 'B'], ['p1']).map(s => s.photo)).toEqual(['p1', null])
+  })
+  it('no steps gives an empty list', () => {
+    expect(stepsFormFrom(null, null)).toEqual([])
+  })
+})
+
+describe('addStep, removeStep, moveStep (pure: the photo stays with its step)', () => {
+  const list = [stepRow('A', 'p1'), stepRow('B', null), stepRow('C', 'p3')]
+
+  it('adds an empty step with no photo after the given position, or at the end', () => {
+    const after = addStep(list, 0)
+    expect(after.map(s => s.text)).toEqual(['A', '', 'B', 'C'])
+    expect(after[1].photo).toBeNull()
+    expect(addStep(list).map(s => s.text)).toEqual(['A', 'B', 'C', ''])
+  })
+  it('a new step gets a key nobody has', () => {
+    const keys = addStep(addStep(list), 0).map(s => s.key)
+    expect(new Set(keys).size).toBe(5)
+  })
+  it('removes a step together with its photo', () => {
+    expect(removeStep(list, 0).map(s => [s.text, s.photo])).toEqual([['B', null], ['C', 'p3']])
+  })
+  it('moves a step; its photo goes with it', () => {
+    expect(moveStep(list, 2, 0).map(s => [s.text, s.photo])).toEqual([['C', 'p3'], ['A', 'p1'], ['B', null]])
+    expect(moveStep(list, 0, 1).map(s => s.text)).toEqual(['B', 'A', 'C'])
+  })
+  it('moving outside the list, or to the same place, changes nothing', () => {
+    expect(moveStep(list, 0, -1)).toEqual(list)
+    expect(moveStep(list, 2, 3)).toEqual(list)
+    expect(moveStep(list, 1, 1)).toEqual(list)
+  })
+  it('never changes the list it is given', () => {
+    const copy = JSON.parse(JSON.stringify(list))
+    addStep(list, 1); removeStep(list, 1); moveStep(list, 0, 2)
+    expect(list).toEqual(copy)
+  })
+})
+
+describe('checkRecipeEdit with steps', () => {
+  const withSteps = (steps) => ({ ...good, steps })
+
+  it('leaves steps out of the result when the form has none (steps untouched)', () => {
+    expect('steps' in checkRecipeEdit(good).value).toBe(false)
+  })
+  it('keeps the text and photo of each step, tidied', () => {
+    const r = checkRecipeEdit(withSteps([stepRow('  Chop   the onion. ', 'p1'), stepRow('Fry.')]))
+    expect(r.ok).toBe(true)
+    expect(r.value.steps).toEqual([{ text: 'Chop the onion.', photo: 'p1' }, { text: 'Fry.', photo: null }])
+  })
+  it('drops empty steps (the photo of an empty step goes with it)', () => {
+    const r = checkRecipeEdit(withSteps([stepRow('A', 'p1'), stepRow('   ', 'p2'), stepRow('B')]))
+    expect(r.value.steps.map(s => s.text)).toEqual(['A', 'B'])
+  })
+  it('needs at least one step', () => {
+    const r = checkRecipeEdit(withSteps([stepRow('  ')]))
+    expect(r.ok).toBe(false)
+    expect(r.errors.steps).toMatch(/at least one step/i)
+  })
+  it('allows at most 40 steps', () => {
+    const many = Array.from({ length: EDIT_LIMITS.steps + 1 }, (_, i) => stepRow(`Step ${i}`, null, `k${i}`))
+    expect(checkRecipeEdit(withSteps(many)).errors.steps).toMatch(/40/)
+    expect(checkRecipeEdit(withSteps(many.slice(0, EDIT_LIMITS.steps))).ok).toBe(true)
+  })
+  it('a step may be up to 1500 characters, and the message names the step', () => {
+    const long = 'x'.repeat(EDIT_LIMITS.step + 1)
+    const r = checkRecipeEdit(withSteps([stepRow('A'), stepRow(long)]))
+    expect(r.ok).toBe(false)
+    expect(r.errors.stepRows[1]).toMatch(/1500/)
+    expect(checkRecipeEdit(withSteps([stepRow('x'.repeat(EDIT_LIMITS.step))])).ok).toBe(true)
+  })
+  it('refuses links and code in a step, like everywhere else (ADR 0016)', () => {
+    const r = checkRecipeEdit(withSteps([stepRow('See <script>alert(1)</script>')]))
+    expect(r.ok).toBe(false)
+    expect(r.errors.stepRows[0]).toMatch(/links|code/i)
+  })
+  it('the step error index is the form row, even after empty rows are dropped', () => {
+    const r = checkRecipeEdit(withSteps([stepRow(''), stepRow('x'.repeat(EDIT_LIMITS.step + 1))]))
+    expect(Object.keys(r.errors.stepRows)).toEqual(['1'])
+  })
+  it('a photo is kept only once: a second step claiming it gets none', () => {
+    const r = checkRecipeEdit(withSteps([stepRow('A', 'p1'), stepRow('B', 'p1')]))
+    expect(r.value.steps.map(s => s.photo)).toEqual(['p1', null])
+  })
+})
+
+describe('stepsChanged (editing steps resets the saved swap options)', () => {
+  it('false for the same texts in the same order, whatever the spacing', () => {
+    expect(stepsChanged(['A', 'B'], [{ text: 'A', photo: null }, { text: 'B', photo: 'p' }])).toBe(false)
+  })
+  it('true for a changed, added, removed or reordered step', () => {
+    expect(stepsChanged(['A', 'B'], [{ text: 'A!' }, { text: 'B' }])).toBe(true)
+    expect(stepsChanged(['A'], [{ text: 'A' }, { text: 'B' }])).toBe(true)
+    expect(stepsChanged(['A', 'B'], [{ text: 'A' }])).toBe(true)
+    expect(stepsChanged(['A', 'B'], [{ text: 'B' }, { text: 'A' }])).toBe(true)
+  })
+  it('false when no steps were sent (steps untouched)', () => {
+    expect(stepsChanged(['A'], undefined)).toBe(false)
+  })
+})
+
+describe('planStepPhotos (what happens to an original\'s step photo rows on save)', () => {
+  const rows = [{ id: 'p1', step_index: 0 }, { id: 'p2', step_index: 1 }, { id: 'p3', step_index: 2 }]
+
+  it('a moved step takes its photo to its new position', () => {
+    const plan = planStepPhotos(rows, [{ text: 'C', photo: 'p3' }, { text: 'A', photo: 'p1' }, { text: 'B', photo: 'p2' }])
+    expect(plan.keep).toEqual([{ id: 'p3', step_index: 0 }, { id: 'p1', step_index: 1 }, { id: 'p2', step_index: 2 }])
+    expect(plan.remove).toEqual([])
+  })
+  it('a removed step loses its photo; a new step has none', () => {
+    const plan = planStepPhotos(rows, [{ text: 'A', photo: 'p1' }, { text: 'new', photo: null }, { text: 'C', photo: 'p3' }])
+    expect(plan.keep).toEqual([{ id: 'p1', step_index: 0 }, { id: 'p3', step_index: 2 }])
+    expect(plan.remove).toEqual(['p2'])
+  })
+  it('a photo that does not belong to the recipe is ignored', () => {
+    const plan = planStepPhotos(rows, [{ text: 'A', photo: 'zzz' }])
+    expect(plan.keep).toEqual([])
+    expect(plan.remove.sort()).toEqual(['p1', 'p2', 'p3'])
+  })
+})
+
+describe('photosForSteps (which photo each step shows)', () => {
+  const rows = [{ id: 'p1', step_index: 0, storage_path: 'a' }, { id: 'p2', step_index: 1, storage_path: 'b' }, { id: 'p3', step_index: 2, storage_path: 'c' }]
+
+  it('an original shows the photo with its step number', () => {
+    expect(photosForSteps(3, rows, null).map(r => r?.id ?? null)).toEqual(['p1', 'p2', 'p3'])
+    expect(photosForSteps(4, [rows[1]], null).map(r => r?.id ?? null)).toEqual([null, 'p2', null, null])
+  })
+  it('a copy shows the original\'s photos its own steps point to', () => {
+    expect(photosForSteps(3, rows, ['p3', null, 'p1']).map(r => r?.id ?? null)).toEqual(['p3', null, 'p1'])
+  })
+  it('a photo that no longer exists shows nothing', () => {
+    expect(photosForSteps(2, rows, ['gone', 'p2']).map(r => r?.id ?? null)).toEqual([null, 'p2'])
+  })
+  it('a list shorter or longer than the steps is cut or padded', () => {
+    expect(photosForSteps(2, rows, ['p1', 'p2', 'p3']).map(r => r?.id ?? null)).toEqual(['p1', 'p2'])
+    expect(photosForSteps(3, rows, ['p1']).map(r => r?.id ?? null)).toEqual(['p1', null, null])
+  })
+  it('no steps, no photos', () => {
+    expect(photosForSteps(0, rows, null)).toEqual([])
   })
 })
