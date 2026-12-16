@@ -5,7 +5,7 @@
 // The token is the only thing that opens a recipe. A wrong, revoked or expired token, a recipe that is
 // not ready (held, flagged, still being read) and a suspended owner all answer the same 404 with
 // { state: 'unavailable' }. The recipe goes through publicRecipeView (a whitelist: no ids, files, uploader
-// or other people) and the cover is a one-hour signed link. Each address may open 60 links a minute.
+// or other people) and the cover is a one-hour signed link. The recipe's saved swap options go with it (ADR 0029). Each address may open 60 links a minute.
 // Logs hold no tokens, addresses or recipe names.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
@@ -63,6 +63,12 @@ Deno.serve(async (req) => {
   const { data: ingredients } = await admin.from('ingredients')
     .select('name, quantity, unit, preparation, display_order, weight_g').eq('recipe_id', recipe.id)
 
+  // The saved swap options (docs/adr/0029): only what exists, never asked from Gemini here. publicSwapOptions keeps
+  // the whitelisted fields; no ids, batches or people reach the page.
+  const { data: swaps, error: swapsError } = await admin.from('recipe_swaps')
+    .select('direction, batch, position, title, summary, changes, steps_all, steps_half').eq('recipe_id', recipe.id)
+  if (swapsError) console.error('shared-recipe swaps lookup failed', swapsError.message)
+
   // An edited copy has no cover of its own; it shows the cover of the recipe it was copied from.
   let coverPath: string | null = recipe.cover_path ?? null
   if (!coverPath && recipe.copied_from) {
@@ -75,5 +81,5 @@ Deno.serve(async (req) => {
     coverUrl = signed?.signedUrl ?? null
   }
 
-  return json(200, { state: 'ok', recipe: publicRecipeView(recipe, ingredients, coverUrl), days_left: daysLeft(link.expires_at, now) })
+  return json(200, { state: 'ok', recipe: publicRecipeView(recipe, ingredients, coverUrl, swaps), days_left: daysLeft(link.expires_at, now) })
 })
