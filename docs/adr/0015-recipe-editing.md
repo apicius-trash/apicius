@@ -47,3 +47,4 @@ Two things limit the design:
 ## Notes
 
 - **6 Dec 2026:** built in five PRs — (a) this ADR; (b) edit and replace for the uploader (migration 20261206000003); (c) private copies and the new read policies (20261206000004); (d) nutrition re-estimate, `estimate-nutrition` (20261206000005); (e) Reparse: a warning before replacing edits, no Reparse on copies, and parse-recipe clears `edited_at` / `edited_by`.
+- **16 Dec 2026:** steps became editable (docs/adr/0028): `save_recipe_edit` takes the steps, step photos follow their step, and a copy keeps a list of the original's photo ids (`recipes.step_photo_ids`) instead of file paths, so the own-folder rule of this ADR still holds.
