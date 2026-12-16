@@ -13,11 +13,12 @@ Apicius is a web app for collecting your recipes, planning the week and building
 - **Add recipes** from a HelloFresh PDF, a link to a recipe page, or photos of a cookbook page. Gemini reads each one into a name, ingredients, steps and nutrition, in English. It also turns away anything that isn't a recipe and holds back anything inappropriate for an admin to review before anyone else sees it. Food photos and link-import images get the same check.
 - **Find recipes** by ingredient, equipment, course (mains, desserts, soups…), or whose they are (all, mine, friends').
 - **Cook** with scaling by servings or ingredient, °C/°F and metric/US units, protein swaps (meat, vegetarian or vegan, for everyone or any two half and half), ingredient names in the steps colored by type (tap one for its amount), and an optional switch that shows an estimated weight ("~120 g") beside each ingredient.
+- **Say you cooked it** with an "I cooked this" button: a star rating, a comment and up to 3 photos of the result, shown to anyone who can see the recipe. Cooked counts and average ratings come from these taps and from a check-in after a recipe stayed open while cooking.
 - **Edit** your own recipes, or save a private copy of anyone else's.
 - **Shop together:** one shopping list per household, merged across recipes and grouped by aisle.
 - **Order automatically** (optional): link an Albert Heijn account, preview the week, and send the list to AH.
 - **Share** with friends and groups: recommend recipes, comment, and keep a map of food photos from your travels. New people join by invitation: the app emails them a login link.
-- **Moderate:** anyone can report a recipe, food photo or public comment; reported items are hidden until an admin keeps or removes them, admins are emailed, and an admin can suspend the person who added removed content. Admins work from the Review uploads page (`/admin/review`).
+- **Moderate:** anyone can report a recipe, food photo, photo of a cooked result or public comment; reported items are hidden until an admin keeps or removes them, admins are emailed, and an admin can suspend the person who added removed content. Admins work from the Review uploads page (`/admin/review`).
 
 ---
 

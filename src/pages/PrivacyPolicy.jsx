@@ -136,7 +136,7 @@ export default function PrivacyPolicy() {
               deleted with the recipe or your account.
             </p>
             <p className="mt-2">
-              You can report the same way someone else&apos;s food photo or public comment. We store the same things,
+              You can report the same way someone else&apos;s food photo, photo of a cooked result or public comment. We store the same things,
               only admins can see them, and the owner is not told who reported. A reported photo or comment is hidden
               from everyone except its owner and the admins until an admin decides to keep it or remove it. The same
               limit of 10 reports a day covers all reports. Reports are deleted with the photo, the comment or your account.
@@ -185,6 +185,36 @@ export default function PrivacyPolicy() {
               invitation (through Resend) with that person&apos;s name. If we cannot invite the address, for example
               because the sharer has used their five invitations for the day, it is not kept. The page gives the same
               answer whether or not the address already has an account.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-semibold text-base mb-2">&quot;I cooked this&quot; (optional)</h2>
+            <p>
+              The <strong>I cooked this</strong> button on a recipe page lets you say right away that you cooked it. A tap
+              is stored like a confirmed cook (see above): the recipe, the date and that you tapped it, so it counts in how
+              often the recipe was cooked and in your household&apos;s count. Several taps on the same day count once.
+              In the same sheet you can add a star rating, a comment and up to 3 photos of the result. All three are
+              optional.
+            </p>
+            <p className="mt-2">
+              Your comment is posted for <strong>Everyone</strong> on the recipe, with your name, like any public comment
+              (see Comments). Your rating counts in the recipe&apos;s average, shown as a total only.
+            </p>
+            <p className="mt-2">
+              Your browser makes smaller copies of each photo and removes everything stored inside the files (camera, time,
+              location) before uploading; only those copies are stored, in private storage. Unlike food photos, these have
+              no place and no choice of who sees them: once checked, <strong>anyone who can see the recipe can see the
+              photo</strong>, shown without your name, in a &quot;Cooked by&quot; strip on the recipe page. Until it is checked, only you see it.
+              Gemini checks each photo for nudity, sexual content, graphic violence, hateful symbols and personal
+              documents (such as identity documents, bank cards or bills); the small copy of the photo is sent to Google
+              with no name or account details, and Gemini is not asked what is in the photo or who is in it. A photo that
+              fails is held for an admin to review, and only you and the admins can see it until they decide.
+            </p>
+            <p className="mt-2">
+              You can delete your own photos (not while one is held). You can report someone else&apos;s the same way as a
+              food photo. Photos, ratings and comments are deleted with the recipe, or with your account, and their files
+              with them. Photos of results do not appear on profile pages.
             </p>
           </section>
 
@@ -278,8 +308,8 @@ export default function PrivacyPolicy() {
               An Albert Heijn login token is kept only until you unlink, and is deleted together
               with your household. The log of AH link events is kept for 12 months. Unused invites are deleted
               once they expire (30 days) or are taken back. Share links are deleted 30 days after they end or are
-              stopped; the request counts for share-link pages are deleted after a day. Food photos are kept until you delete them or your
-              account; a photo shared with a group becomes visible only to you if the group is deleted.
+              stopped; the request counts for share-link pages are deleted after a day. Food photos and photos of cooked results are kept until you delete them or your
+              account (results photos also go with their recipe); a photo shared with a group becomes visible only to you if the group is deleted.
             </p>
           </section>
 
@@ -313,7 +343,7 @@ export default function PrivacyPolicy() {
               </a>
               , a hosted PostgreSQL database provider. Data is stored in the EU (West EU, Ireland).
               The app itself is hosted on Vercel, and uploaded recipe PDFs are read by Google's
-              Gemini API, which also suggests the dish in your food photos. Place names for food photos are looked up with Geoapify, in the EU. Sign-in codes are also sent through Resend (they hold the code and a short fixed message; nothing else about you). When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, or someone asks for an invitation from your share link, we email the address through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
+              Gemini API, which also suggests the dish in your food photos and checks photos of your cooked results for content that is not allowed. Place names for food photos are looked up with Geoapify, in the EU. Sign-in codes are also sent through Resend (they hold the code and a short fixed message; nothing else about you). When something is reported, the admins get an email through Resend that says only that a report was made; it holds no names or content. When you invite someone, or someone asks for an invitation from your share link, we email the address through Resend: it says who invited them (your name), has a login link and describes the app. We send it once per invite.
             </p>
           </section>
         </CardContent>
