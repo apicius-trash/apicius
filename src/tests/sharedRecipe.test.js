@@ -2,7 +2,7 @@
 // Share links (docs/adr/0020, decided 12 Dec 2026): what the public page may show, and when a link works.
 import { describe, it, expect } from 'vitest'
 import {
-  LINK_DAYS, LINK_DAILY_LIMIT, JOIN_REPLY, isLinkToken, linkUrl, linkState, daysLeft, publicRecipeView,
+  LINK_DAYS, LINK_DAILY_LIMIT, JOIN_REPLY, isLinkToken, linkUrl, linkState, daysLeft, publicRecipeView, publicSwapOptions,
 } from '../../supabase/functions/_shared/sharedRecipe.ts'
 
 const token = 'a'.repeat(64)
@@ -132,8 +132,8 @@ describe('publicRecipeView', () => {
       expect(text).not.toContain(secret)
     }
     expect(Object.keys(v).sort()).toEqual([
-      'cook_time_minutes', 'cover_url', 'cuisine', 'difficulty', 'ingredients', 'name', 'nutrition',
-      'prep_time_minutes', 'servings', 'source_name', 'steps', 'tags',
+      'cook_time_minutes', 'cover_url', 'cuisine', 'diet', 'difficulty', 'ingredients', 'name', 'nutrition',
+      'prep_time_minutes', 'protein_source', 'servings', 'source_name', 'steps', 'swaps', 'tags',
     ])
   })
   it('copes with a bare recipe', () => {
@@ -150,5 +150,103 @@ describe('publicRecipeView', () => {
     const v = publicRecipeView({ name: 'X', steps: ['ok', 5, null, { a: 1 }], tags: ['a', 7] }, [], null)
     expect(v.steps).toEqual(['ok'])
     expect(v.tags).toEqual(['a'])
+  })
+})
+
+const swapRow = (over = {}) => ({
+  id: 's1', recipe_id: 'r1', created_by: 'u9', created_at: '2026-12-01T10:00:00Z', direction: 'to_vegetarian', batch: 1, position: 1,
+  title: 'Halloumi', summary: 'Fried halloumi instead of chicken.',
+  changes: [
+    { kind: 'portion', replaces: ['Chicken thighs'], add: { name: 'Halloumi', canonical_name: 'halloumi', quantity: 400, unit: 'g', preparation: 'sliced', weight_g: 400, secret: 'x' }, extra: 'x' },
+    { kind: 'shared', replaces: ['Chicken stock'], add: { name: 'Vegetable stock', canonical_name: 'vegetable stock', quantity: 500, unit: 'mL', preparation: null } },
+  ],
+  steps_all: ['Fry the halloumi.'], steps_half: ['Fry the halloumi in a second pan.'],
+  ...over,
+})
+
+describe('publicSwapOptions (ADR 0029: saved swap options on a link page)', () => {
+  it('keeps the direction, title, summary, changes and steps, and nothing else', () => {
+    const [o] = publicSwapOptions([swapRow()])
+    expect(Object.keys(o).sort()).toEqual(['changes', 'direction', 'steps_all', 'steps_half', 'summary', 'title'])
+    expect(o.direction).toBe('to_vegetarian')
+    expect(o.title).toBe('Halloumi')
+    expect(o.steps_all).toEqual(['Fry the halloumi.'])
+    expect(o.steps_half).toEqual(['Fry the halloumi in a second pan.'])
+  })
+  it('keeps only the known fields of each change and of the ingredient it adds', () => {
+    const [o] = publicSwapOptions([swapRow()])
+    expect(o.changes[0]).toEqual({
+      kind: 'portion', replaces: ['Chicken thighs'],
+      add: { name: 'Halloumi', canonical_name: 'halloumi', quantity: 400, unit: 'g', preparation: 'sliced', weight_g: 400 },
+    })
+    expect(o.changes[1].add).toEqual({ name: 'Vegetable stock', canonical_name: 'vegetable stock', quantity: 500, unit: 'mL', preparation: null, weight_g: null })
+  })
+  it('keeps add_strict of a pair change', () => {
+    const change = { kind: 'portion', replaces: ['Chicken thighs'], add: { name: 'Halloumi', quantity: 1 }, add_strict: { name: 'Tofu', quantity: 2 } }
+    const [o] = publicSwapOptions([swapRow({ direction: 'mixed_vegetarian_vegan', changes: [change] })])
+    expect(o.changes[0].add_strict.name).toBe('Tofu')
+    expect(o.changes[0].add.name).toBe('Halloumi')
+  })
+  it('never contains ids, batches, positions or the person who asked', () => {
+    const text = JSON.stringify(publicSwapOptions([swapRow()]))
+    for (const secret of ['s1', 'r1', 'u9', 'created', 'batch', 'position', '"x"']) expect(text).not.toContain(secret)
+  })
+  it('lists options in the order they were suggested: batch, then position', () => {
+    const rows = [
+      swapRow({ title: 'C', batch: 2, position: 1 }), swapRow({ title: 'B', batch: 1, position: 2 }), swapRow({ title: 'A', batch: 1, position: 1 }),
+    ]
+    expect(publicSwapOptions(rows).map(o => o.title)).toEqual(['A', 'B', 'C'])
+  })
+  it('drops a row with an unknown direction, no title, or no changes, and does not repair it', () => {
+    const rows = [
+      swapRow({ direction: 'to_cheese' }), swapRow({ title: '' }), swapRow({ title: 5 }), swapRow({ changes: [] }), swapRow({ changes: 'x' }), swapRow({ title: 'Good' }),
+    ]
+    expect(publicSwapOptions(rows).map(o => o.title)).toEqual(['Good'])
+  })
+  it('drops a change that is not portion or shared, or adds nothing usable, but keeps the rest of the option', () => {
+    const o = publicSwapOptions([swapRow({ changes: [
+      { kind: 'other', replaces: ['x'], add: { name: 'y' } },
+      { kind: 'portion', replaces: ['Chicken'], add: { name: '' } },
+      { kind: 'portion', replaces: ['Beef', 5], add: { name: 'Tofu' } },
+    ] })])
+    expect(o).toHaveLength(1)
+    expect(o[0].changes).toEqual([
+      { kind: 'portion', replaces: ['Chicken'], add: null },
+      { kind: 'portion', replaces: ['Beef'], add: { name: 'Tofu', canonical_name: null, quantity: null, unit: null, preparation: null, weight_g: null } },
+    ])
+  })
+  it('keeps only text in steps and replaces a missing summary by null', () => {
+    const [o] = publicSwapOptions([swapRow({ summary: undefined, steps_all: ['ok', 3, null], steps_half: null })])
+    expect(o.summary).toBeNull()
+    expect(o.steps_all).toEqual(['ok'])
+    expect(o.steps_half).toEqual([])
+  })
+  it('shows at most 12 options per family', () => {
+    const rows = Array.from({ length: 15 }, (_, i) => swapRow({ title: `V${i}`, batch: 1 + Math.floor(i / 5), position: 1 + (i % 5) }))
+      .concat([swapRow({ direction: 'to_vegan', title: 'Vegan one' })])
+    const out = publicSwapOptions(rows)
+    expect(out.filter(o => o.direction === 'to_vegetarian')).toHaveLength(12)
+    expect(out.filter(o => o.direction === 'to_vegan')).toHaveLength(1)
+  })
+  it('copes with nothing', () => {
+    expect(publicSwapOptions(null)).toEqual([])
+    expect(publicSwapOptions(undefined)).toEqual([])
+    expect(publicSwapOptions([null, 5, 'x'])).toEqual([])
+  })
+})
+
+describe('publicRecipeView with swap options', () => {
+  it('adds the diet, the protein and the cleaned options', () => {
+    const v = publicRecipeView({ name: 'Stew', protein_source: 'Beef', diet: 'meat' }, [], null, [swapRow()])
+    expect(v.diet).toBe('meat')
+    expect(v.protein_source).toBe('Beef')
+    expect(v.swaps).toHaveLength(1)
+    expect(v.swaps[0].title).toBe('Halloumi')
+  })
+  it('an unknown diet is null and no rows means no options', () => {
+    const v = publicRecipeView({ name: 'X', diet: 'pescatarian' }, [], null)
+    expect(v.diet).toBeNull()
+    expect(v.protein_source).toBeNull()
+    expect(v.swaps).toEqual([])
   })
 })
