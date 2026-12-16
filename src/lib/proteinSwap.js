@@ -99,6 +99,28 @@ export function swapMenuFor(recipe) {
   return { diet, everyone, half }
 }
 
+/** The families of options this recipe still has no saved option for (docs/adr/0029); [] when its diet is unknown. */
+export function missingSwapFamilies(recipe, rows) {
+  const diet = recipeDiet(recipe)
+  const have = new Set((rows ?? []).map((r) => r?.direction))
+  return swapFamiliesFor(diet).filter((family) => !have.has(family))
+}
+
+/**
+ * The menu a link page shows (docs/adr/0029): swapMenuFor without the choices that have no saved option.
+ * The original stays. Null when the diet is unknown or no saved option fits this recipe.
+ */
+export function offeredSwapMenu(recipe, rows) {
+  const menu = swapMenuFor(recipe)
+  if (!menu) return null
+  const have = new Set((rows ?? []).map((r) => r?.direction))
+  const offered = (item) => item.original || have.has(item.family)
+  const everyone = menu.everyone.filter(offered)
+  const half = menu.half.filter(offered)
+  if (everyone.length <= 1 && half.length === 0) return null
+  return { diet: menu.diet, everyone, half }
+}
+
 /** Which menu item a saved pick (its option's direction and mode) is, or null when it cannot be placed. */
 export function choiceIdFor(diet, direction, mode) {
   if (mode !== 'all' && mode !== 'half') return 'original'

@@ -50,12 +50,84 @@ function orNull<T>(value: T | undefined): T | null {
   return value === undefined ? null : value
 }
 
+// Saved swap options (docs/adr/0029): the same whitelist idea for what Gemini suggested. Only the fields the
+// page needs to apply a swap; no ids, batches, positions or the person who asked. Malformed rows are dropped.
+export const PUBLIC_SWAP_FAMILIES = [
+  'to_vegetarian', 'to_meat', 'to_vegan', 'mixed_vegetarian_vegan', 'mixed_meat_vegan', 'mixed_meat_vegetarian',
+] as const
+export const MAX_PUBLIC_SWAPS_PER_FAMILY = 12
+const PUBLIC_DIETS = ['meat', 'vegetarian', 'vegan']
+
+function text(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed ? trimmed.slice(0, max) : null
+}
+
+function amount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function publicAdd(value: any) {
+  if (!value || typeof value !== 'object') return null
+  const name = text(value.name, 120)
+  if (!name) return null
+  return {
+    name,
+    canonical_name: text(value.canonical_name, 120),
+    quantity: amount(value.quantity),
+    unit: text(value.unit, 20),
+    preparation: text(value.preparation, 120),
+    weight_g: amount(value.weight_g),
+  }
+}
+
+function publicChange(value: any) {
+  if (!value || typeof value !== 'object' || (value.kind !== 'portion' && value.kind !== 'shared')) return null
+  const replaces = (Array.isArray(value.replaces) ? value.replaces : [])
+    .map((r: unknown) => text(r, 120)).filter((r: string | null): r is string => r !== null)
+  const add = publicAdd(value.add)
+  const strict = publicAdd(value.add_strict)
+  if (replaces.length === 0 && !add && !strict) return null
+  return { kind: value.kind, replaces, add, ...(strict ? { add_strict: strict } : {}) }
+}
+
+export function publicSwapOptions(rows: unknown): Record<string, any>[] {
+  if (!Array.isArray(rows)) return []
+  const sorted = rows
+    .filter((row: any) => row && typeof row === 'object')
+    .map((row: any, index: number) => ({ row, index }))
+    .sort((a, b) => (Number(a.row.batch) || 0) - (Number(b.row.batch) || 0)
+      || (Number(a.row.position) || 0) - (Number(b.row.position) || 0) || a.index - b.index)
+  const perFamily: Record<string, number> = {}
+  const out: Record<string, any>[] = []
+  for (const { row } of sorted) {
+    if (!(PUBLIC_SWAP_FAMILIES as readonly string[]).includes(row.direction)) continue
+    const title = text(row.title, 80)
+    if (!title || !Array.isArray(row.changes)) continue
+    const changes = row.changes.map(publicChange).filter((c: unknown) => c !== null)
+    if (changes.length === 0) continue
+    if ((perFamily[row.direction] ?? 0) >= MAX_PUBLIC_SWAPS_PER_FAMILY) continue
+    perFamily[row.direction] = (perFamily[row.direction] ?? 0) + 1
+    out.push({
+      direction: row.direction,
+      title,
+      summary: text(row.summary, 300),
+      changes,
+      steps_all: texts(row.steps_all),
+      steps_half: texts(row.steps_half),
+    })
+  }
+  return out
+}
+
 // The only thing the public page ever receives. A whitelist: new recipe columns stay private
 // until they are added here on purpose. No ids, files, uploader or any other person.
 export function publicRecipeView(
   recipe: Record<string, any>,
   ingredients: Record<string, any>[] | null | undefined,
   coverUrl: string | null | undefined,
+  swaps?: unknown,
 ) {
   const ordered = (ingredients ?? [])
     .map((row, index) => ({ row, index }))
@@ -85,10 +157,13 @@ export function publicRecipeView(
     servings: orNull(recipe.servings),
     difficulty: orNull(recipe.difficulty),
     cuisine: orNull(recipe.cuisine),
+    protein_source: orNull(recipe.protein_source),
+    diet: PUBLIC_DIETS.includes(recipe.diet) ? recipe.diet : null,
     tags: texts(recipe.tags),
     steps: texts(recipe.steps),
     ingredients: ordered,
     nutrition,
+    swaps: publicSwapOptions(swaps),
   }
 }
 

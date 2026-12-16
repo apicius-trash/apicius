@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon,
   recipeDiet, swapFamiliesFor, swapChoicesFor, sharedApplies,
-  swapMenuFor, choiceIdFor, choiceKeepsOption, swapLabel,
+  swapMenuFor, choiceIdFor, choiceKeepsOption, swapLabel, missingSwapFamilies, offeredSwapMenu,
 } from '@/lib/proteinSwap'
 
 // A recipe's ingredients as the app loads them (amounts for the recipe's own servings).
@@ -519,5 +519,61 @@ describe('swapThinkingIcon with a vegan diet', () => {
   })
   it('keeps the old answers when no diet is given', () => {
     expect(swapThinkingIcon('to_vegetarian', 'half')).toEqual({ from: 'drumstick', to: 'both' })
+  })
+})
+
+describe('missingSwapFamilies (which kinds of swap a recipe still has no saved option for)', () => {
+  it('a meat recipe needs to_vegetarian, to_vegan and mixed_vegetarian_vegan', () => {
+    expect(missingSwapFamilies({ protein_source: 'Chicken' }, [])).toEqual(['to_vegetarian', 'to_vegan', 'mixed_vegetarian_vegan'])
+  })
+  it('leaves out the families that have at least one saved option', () => {
+    const rows = [{ direction: 'to_vegetarian' }, { direction: 'to_vegetarian' }, { direction: 'mixed_vegetarian_vegan' }]
+    expect(missingSwapFamilies({ protein_source: 'Chicken' }, rows)).toEqual(['to_vegan'])
+  })
+  it('is empty when everything is there, or when the diet is unknown', () => {
+    const rows = [{ direction: 'to_vegetarian' }, { direction: 'to_vegan' }, { direction: 'mixed_vegetarian_vegan' }]
+    expect(missingSwapFamilies({ protein_source: 'Chicken' }, rows)).toEqual([])
+    expect(missingSwapFamilies({}, [])).toEqual([])
+  })
+  it('works for a vegan recipe and ignores options of families it does not use', () => {
+    expect(missingSwapFamilies({ protein_source: 'Vegetarian', diet: 'vegan' }, [{ direction: 'to_vegetarian' }])).toEqual(['to_meat', 'mixed_meat_vegetarian'])
+  })
+  it('copes with no rows', () => {
+    expect(missingSwapFamilies({ protein_source: 'Beef' }, null)).toHaveLength(3)
+  })
+})
+
+describe('offeredSwapMenu (the menu a link page shows: only choices that have a saved option)', () => {
+  const recipeRow = { protein_source: 'Chicken' }
+  const ids = (list) => list.map(c => c.id)
+
+  it('no saved options, no menu', () => {
+    expect(offeredSwapMenu(recipeRow, [])).toBeNull()
+    expect(offeredSwapMenu(recipeRow, null)).toBeNull()
+  })
+  it('no menu when the recipe\'s diet is unknown', () => {
+    expect(offeredSwapMenu({}, [{ direction: 'to_vegetarian' }])).toBeNull()
+  })
+  it('keeps the original, the diets that have options and the pairs that use those options', () => {
+    const menu = offeredSwapMenu(recipeRow, [{ direction: 'to_vegetarian' }])
+    expect(menu.diet).toBe('meat')
+    expect(ids(menu.everyone)).toEqual(['original', 'all_vegetarian'])
+    expect(ids(menu.half)).toEqual(['half_meat_vegetarian'])
+  })
+  it('offers every choice when every family has an option', () => {
+    const rows = [{ direction: 'to_vegetarian' }, { direction: 'to_vegan' }, { direction: 'mixed_vegetarian_vegan' }]
+    const menu = offeredSwapMenu(recipeRow, rows)
+    expect(ids(menu.everyone)).toEqual(['original', 'all_vegetarian', 'all_vegan'])
+    expect(ids(menu.half)).toEqual(['half_meat_vegetarian', 'half_meat_vegan', 'half_vegetarian_vegan'])
+  })
+  it('a mixed option alone offers only its pair', () => {
+    const menu = offeredSwapMenu(recipeRow, [{ direction: 'mixed_vegetarian_vegan' }])
+    expect(ids(menu.everyone)).toEqual(['original'])
+    expect(ids(menu.half)).toEqual(['half_vegetarian_vegan'])
+  })
+  it('a vegan recipe: the original is the vegan choice', () => {
+    const menu = offeredSwapMenu({ protein_source: 'Vegetarian', diet: 'vegan' }, [{ direction: 'to_meat' }])
+    expect(ids(menu.everyone)).toEqual(['all_meat', 'original'])
+    expect(ids(menu.half)).toEqual(['half_meat_vegan'])
   })
 })
