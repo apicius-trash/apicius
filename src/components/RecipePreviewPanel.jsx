@@ -84,7 +84,9 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
   const [showWeights, setShowWeights] = useWeights()
   const { ingredients: originalIngredients, loading } = useRecipeIngredients(recipe.id)
   const originalSteps = recipe.steps ?? []
-  const { stepImageUrls } = useRecipeStepImages(recipe.files_recipe_id ?? recipe.id, originalSteps.length, { allowGaps: Boolean(recipe.source_url) })
+  const { stepImageUrls } = useRecipeStepImages(recipe.files_recipe_id ?? recipe.id, originalSteps.length, {
+    allowGaps: Boolean(recipe.source_url || recipe.edited_at), photoIds: recipe.step_photo_ids ?? undefined, isCopy: Boolean(recipe.is_copy),
+  })
   const swapped = useMemo(
     () => applySwap({ ingredients: originalIngredients, steps: originalSteps, swap: swap?.row ?? null, mode: swap?.mode, diet: recipeDiet(recipe) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
