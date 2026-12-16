@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Deciders: Chris (David reviews the PR)
+- Extended by: ADR 0027 (vegan swaps: three diets, for everyone or any two half and half). The modes and limits below are the original design; 0027 widens the directions to six families, adds `recipes.diet`, and raises the daily limit to 60 options per user.
 
 ## Context
 
