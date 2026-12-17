@@ -9,7 +9,7 @@ The app uses three platforms, each with a different job:
 | Platform | Job | What lives here |
 |---|---|---|
 | **GitHub** | Source control and CI/CD | The code, git history, pull requests, and GitHub Actions workflows that trigger deploys |
-| **Vercel** | Frontend hosting | The compiled app that users visit. Every PR gets a preview URL. Merging to `main` updates the live site. |
+| **Vercel** | Frontend hosting | The compiled app that users visit. Every PR gets a preview URL. Merging to `main` updates the live site. It also runs the few functions in `api/` that give recipe and menu links their chat preview (ADR 0032): they read only the public Edge Functions and hold no secrets. |
 | **Supabase (prod)** | Production backend | Real user accounts, real data. Connected only to production Vercel deploys. Region: West EU (Ireland). |
 | **Supabase (preview)** | Preview backend | Isolated environment for PR previews and local dev. No real data — safe to wipe. Region: West EU (Ireland). |
 
