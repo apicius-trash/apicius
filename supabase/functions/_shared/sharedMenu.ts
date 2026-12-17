@@ -1,7 +1,7 @@
 // Menu links (docs/adr/0031): what the public menu page may show, and when a menu link works.
 // Pure, no Deno or Supabase imports, so Vitest can run it. Recipes themselves go through publicRecipeView.
 import { COURSES } from './courses.ts'
-import { linkState, type LinkRow, type LinkState } from './sharedRecipe.ts'
+import { linkState, publicRecipeView, publicSwapEntries, type LinkRow, type LinkState } from './sharedRecipe.ts'
 
 /** Whether a menu link still works. A stopped or ended link is reported first; then a menu with nothing left to show. */
 export function menuLinkState(link: LinkRow | null | undefined, visibleRecipes: number, now: number): LinkState {
@@ -39,5 +39,51 @@ export function publicMenuView(menu: Record<string, any>, items: MenuItem[] | nu
         prep_time_minutes: minutes(item.recipe?.prep_time_minutes),
         cook_time_minutes: minutes(item.recipe?.cook_time_minutes),
       })),
+  }
+}
+
+// A swap per menu recipe and the cook request (docs/adr/0033). The visitor's page applies the swap itself (the same
+// code as the recipe page), so the answer only says which of the recipe's public options the menu chose.
+
+/** Cook requests carry every recipe's steps, so a menu answers for at most this many. */
+export const MAX_COOK_RECIPES = 30
+
+/** The menu's chosen swap as a place in the list of options a visitor receives, or null for the recipe as written. */
+export function chosenSwap(
+  choice: { swap_id?: unknown; swap_mode?: unknown } | null | undefined,
+  swapRows: unknown,
+): { index: number; mode: 'all' | 'half' } | null {
+  if (!choice || typeof choice.swap_id !== 'string' || !choice.swap_id) return null
+  const index = publicSwapEntries(swapRows).findIndex((entry) => entry.row.id === choice.swap_id)
+  if (index < 0) return null
+  return { index, mode: choice.swap_mode === 'half' ? 'half' : 'all' }
+}
+
+export interface MenuRecipeInput {
+  position: number
+  course: string | null | undefined
+  recipe: Record<string, any>
+  ingredients: Record<string, any>[] | null | undefined
+  swapRows: unknown
+  choice: { swap_id?: unknown; swap_mode?: unknown } | null | undefined
+  coverUrl?: string | null
+}
+
+/** One recipe of a menu for a visitor: its number on the menu, course, the public recipe and the chosen swap. */
+export function publicMenuRecipe(input: MenuRecipeInput) {
+  return {
+    n: input.position,
+    course: COURSES.includes(input.course as string) ? input.course : null,
+    recipe: publicRecipeView(input.recipe, input.ingredients, input.coverUrl ?? null, input.swapRows),
+    swap: chosenSwap(input.choice, input.swapRows),
+  }
+}
+
+/** The answer to a cook request: the menu's name and guests, then its recipes in menu order. */
+export function publicCookView(menu: Record<string, any>, recipes: ReturnType<typeof publicMenuRecipe>[] | null | undefined) {
+  const { name, guests } = publicMenuView(menu, [])
+  return {
+    menu: { name, guests },
+    recipes: [...(recipes ?? [])].sort((a, b) => a.n - b.n).slice(0, MAX_COOK_RECIPES),
   }
 }
