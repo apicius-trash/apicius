@@ -11,6 +11,8 @@ const Login = lazyPage(() => import('./pages/Login'))
 const Recipes = lazyPage(() => import('./pages/Recipes'))
 const Shopping = lazyPage(() => import('./pages/Shopping'))
 const Ordering = lazyPage(() => import('./pages/Ordering'))
+const Menus = lazyPage(() => import('./pages/Menus'))
+const MenuEdit = lazyPage(() => import('./pages/MenuEdit'))
 const Social = lazyPage(() => import('./pages/Social'))
 const FoodMap = lazyPage(() => import('./pages/FoodMap'))
 const PrivacyPolicy = lazyPage(() => import('./pages/PrivacyPolicy'))
@@ -43,6 +45,8 @@ export default function App() {
               <Route path="/recipes" element={<Recipes />} />
               <Route path="/shopping" element={<Shopping />} />
               <Route path="/ordering" element={<Ordering />} />
+              <Route path="/menus" element={<Menus />} />
+              <Route path="/menus/:id" element={<MenuEdit />} />
               <Route path="/social" element={<Social />} />
               <Route path="/social/map" element={<FoodMap />} />
               <Route path="/people/:id" element={<Profile />} />

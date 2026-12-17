@@ -95,6 +95,7 @@ export default function Recipes() {
               <button type="button" role="tab" aria-selected={tab === 'week'} className={segment(tab === 'week')} onClick={() => { setTab('week'); week.reload() }}>
                 This week&apos;s recipes{week.rows.length ? ` · ${week.rows.length}` : ''}
               </button>
+              <Link to="/menus" className={segment(false)} style={{ display: 'inline-flex', alignItems: 'center' }}>Menus</Link>
             </div>
             <div className={`max-w-[760px] ${tab === 'week' ? 'hidden' : ''}`}>
               <IngredientSearchBar
