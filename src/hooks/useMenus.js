@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { menuErrorMessage } from '@/lib/menuUi'
 import { menuItems } from '@/lib/menuSwaps'
+import { cookRecipe, swapNote } from '@/lib/cookPage'
 
 // Menus (docs/adr/0031). RLS lets household members read their menus; saving goes through save_menu()
 // and links through create_menu_link() / revoke_menu_link().
@@ -143,4 +144,52 @@ export function useMenuLink(menuId) {
   }, [menuId])
 
   return { link, loading, busy, create, revoke }
+}
+
+/**
+ * Everything the cook page of a menu needs (docs/adr/0033): the menu, and each recipe I can open in menu order with its
+ * swap applied. → { menu, recipes, loading, error }; a recipe I can no longer open is left out.
+ */
+export function useMenuCook(id) {
+  const [state, setState] = useState({ menu: null, recipes: [], loading: true, error: null })
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const fail = (error) => { if (!cancelled) setState({ menu: null, recipes: [], loading: false, error }) }
+      const { data: menu, error: e1 } = await supabase.from('menus').select('name, guests').eq('id', id).maybeSingle()
+      const { data: entries, error: e2 } = await supabase.from('menu_recipes')
+        .select('recipe_id, course, position, swap_id, swap_mode').eq('menu_id', id).order('position')
+      if (e1 || e2) return fail('Could not load this menu. Try again.')
+      if (!menu) return fail('This menu no longer exists.')
+      const ids = (entries ?? []).map(e => e.recipe_id)
+      const swapIds = (entries ?? []).map(e => e.swap_id).filter(Boolean)
+      const none = Promise.resolve({ data: [] })
+      const [recipes, ingredients, swaps] = await Promise.all([
+        ids.length ? supabase.from('recipes').select('*').in('id', ids) : none,
+        ids.length ? supabase.from('ingredients')
+          .select('recipe_id, name, canonical_name, quantity, unit, preparation, display_order, weight_g').in('recipe_id', ids) : none,
+        swapIds.length ? supabase.from('recipe_swaps').select('*').in('id', swapIds) : none,
+      ])
+      if (recipes.error || ingredients.error || swaps.error) return fail('Could not load this menu. Try again.')
+      const recipeById = new Map((recipes.data ?? []).map(r => [r.id, r]))
+      const swapById = new Map((swaps.data ?? []).map(s => [s.id, s]))
+      const cooked = (entries ?? []).flatMap(e => {
+        const recipe = recipeById.get(e.recipe_id)
+        if (!recipe || recipe.status !== 'ready') return []
+        const swap = e.swap_id ? swapById.get(e.swap_id) ?? null : null
+        const mode = swap ? e.swap_mode : null
+        const rows = (ingredients.data ?? []).filter(i => i.recipe_id === recipe.id)
+          .sort((a, b) => (a.display_order ?? 1e9) - (b.display_order ?? 1e9))
+        return [{
+          ...cookRecipe({ recipe: { ...recipe, course: e.course ?? recipe.course }, ingredients: rows, swap, mode }),
+          note: swapNote(swap, mode, recipe),
+        }]
+      })
+      if (!cancelled) setState({ menu, recipes: cooked, loading: false, error: null })
+    })()
+    return () => { cancelled = true }
+  }, [id])
+
+  return state
 }
