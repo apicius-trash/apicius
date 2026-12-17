@@ -172,6 +172,9 @@ export function publicRecipeView(
 // Per address: 60 link views a minute, 5 join requests an hour. Counted by public.hit_rate_limit.
 export const RATE_LIMITS = {
   view: { max: 60, seconds: 60 },
+  // The Vercel function that fills in a link's chat preview (docs/adr/0032) reads links for everyone who shares
+  // one, and all of its calls come from Vercel's addresses, so it gets a higher limit of its own.
+  preview: { max: 600, seconds: 60 },
   join: { max: 5, seconds: 3600 },
 } as const
 
@@ -185,6 +188,11 @@ export function clientAddress(headers: { get(name: string): string | null }): st
   const cf = headers.get('cf-connecting-ip')?.trim()
   const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
   return (cf || forwarded || 'unknown').slice(0, 64)
+}
+
+/** Which rate limit a read of a link counts against: 'preview' only when the caller says so (docs/adr/0032). */
+export function viewPurpose(value: unknown): 'view' | 'preview' {
+  return value === 'preview' ? 'preview' : 'view'
 }
 
 export function rateKey(purpose: keyof typeof RATE_LIMITS, address: string): string {
