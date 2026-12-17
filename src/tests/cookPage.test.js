@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  cookRecipe, cookSteps, swapNote, timelineFor, timelineRows, toggleTick, tickProgress, tickIds,
+  cookRecipe, cookSteps, swapNote, timelineFor, timelineRows, toggleTick, tickProgress, tickIds, publicCookRecipes,
 } from '@/lib/cookPage'
 
 // The cook page of a menu (docs/adr/0033): applying each recipe's swap, scaling steps, the timeline as rows, ticks.
@@ -165,5 +165,63 @@ describe('ticks', () => {
   })
   it('gives the same id for the same line however it is written', () => {
     expect(tickIds.prep({ name: 'Onion', preparation: 'Finely  diced' })).toBe(tickIds.prep({ name: 'onion', preparation: 'finely diced' }))
+  })
+})
+
+// The link page's cook request (docs/adr/0033, point 7): the public answer turned into the same recipes the app builds.
+describe('publicCookRecipes', () => {
+  const option = {
+    direction: 'to_vegetarian', title: 'Tofu', summary: null,
+    changes: [{ kind: 'portion', replaces: ['Chicken'], add: { name: 'Tofu', quantity: 400, unit: 'g', preparation: 'cubed' } }],
+    steps_all: ['Fry the tofu.'], steps_half: ['Fry the tofu in a second pan.'],
+  }
+  const publicRecipe = (name, extra = {}) => ({
+    name, servings: 4, diet: 'meat', prep_time_minutes: 20, cook_time_minutes: 40,
+    steps: ['Fry the chicken.'],
+    ingredients: [
+      { name: 'Chicken', quantity: 500, unit: 'g', preparation: null },
+      { name: 'Onion', quantity: 1, unit: null, preparation: 'diced' },
+    ],
+    swaps: [option], ...extra,
+  })
+  const entry = (n, name, extra = {}) => ({ n, course: 'Mains', recipe: publicRecipe(name), swap: null, ...extra })
+
+  it('gives the recipes in menu order, each with an id of its own', () => {
+    const list = publicCookRecipes([entry(2, 'Roast'), entry(1, 'Soup')])
+    expect(list.map((r) => [r.id, r.name])).toEqual([['n1', 'Soup'], ['n2', 'Roast']])
+  })
+  it('gives what the plan needs: course, servings, times, ingredients and steps', () => {
+    const [r] = publicCookRecipes([entry(1, 'Soup', { course: 'Starters' })])
+    expect(r).toMatchObject({ course: 'Starters', servings: 4, prep_time_minutes: 20, cook_time_minutes: 40, steps: ['Fry the chicken.'] })
+    expect(r.ingredients.map((i) => i.name)).toEqual(['Chicken', 'Onion'])
+    expect(r.note).toBeNull()
+  })
+  it('applies the swap the menu chose, for everyone', () => {
+    const [r] = publicCookRecipes([entry(1, 'Curry', { swap: { index: 0, mode: 'all' } })])
+    expect(r.ingredients.map((i) => i.name)).toEqual(['Tofu', 'Onion'])
+    expect(r.steps).toEqual(['Fry the tofu.'])
+    expect(r.note).toBe('All vegetarian – Tofu')
+  })
+  it('applies it half and half', () => {
+    const [r] = publicCookRecipes([entry(1, 'Curry', { swap: { index: 0, mode: 'half' } })])
+    expect(r.ingredients.map((i) => i.name)).toEqual(['Chicken', 'Tofu', 'Onion'])
+    expect(r.note).toBe('Meat + vegetarian – Tofu')
+  })
+  it('keeps the recipe as written when the chosen option is not in the list', () => {
+    const [r] = publicCookRecipes([entry(1, 'Curry', { swap: { index: 5, mode: 'all' } })])
+    expect(r.steps).toEqual(['Fry the chicken.'])
+    expect(r.note).toBeNull()
+  })
+  it('has no ingredients or steps rather than failing when they are missing', () => {
+    const [r] = publicCookRecipes([{ n: 1, course: null, recipe: { name: 'Bare' }, swap: null }])
+    expect(r.ingredients).toEqual([])
+    expect(r.steps).toEqual([])
+  })
+  it('is an empty list for no recipes, and does not change its input', () => {
+    expect(publicCookRecipes(undefined)).toEqual([])
+    const input = [entry(1, 'Curry', { swap: { index: 0, mode: 'half' } })]
+    const copy = JSON.parse(JSON.stringify(input))
+    publicCookRecipes(input)
+    expect(input).toEqual(copy)
   })
 })

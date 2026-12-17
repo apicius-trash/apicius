@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
-import { useSharedMenu } from '@/hooks/useSharedMenu'
+import { ChefHat, ChevronLeft } from 'lucide-react'
+import { useSharedMenu, useSharedMenuCook } from '@/hooks/useSharedMenu'
+import CookPlan from '@/components/CookPlan'
+import { segment } from '@/components/ScaleControls'
 import { RecipeView, PublicShell, PublicLoading, PublicUnavailable, PublicError } from '@/pages/SharedRecipe'
 import { checkGuests, groupMenuByCourse } from '@/lib/menus'
-import { sharedTimes } from '@/lib/shareLink'
+import { sharedTimes, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
-// The public page for a menu link (docs/adr/0031): /m/:token is the menu, /m/:token/:n is recipe number n on it.
+// The public page for a menu link (docs/adr/0031): /m/:token is the menu, /m/:token/:n is recipe number n on it,
+// /m/:token/cook is the plan for cooking all of it (docs/adr/0033).
 // Read-only, no login, no name of the sharer. The visitor can change "Serves N"; it is kept in the address (?guests=)
 // so it follows them into the recipes, and nothing is saved.
 export default function SharedMenu() {
   const { token, n } = useParams()
+  if (n === 'cook') return <MenuCookPage token={token} />
   const item = n === undefined ? null : /^\d{1,3}$/.test(n) ? Number(n) : -1
   return item === null ? <MenuPage token={token} /> : <MenuRecipePage token={token} item={item} />
 }
@@ -71,6 +75,10 @@ function MenuView({ token, menu, daysLeft }) {
         </span>
       </div>
 
+      <Link to={`/m/${token}/cook${query}`} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full border border-input bg-card px-5 text-sm font-semibold hover:bg-accent">
+        <ChefHat className="h-4 w-4" aria-hidden="true" /> Cook this menu
+      </Link>
+
       <div className="flex flex-col gap-6">
         {groups.map(group => (
           <section key={group.course} aria-label={group.course} className="flex flex-col gap-2">
@@ -125,6 +133,46 @@ function MenuRecipe({ token, menu, recipe, daysLeft }) {
         <ChevronLeft className="h-4 w-4" aria-hidden="true" /> {menu.name}
       </Link>
       <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} servings={guests} />
+    </div>
+  )
+}
+
+// /m/:token/cook: the plan for cooking the whole menu, with the menu's swaps applied. Units start from the browser
+// language and can be switched; the ticks and times stay in this browser.
+function MenuCookPage({ token }) {
+  const { state, menu, recipes, daysLeft } = useSharedMenuCook(token)
+  return (
+    <PublicShell label="Shared menu">
+      {state === 'loading' && <PublicLoading what="menu" />}
+      {(state === 'unavailable' || (state === 'ok' && recipes.length === 0)) && <PublicUnavailable />}
+      {state === 'error' && <PublicError what="menu" />}
+      {state === 'ok' && recipes.length > 0 && <MenuCook token={token} menu={menu} recipes={recipes} daysLeft={daysLeft} />}
+    </PublicShell>
+  )
+}
+
+function MenuCook({ token, menu, recipes, daysLeft }) {
+  const [params] = useSearchParams()
+  const asked = checkGuests(params.get('guests'))
+  const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))
+  const prefs = useMemo(() => unitPrefsFor(system), [system])
+  const back = (
+    <Link to={`/m/${token}${asked.ok ? `?guests=${asked.guests}` : ''}`} className="inline-flex items-center gap-1 self-start text-sm font-semibold text-primary-text underline underline-offset-2">
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" /> {menu.name}
+    </Link>
+  )
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {back}
+        <div className="flex items-center gap-1 rounded-full border border-input bg-card p-0.5" role="group" aria-label="Units">
+          <button type="button" aria-pressed={system === 'us'} className={segment(system === 'us')} onClick={() => setSystem('us')}>US · °F</button>
+          <button type="button" aria-pressed={system === 'metric'} className={segment(system === 'metric')} onClick={() => setSystem('metric')}>Metric · °C</button>
+        </div>
+      </div>
+      <CookPlan bare menuName={menu.name} guests={menu.guests ?? 4} startGuests={asked.ok ? asked.guests : null}
+        recipes={recipes} prefs={prefs} storageKey={`apicius-cook-link-${token.slice(0, 16)}`} />
+      <p className="text-xs text-muted-foreground">This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.</p>
     </div>
   )
 }
