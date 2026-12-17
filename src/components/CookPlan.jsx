@@ -12,12 +12,12 @@ import { formatTemperatureText } from '@/lib/units'
 // recipes: [{ id, name, course, servings, prep_time_minutes, cook_time_minutes, ingredients, steps, note }] in menu order,
 // swaps already applied. prefs: unit preferences ({ volume_unit, mass_unit, temperature_unit }).
 
-function useSaved(storageKey, initial) {
+function useSaved(storageKey, initial, override) {
   const [value, setValue] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      return saved && typeof saved === 'object' ? { ...initial, ...saved } : initial
-    } catch { return initial }
+      return saved && typeof saved === 'object' ? { ...initial, ...saved, ...override } : { ...initial, ...override }
+    } catch { return { ...initial, ...override } }
   })
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* private mode: nothing is kept */ }
@@ -59,8 +59,11 @@ function LineText({ line }) {
   )
 }
 
-export default function CookPlan({ menuName, guests, recipes, prefs, storageKey, top }) {
-  const [saved, setSaved] = useSaved(storageKey, { guests: String(guests), serve: '', courses: {}, ticked: [] })
+// `startGuests` (optional) starts the guest count there instead of where it was left, e.g. from the link's address.
+// `bare` leaves out the page padding when the plan sits inside another page (the link page's shell).
+export default function CookPlan({ menuName, guests, startGuests = null, recipes, prefs, storageKey, top, bare = false }) {
+  const [saved, setSaved] = useSaved(storageKey, { guests: String(guests), serve: '', courses: {}, ticked: [] },
+    startGuests ? { guests: String(startGuests) } : undefined)
   const check = checkGuests(saved.guests)
   const guestCount = check.ok ? check.guests : guests
   const plan = useMemo(() => prepPlan(recipes, guestCount, prefs), [recipes, guestCount, prefs])
@@ -71,7 +74,7 @@ export default function CookPlan({ menuName, guests, recipes, prefs, storageKey,
   const toggle = (id) => setSaved(s => ({ ...s, ticked: toggleTick(s.ticked, id) }))
 
   return (
-    <div className="mx-auto flex max-w-[900px] flex-col gap-6 px-4 py-8 lg:px-6 lg:py-12">
+    <div className={bare ? 'flex flex-col gap-6' : 'mx-auto flex max-w-[900px] flex-col gap-6 px-4 py-8 lg:px-6 lg:py-12'}>
       <div className="flex flex-col gap-2">
         {top}
         <h1 className="text-3xl font-bold leading-tight tracking-[-0.02em]">Cook {menuName}</h1>

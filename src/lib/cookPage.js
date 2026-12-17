@@ -97,3 +97,22 @@ export const tickIds = {
   measure: (line) => `measure:${normalizePrep(line.name)}`,
   step: (recipeId, index) => `step:${recipeId}:${index}`,
 }
+
+/**
+ * The link page's cook answer (the shared-menu function's `recipes`: [{ n, course, recipe, swap: { index, mode } | null }])
+ * as the same recipes the app builds, in menu order, each with the menu's chosen swap applied. The public recipe has no
+ * id, so each gets "n<position>". A chosen option that is not in the recipe's list leaves the recipe as written.
+ */
+export function publicCookRecipes(entries) {
+  return [...(entries ?? [])].sort((a, b) => a.n - b.n).map((entry) => {
+    const recipe = entry.recipe ?? {}
+    const option = entry.swap ? (recipe.swaps ?? [])[entry.swap.index] ?? null : null
+    const mode = option ? entry.swap.mode : null
+    const id = `n${entry.n}`
+    const ingredients = (recipe.ingredients ?? []).map((ingredient, i) => ({ ...ingredient, display_order: i + 1 }))
+    return {
+      ...cookRecipe({ recipe: { ...recipe, id, course: entry.course ?? null }, ingredients, swap: option, mode }),
+      note: swapNote(option, mode, recipe),
+    }
+  })
+}
