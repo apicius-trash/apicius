@@ -33,6 +33,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0027](0027-vegan-swaps.md) | Vegan swaps: meat, vegetarian and vegan, for everyone or any two half and half; the stricter diet decides shared ingredients such as stock | Proposed |
 | [0028](0028-recipe-step-editing.md) | Editing recipe steps: reword, add, remove and reorder, with step photos following their step; swap options are reset | Proposed |
 | [0029](0029-swap-options-on-share-links.md) | Protein and vegan swap options on a shared link: visitors switch between saved options, the sharer can create missing ones | Proposed |
+| [0032](0032-link-previews.md) | Recipe name and photo in the preview of a share link: a Vercel function fills in the page's preview tags and serves a small stable image | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 

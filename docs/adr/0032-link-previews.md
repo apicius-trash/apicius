@@ -1,0 +1,46 @@
+# 0032. Recipe name and photo in the preview of a share link
+
+- Status: Proposed (Chris decided 17 Dec 2026; David to review)
+- Date: 2026-12-17
+- Deciders: Chris
+- Related: ADR 0020 (share links), ADR 0029 (swap options on links), `vercel.json`, `supabase/functions/shared-recipe/index.ts`, `supabase/functions/_shared/sharedRecipe.ts`
+
+## Context
+
+When a share link (`/r/<token>`) is pasted into WhatsApp, iMessage or Slack, the chat app shows a preview card. Today the card shows the app icon and "Apicius: your recipe catalogue. Less planning. More tasting.", the same for every link. Chris wants the recipe's name and food photo there (17 Dec).
+
+The preview is built by the chat app (on the sender's phone or on its own servers) by fetching the page once and reading its `<meta property="og:…">` tags. That fetch does not run JavaScript. Apicius is a single-page app: `vercel.json` sends every address to the same `index.html` with one fixed set of tags, and the recipe only loads after the page's JavaScript runs. So no chat app can see the recipe.
+
+Three limits shape the fix:
+
+- The recipe may only be read through `shared-recipe` (ADR 0020), which needs no login and rate limits per address. The service role key must never reach Vercel (CLAUDE.md), so a Vercel function can only use that public function.
+- The cover in the public view is a one-hour signed link, which expires after a preview is cached.
+- WhatsApp shows a preview image only if it is small (about 300 KB or less; link imports and cookbook covers are often larger).
+- Supabase Edge Functions cannot return a web page to a browser (HTML is served as plain text), so the page itself has to come from Vercel.
+
+## Decision
+
+1. **The preview shows the recipe's name and its cover photo** (Chris, 17 Dec), plus a short line (servings and time, or "A recipe shared on Apicius"). Never the sharer's name, the PDF, other photos or comments, the same as the page itself. A link that is wrong, ended or stopped, and a recipe without a cover, get the normal Apicius card (the icon), so a preview never confirms whether a token exists.
+2. **A Vercel function serves `/r/<token>`.** `vercel.json` sends that path to the function, which fetches the public view from `shared-recipe` (forwarding the visitor's address so the existing 60 views a minute per address still counts people, not Vercel), takes the app's built `index.html` and fills in `og:title`, `og:description`, `og:image`, `og:url`, `og:site_name` and `twitter:card` for this recipe. The page then loads and works exactly as before, for people and for crawlers. Any failure falls back to the plain `index.html`.
+3. **The image has its own stable address**, `/r/<token>/image`, a second Vercel function. It asks `shared-recipe` for the cover, fetches it, shrinks it to a 1200 × 630 JPEG under 300 KB (`sharp`) and sends it with a one-day cache. The signed link therefore never appears in a page and cannot expire under a cached preview. Same token, same rules: it works only while the link works.
+4. **All text is escaped** and cut to length by tested pure code in `src/lib/linkPreview.js`; a recipe name can never break out of a tag. The function itself only reads, builds and sends.
+5. **No secrets and no database access** in Vercel: it reads `VITE_SUPABASE_URL` (a public value) and calls the public function. No new Supabase function, table or migration.
+6. **Headers stay:** `/r/*` keeps `no-store`, `noindex` and `no-referrer`; the image response gets the same `noindex`. The deploy workflows (frontend preview and production) must also run when `api/**` changes.
+7. **Privacy:** chat apps fetch the page and image when a link is shared; some do it on their own servers (Slack, Facebook), WhatsApp and iMessage mostly on the sender's device. What they see is what anyone with the link sees. The privacy page and the record of processing get one sentence each; the terms version does not change.
+8. **Built in steps**, each its own PR: (a) this ADR; (b) tested pure code (escaping, tag text, filling the page); (c) the two Vercel functions, the rewrite and the workflow paths; (d) privacy page, record of processing, README and docs.
+
+## Consequences
+
+- Opening a link page now calls `shared-recipe` twice (once for the tags, once from the browser); both count against the visitor's 60 a minute.
+- A preview is cached by the chat app, often for days. After a recipe is renamed or its cover changed, an already-sent preview stays as it was; a new share shows the new one.
+- Link previews of ended links show the plain card at once, but a chat app that cached an earlier preview keeps showing it. Revoking a link cannot recall it.
+- The repo gets its first Vercel functions and one new dependency (`sharp`). Chris runs `npm install sharp` when step (c) starts.
+- Previews cannot be tried from `localhost`; check them on the preview deployment (a preview URL pasted into WhatsApp, or a link preview checker).
+
+## Alternatives considered
+
+- **Server-side rendering the whole app:** far more than this needs.
+- **Only serve the tags to crawlers (by user agent):** more code and fragile (chat apps change their names); the same page for everyone is simpler and the function falls back safely.
+- **Supabase image transformations for the resize:** depends on a paid plan; `sharp` does not.
+- **Point `og:image` straight at the signed cover link:** expires after an hour and is not shrunk.
+- **A generic card with only the photo (no name):** Chris chose name and photo; the name is already visible to anyone with the link.
