@@ -17,7 +17,7 @@ Apicius is a web app for collecting your recipes, planning the week and building
 - **Edit** your own recipes (name, times, ingredients and steps; step photos move with their steps), or save a private copy of anyone else's.
 - **Shop together:** one shopping list per household, merged across recipes and grouped by aisle.
 - **Order automatically** (optional): link an Albert Heijn account, preview the week, and send the list to AH.
-- **Share** with friends and groups: recommend recipes, comment, and keep a map of food photos from your travels. A link to a recipe shows its saved swap options too, and you can add the missing ones from the Share panel. New people join by invitation: the app emails them a login link.
+- **Share** with friends and groups: recommend recipes, comment, and keep a map of food photos from your travels. A link to a recipe shows its saved swap options too, and you can add the missing ones from the Share panel. **Menus** (Recipes tab → Menus) are named lists of recipes with a course each and a guest count: your household edits them, one button adds the whole menu to the shopping list scaled to the guests, and a link shows the menu and each recipe, scaled, to people outside the app. New people join by invitation: the app emails them a login link.
 - **Moderate:** anyone can report a recipe, food photo, photo of a cooked result or public comment; reported items are hidden until an admin keeps or removes them, admins are emailed, and an admin can suspend the person who added removed content. Admins work from the Review uploads page (`/admin/review`).
 
 ---
@@ -49,7 +49,7 @@ src/
 
 supabase/
 ├── migrations/      # schema changes, deployed by CI. Never run them by hand
-├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-*, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, backfill-ingredient-weights, backfill-recipe-diet, shared-recipe and invite-from-link (public, no login), …)
+├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-*, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, backfill-ingredient-weights, backfill-recipe-diet, shared-recipe, shared-menu and invite-from-link (public, no login), …)
 │   └── _shared/     # code shared between functions, incl. the retailer adapter and the email, moderation and suspension logic
 └── seed.sql         # seed template (no real emails)
 
