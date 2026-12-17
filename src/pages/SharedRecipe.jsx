@@ -30,6 +30,18 @@ export default function SharedRecipe() {
   const { token } = useParams()
   const { state, recipe, daysLeft } = useSharedRecipe(token)
 
+  return (
+    <PublicShell label="Shared by a friend">
+      {state === 'loading' && <PublicLoading what="recipe" />}
+      {state === 'unavailable' && <PublicUnavailable />}
+      {state === 'error' && <PublicError what="recipe" />}
+      {state === 'ok' && <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} />}
+    </PublicShell>
+  )
+}
+
+/** The frame of every public link page (recipe and menu): header, footer, and "do not index" for search engines. */
+export function PublicShell({ label, children }) {
   useEffect(() => {
     const meta = document.createElement('meta')
     meta.name = 'robots'
@@ -43,28 +55,9 @@ export default function SharedRecipe() {
       <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
         <header className="flex items-baseline justify-between gap-3">
           <span className="text-xl font-bold">Apicius</span>
-          <span className="text-sm text-muted-foreground">Shared by a friend</span>
+          <span className="text-sm text-muted-foreground">{label}</span>
         </header>
-
-        {state === 'loading' && (
-          <div className="flex justify-center py-16" role="status" aria-label="Loading recipe">
-            <Loader2 className="h-6 w-6 animate-spin" />
-          </div>
-        )}
-        {state === 'unavailable' && (
-          <div className="rounded-[18px] border border-border bg-card p-6">
-            <h1 className="text-xl font-bold">This link is no longer available</h1>
-            <p className="mt-2 text-sm text-muted-foreground">It may have ended or been stopped by the person who shared it. Ask them for a new one.</p>
-          </div>
-        )}
-        {state === 'error' && (
-          <div className="rounded-[18px] border border-border bg-card p-6">
-            <h1 className="text-xl font-bold">Couldn&apos;t load this recipe</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Wait a moment and reload the page.</p>
-          </div>
-        )}
-        {state === 'ok' && <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} />}
-
+        {children}
         <footer className="flex gap-4 text-xs text-muted-foreground">
           <Link to="/terms" className="underline">Terms</Link>
           <Link to="/privacy" className="underline">Privacy</Link>
@@ -74,7 +67,34 @@ export default function SharedRecipe() {
   )
 }
 
-function RecipeView({ recipe, daysLeft, token }) {
+export function PublicLoading({ what }) {
+  return (
+    <div className="flex justify-center py-16" role="status" aria-label={`Loading ${what}`}>
+      <Loader2 className="h-6 w-6 animate-spin" />
+    </div>
+  )
+}
+
+export function PublicUnavailable() {
+  return (
+    <div className="rounded-[18px] border border-border bg-card p-6">
+      <h1 className="text-xl font-bold">This link is no longer available</h1>
+      <p className="mt-2 text-sm text-muted-foreground">It may have ended or been stopped by the person who shared it. Ask them for a new one.</p>
+    </div>
+  )
+}
+
+export function PublicError({ what }) {
+  return (
+    <div className="rounded-[18px] border border-border bg-card p-6">
+      <h1 className="text-xl font-bold">Couldn&apos;t load this {what}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Wait a moment and reload the page.</p>
+    </div>
+  )
+}
+
+// `servings`: start scaled to this many (a menu's guest count); without it the recipe starts as written.
+export function RecipeView({ recipe, daysLeft, token, servings = null }) {
   const times = sharedTimes(recipe.prep_time_minutes, recipe.cook_time_minutes)
   const facts = [times, recipe.servings ? `Serves ${recipe.servings}` : '', recipe.difficulty, recipe.cuisine].filter(Boolean)
   const nutrition = NUTRITION.filter(([key]) => recipe.nutrition?.[key] != null)
@@ -95,7 +115,7 @@ function RecipeView({ recipe, daysLeft, token }) {
   )
   const ingredients = swapped.ingredients
   const steps = swapped.steps
-  const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, null))
+  const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, servings ? { servings } : null))
   const [stepColors, setStepColors] = useStepColors()
   const [showWeights, setShowWeights] = useWeights()
   const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))

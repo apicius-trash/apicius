@@ -21,6 +21,7 @@ const Settings = lazyPage(() => import('./pages/Settings'))
 const Review = lazyPage(() => import('./pages/Review'))
 const Profile = lazyPage(() => import('./pages/Profile'))
 const SharedRecipe = lazyPage(() => import('./pages/SharedRecipe'))
+const SharedMenu = lazyPage(() => import('./pages/SharedMenu'))
 
 export default function App() {
   useNewVersionNotice()
@@ -57,6 +58,8 @@ export default function App() {
             <Route path="/home" element={<Navigate to="/recipes" replace />} />
             {/* Public share link (docs/adr/0020): one recipe, no login. */}
             <Route path="/r/:token" element={<SharedRecipe />} />
+            <Route path="/m/:token" element={<SharedMenu />} />
+            <Route path="/m/:token/:n" element={<SharedMenu />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfUse />} />
           </Routes>

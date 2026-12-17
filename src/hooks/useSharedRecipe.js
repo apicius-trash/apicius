@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 // The public link page's data (docs/adr/0020): two Edge Functions that need no login.
 const FUNCTIONS = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`
 
-async function post(name, body) {
+export async function post(name, body) {
   const res = await fetch(`${FUNCTIONS}/${name}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON },
