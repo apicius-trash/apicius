@@ -170,7 +170,9 @@ export default function PrivacyPolicy() {
               When you make a share link to a recipe, we store the link&apos;s secret code, the recipe, who made it, and
               when it was made, ends or was stopped. A link works for 30 days. We delete it 30 days after it ends or you
               stop it, and with the recipe or your account. Anyone with the link sees the recipe without signing in: its
-              name, cover photo, times, servings, ingredients, steps and nutrition. They never see the original PDF,
+              name, cover photo, times, servings, ingredients, steps and nutrition, and the protein swap options saved for it
+              (vegetarian, vegan or half and half) that Gemini wrote about the recipe, which hold nothing about people. A
+              visitor switches between them in their own browser and nothing is stored. They never see the original PDF,
               other photos, comments or your name.
             </p>
             <p className="mt-2">

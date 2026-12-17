@@ -17,7 +17,7 @@ Apicius is a web app for collecting your recipes, planning the week and building
 - **Edit** your own recipes (name, times, ingredients and steps; step photos move with their steps), or save a private copy of anyone else's.
 - **Shop together:** one shopping list per household, merged across recipes and grouped by aisle.
 - **Order automatically** (optional): link an Albert Heijn account, preview the week, and send the list to AH.
-- **Share** with friends and groups: recommend recipes, comment, and keep a map of food photos from your travels. New people join by invitation: the app emails them a login link.
+- **Share** with friends and groups: recommend recipes, comment, and keep a map of food photos from your travels. A link to a recipe shows its saved swap options too, and you can add the missing ones from the Share panel. New people join by invitation: the app emails them a login link.
 - **Moderate:** anyone can report a recipe, food photo, photo of a cooked result or public comment; reported items are hidden until an admin keeps or removes them, admins are emailed, and an admin can suspend the person who added removed content. Admins work from the Review uploads page (`/admin/review`).
 
 ---

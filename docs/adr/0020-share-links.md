@@ -31,6 +31,7 @@ Sharing a recipe works only between members (ADR 0008). People want to send a re
 - Ended links are deleted 30 days after they end (nightly job), so the privacy policy can say how long they are kept.
 - Visitors' addresses are processed only to rate limit; nothing about visitors is stored beyond a typed email that becomes an invite.
 - No new processor.
+- 17 Dec 2026: ADR 0029 adds the recipe's saved protein swap options to the public view (the whitelist in point 8 grows by `diet` and those options). Nothing about people is added, so the terms version does not change.
 
 ## Alternatives considered
 
