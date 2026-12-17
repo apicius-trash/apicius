@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { missingSwapFamilies, recipeDiet, swapFamilyLabel } from '@/lib/proteinSwap'
 
 // Protein swaps (docs/adr/0010).
 
@@ -17,6 +18,15 @@ export function useSwapsById(swapIds) {
     return () => { cancelled = true }
   }, [key])
   return byId
+}
+
+/** A readable message for a failed suggest-swaps call. */
+async function suggestSwapsErrorMessage(fnError) {
+  let message = 'Could not get suggestions. Try again.'
+  if (fnError instanceof FunctionsHttpError) {
+    try { message = (await fnError.context.json())?.message || message } catch { /* keep default */ }
+  }
+  return message
 }
 
 /**
@@ -38,11 +48,7 @@ export function useRecipeSwapOptions(recipeId, direction) {
     const { data, error: fnError } = await supabase.functions.invoke('suggest-swaps', { body: { recipeId, direction, more } })
     setLoading(false)
     if (fnError) {
-      let message = 'Could not get suggestions. Try again.'
-      if (fnError instanceof FunctionsHttpError) {
-        try { message = (await fnError.context.json())?.message || message } catch { /* keep default */ }
-      }
-      setError(message)
+      setError(await suggestSwapsErrorMessage(fnError))
       return
     }
     setOptions(data?.swaps ?? [])
@@ -53,4 +59,43 @@ export function useRecipeSwapOptions(recipeId, direction) {
     load: () => fetchOptions(false),
     more: () => fetchOptions(true),
   }
+}
+
+/**
+ * For the Share panel (docs/adr/0029): which kinds of swap option this recipe still has none saved for, and
+ * fill() to create them, one kind after another through suggest-swaps (the same daily limit as the recipe page).
+ * It stops at the first problem and says what it was; kinds already done stay saved.
+ */
+export function useSwapFill(recipe) {
+  const [rows, setRows] = useState(null) // null = not loaded yet
+  const [progress, setProgress] = useState(null) // { index, total, family } while working
+  const [error, setError] = useState(null)
+  const diet = recipeDiet(recipe)
+
+  useEffect(() => {
+    let cancelled = false
+    setRows(null); setError(null)
+    supabase.from('recipe_swaps').select('direction').eq('recipe_id', recipe.id)
+      .then(({ data }) => { if (!cancelled) setRows(data ?? []) })
+    return () => { cancelled = true }
+  }, [recipe.id])
+
+  const missing = rows ? missingSwapFamilies(recipe, rows) : []
+
+  const fill = useCallback(async () => {
+    setError(null)
+    const todo = missingSwapFamilies(recipe, rows ?? [])
+    for (let index = 0; index < todo.length; index += 1) {
+      const family = todo[index]
+      setProgress({ index, total: todo.length, family })
+      const { data, error: fnError } = await supabase.functions.invoke('suggest-swaps', { body: { recipeId: recipe.id, direction: family, more: false } })
+      if (fnError) { setError(await suggestSwapsErrorMessage(fnError)); break }
+      const got = (data?.swaps ?? []).map((s) => ({ direction: s.direction ?? family }))
+      if (got.length === 0) { setError(`No options were found for ${swapFamilyLabel(family, diet).toLowerCase()}. Try again later.`); break }
+      setRows((prev) => [...(prev ?? []), ...got])
+    }
+    setProgress(null)
+  }, [recipe, rows, diet])
+
+  return { diet, missing, loaded: rows != null, progress, error, fill }
 }

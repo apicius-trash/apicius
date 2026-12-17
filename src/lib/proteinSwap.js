@@ -106,6 +106,25 @@ export function missingSwapFamilies(recipe, rows) {
   return swapFamiliesFor(diet).filter((family) => !have.has(family))
 }
 
+/** A family of options in words ("All vegetarian", "Vegetarian + vegan"), for the Share panel (docs/adr/0029). */
+export function swapFamilyLabel(family, diet) {
+  return swapLabel(family, String(family).startsWith('mixed_') ? 'half' : 'all', diet)
+}
+
+const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/** The kinds still missing as part of a sentence: "All vegetarian, all vegan and vegetarian + vegan". */
+export function missingSwapText(families, diet) {
+  const names = (families ?? []).map((f, i) => (i === 0 ? swapFamilyLabel(f, diet) : lowerFirst(swapFamilyLabel(f, diet))))
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/** What the "add options" button says while it works: index counts from 0. */
+export function swapFillProgressText(index, total, family, diet) {
+  return `Finding options ${index + 1} of ${total}: ${lowerFirst(swapFamilyLabel(family, diet))}…`
+}
+
 /**
  * The menu a link page shows (docs/adr/0029): swapMenuFor without the choices that have no saved option.
  * The original stays. Null when the diet is unknown or no saved option fits this recipe.

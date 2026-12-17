@@ -7,6 +7,8 @@ import { useSocial } from '@/hooks/useSocial'
 import { useGroups } from '@/hooks/useGroups'
 import { shareRecipe } from '@/hooks/useShares'
 import { useRecipeLink } from '@/hooks/useRecipeLink'
+import { useSwapFill } from '@/hooks/useRecipeSwaps'
+import { missingSwapText, swapFillProgressText } from '@/lib/proteinSwap'
 import { SHARE_NOTE_MAX, SHARE_RECIPIENTS_MAX, checkShareNote, shareRecipients } from '@/lib/social'
 import { shareLinkAddress, linkExpiryText } from '@/lib/shareLink'
 
@@ -123,14 +125,15 @@ export default function SharePanel({ recipe, onClose }) {
           </div>
         </>
       )}
-      <LinkSection recipeId={recipe.id} />
+      <LinkSection recipe={recipe} />
     </div>
   )
 }
 
 // A link for people who aren't in the app yet (docs/adr/0020): anyone with it sees this recipe, read-only,
 // for 30 days, and can ask for an invite from you. You can stop it at any time.
-function LinkSection({ recipeId }) {
+function LinkSection({ recipe }) {
+  const recipeId = recipe.id
   const { link, loading, busy, create, revoke } = useRecipeLink(recipeId)
   const address = link ? shareLinkAddress(window.location.origin, link.token) : ''
 
@@ -177,6 +180,7 @@ function LinkSection({ recipeId }) {
               {busy && <Loader2 className="h-4 w-4 animate-spin" />} Stop this link
             </Button>
           </div>
+          <SwapOptionsFill recipe={recipe} />
         </>
       ) : (
         <div>
@@ -185,6 +189,29 @@ function LinkSection({ recipeId }) {
           </Button>
         </div>
       )}
+    </div>
+  )
+}
+
+// Swap options on the link page (docs/adr/0029): visitors can only switch between options that are already saved,
+// so the sharer can create the missing ones here. They are written by Gemini and count toward the daily limit.
+function SwapOptionsFill({ recipe }) {
+  const { diet, missing, loaded, progress, error, fill } = useSwapFill(recipe)
+  if (!loaded || !diet || (missing.length === 0 && !error)) return null
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
+      <p className="text-[13px] text-muted-foreground">
+        People with the link can switch between this recipe&apos;s saved swap options (vegetarian, vegan, half and half).
+        Still missing: {missingSwapText(missing, diet)}.
+      </p>
+      <div>
+        <Button variant="outline" onClick={fill} disabled={progress != null} className="h-11 rounded-full px-5 font-semibold">
+          {progress != null && <Loader2 className="h-4 w-4 animate-spin" />}
+          {progress != null ? swapFillProgressText(progress.index, progress.total, progress.family, diet) : 'Add the missing swap options'}
+        </Button>
+      </div>
+      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      <p className="text-xs text-muted-foreground">Options are written by Gemini, take a little while and count toward your daily limit.</p>
     </div>
   )
 }

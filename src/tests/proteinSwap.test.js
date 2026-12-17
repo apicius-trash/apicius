@@ -3,6 +3,7 @@ import {
   SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon,
   recipeDiet, swapFamiliesFor, swapChoicesFor, sharedApplies,
   swapMenuFor, choiceIdFor, choiceKeepsOption, swapLabel, missingSwapFamilies, offeredSwapMenu, sharedSwapChoice,
+  swapFamilyLabel, missingSwapText, swapFillProgressText,
 } from '@/lib/proteinSwap'
 
 // A recipe's ingredients as the app loads them (amounts for the recipe's own servings).
@@ -607,5 +608,36 @@ describe('sharedSwapChoice (what a link page applies for a choice)', () => {
   })
   it('an id that is not in the menu is the original', () => {
     expect(sharedSwapChoice(menu, swaps, 'nope', null).mode).toBe('original')
+  })
+})
+
+describe('swapFamilyLabel (a family of options in words, for the Share panel)', () => {
+  it('names the three kinds for a meat recipe', () => {
+    expect(swapFamilyLabel('to_vegetarian', 'meat')).toBe('All vegetarian')
+    expect(swapFamilyLabel('to_vegan', 'meat')).toBe('All vegan')
+    expect(swapFamilyLabel('mixed_vegetarian_vegan', 'meat')).toBe('Vegetarian + vegan')
+  })
+  it('names the kinds for a vegetarian recipe', () => {
+    expect(swapFamilyLabel('to_meat', 'vegetarian')).toBe('All with meat')
+    expect(swapFamilyLabel('mixed_meat_vegan', 'vegetarian')).toBe('Meat + vegan')
+  })
+})
+
+describe('missingSwapText (the missing kinds as a sentence part)', () => {
+  it('is empty when nothing is missing', () => {
+    expect(missingSwapText([], 'meat')).toBe('')
+  })
+  it('names one, two or three kinds', () => {
+    expect(missingSwapText(['to_vegan'], 'meat')).toBe('All vegan')
+    expect(missingSwapText(['to_vegetarian', 'to_vegan'], 'meat')).toBe('All vegetarian and all vegan')
+    expect(missingSwapText(['to_vegetarian', 'to_vegan', 'mixed_vegetarian_vegan'], 'meat'))
+      .toBe('All vegetarian, all vegan and vegetarian + vegan')
+  })
+})
+
+describe('swapFillProgressText (what the button says while it works)', () => {
+  it('counts from 1 and names the kind', () => {
+    expect(swapFillProgressText(0, 3, 'to_vegetarian', 'meat')).toBe('Finding options 1 of 3: all vegetarian…')
+    expect(swapFillProgressText(2, 3, 'mixed_vegetarian_vegan', 'meat')).toBe('Finding options 3 of 3: vegetarian + vegan…')
   })
 })
