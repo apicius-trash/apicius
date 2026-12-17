@@ -7,11 +7,13 @@
 // show (held, removed, owner suspended), all answer the same 404 with { state: 'unavailable' }. The menu goes
 // through publicMenuView and each recipe through publicRecipeView (whitelists: no ids, files, household, uploader or
 // other people); covers are one-hour signed links. A visitor can only open the recipes on this menu, by position.
-// Each address may open 60 pages a minute (the same limit as recipe links). Logs hold no tokens, addresses or names.
+// Each address may open 60 pages a minute (the same limit as recipe links). The Vercel function behind chat previews
+// (ADR 0032) sends { token, purpose: 'preview' } and has its own limit (600 a minute), since Supabase sees all of its
+// calls from Vercel's addresses. Logs hold no tokens, addresses or names.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
-  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, daysLeft, publicRecipeView,
+  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, daysLeft, publicRecipeView, viewPurpose,
 } from '../_shared/sharedRecipe.ts'
 import { publicMenuView, menuLinkState } from '../_shared/sharedMenu.ts'
 import { visibleMenuEntries, coverUrls } from '../_shared/menuData.ts'
@@ -34,17 +36,18 @@ Deno.serve(async (req) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
 
+  let token: unknown
+  let item: unknown
+  let purpose: 'view' | 'preview' = 'view'
+  try { const body = await req.json(); token = body?.token; item = body?.item; purpose = viewPurpose(body?.purpose) } catch { /* no body: the token check below answers */ }
+
   const { data: allowed, error: limitError } = await admin.rpc('hit_rate_limit', {
-    p_key: rateKey('view', clientAddress(req.headers)),
-    p_max: RATE_LIMITS.view.max,
-    p_seconds: RATE_LIMITS.view.seconds,
+    p_key: rateKey(purpose, clientAddress(req.headers)),
+    p_max: RATE_LIMITS[purpose].max,
+    p_seconds: RATE_LIMITS[purpose].seconds,
   })
   if (limitError) { console.error('shared-menu rate limit failed', limitError.message); return json(502, { error: 'failed' }) }
   if (allowed === false) return json(429, { error: 'too_many' })
-
-  let token: unknown
-  let item: unknown
-  try { const body = await req.json(); token = body?.token; item = body?.item } catch { return unavailable() }
   if (!isLinkToken(token)) return unavailable()
 
   const { data: link, error: linkError } = await admin.from('menu_links')
