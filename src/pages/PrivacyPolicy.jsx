@@ -191,6 +191,25 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
+            <h2 className="font-semibold text-base mb-2">Menus</h2>
+            <p>
+              A menu is a named list of recipes with a course for each, a number of guests and an optional note. It
+              belongs to your household: everyone in it sees and edits it, and anyone in it can make or stop its link. We store the name
+              and note you type, the recipes, their courses and order, who made the menu and when it was changed. A menu
+              holds nothing else about you, and what you type in the name and note is visible to anyone with the link, so
+              keep it free of personal details. Adding a menu to the shopping list works like adding its recipes one by one.
+            </p>
+            <p className="mt-2">
+              A menu link works like a recipe share link (see Share links): a secret code, the menu, who made it and when it was made,
+              ends or was stopped; 30 days; deleted 30 days after it ends or is stopped, and with the menu or your account.
+              Anyone with it, without signing in, sees the menu&apos;s name, note, guest count and its recipes in the same way as a recipe
+              link, and can open each one. They never see your name, your household or the other recipes. Visitors, the request
+              counts and asking for an invitation from the page are handled as for recipe links; the invitation comes from the person who made
+              the link. Deleting a menu removes its link at once.
+            </p>
+          </section>
+
+          <section>
             <h2 className="font-semibold text-base mb-2">&quot;I cooked this&quot; (optional)</h2>
             <p>
               The <strong>I cooked this</strong> button on a recipe page lets you say right away that you cooked it. A tap
@@ -309,7 +328,7 @@ export default function PrivacyPolicy() {
               deletion, your account and all associated data will be removed within 30 days.
               An Albert Heijn login token is kept only until you unlink, and is deleted together
               with your household. The log of AH link events is kept for 12 months. Unused invites are deleted
-              once they expire (30 days) or are taken back. Share links are deleted 30 days after they end or are
+              once they expire (30 days) or are taken back. Share links and menu links are deleted 30 days after they end or are
               stopped; the request counts for share-link pages are deleted after a day. Food photos and photos of cooked results are kept until you delete them or your
               account (results photos also go with their recipe); a photo shared with a group becomes visible only to you if the group is deleted.
             </p>
