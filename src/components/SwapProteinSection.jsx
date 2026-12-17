@@ -13,7 +13,7 @@ const GROUPS = [{ id: 'everyone', label: 'Everyone' }, { id: 'half', label: 'Hal
 const groupOf = (id) => (id.startsWith('half_') ? 'half' : 'everyone')
 
 // What the half and half choice means, in words.
-function halfText(item, diet) {
+export function halfText(item, diet) {
   const [a, b] = item.diets
   if (item.family.startsWith('mixed_')) {
     return `Half the servings are ${a}, half ${b}. The ${diet} protein is replaced in both halves; stock and other shared bases follow the stricter diet for the whole dish.`

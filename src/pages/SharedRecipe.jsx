@@ -14,6 +14,8 @@ import StepText, { StepColorSwitch } from '@/components/StepText'
 import { useStepColors } from '@/hooks/useStepColors'
 import { useWeights } from '@/hooks/useWeights'
 import { WeightSwitch, WeightNote, hasWeights } from '@/components/IngredientWeights'
+import SharedSwapPicker from '@/components/SharedSwapPicker'
+import { applySwap, offeredSwapMenu, recipeDiet, sharedSwapChoice } from '@/lib/proteinSwap'
 import { sharedIngredientLine, sharedTimes, joinFailureMessage, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
 const NUTRITION = [
@@ -80,7 +82,19 @@ function RecipeView({ recipe, daysLeft, token }) {
 
   // The same scaling as inside the app (src/lib/scaling.js), done in the browser; nothing is saved.
   // Visitors have no saved unit preferences, so they pick US or metric here.
-  const ingredients = useMemo(() => recipe.ingredients.map((ingredient, i) => ({ ...ingredient, id: String(i) })), [recipe])
+  const originalIngredients = useMemo(() => recipe.ingredients.map((ingredient, i) => ({ ...ingredient, id: String(i), display_order: i + 1 })), [recipe])
+
+  // Saved swap options (docs/adr/0029): the visitor switches between them like in the app; nothing is saved or asked of Gemini.
+  const swaps = useMemo(() => (recipe.swaps ?? []).map((swap, i) => ({ ...swap, id: String(i) })), [recipe])
+  const swapMenu = useMemo(() => offeredSwapMenu(recipe, swaps), [recipe, swaps])
+  const [swapPick, setSwapPick] = useState({ itemId: 'original', swapId: null })
+  const swapChoice = swapMenu ? sharedSwapChoice(swapMenu, swaps, swapPick.itemId, swapPick.swapId) : null
+  const swapped = useMemo(
+    () => applySwap({ ingredients: originalIngredients, steps: recipe.steps, swap: swapChoice?.swap ?? null, mode: swapChoice?.mode, diet: recipeDiet(recipe) }),
+    [originalIngredients, recipe, swapChoice?.swap, swapChoice?.mode],
+  )
+  const ingredients = swapped.ingredients
+  const steps = swapped.steps
   const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, null))
   const [stepColors, setStepColors] = useStepColors()
   const [showWeights, setShowWeights] = useWeights()
@@ -112,6 +126,8 @@ function RecipeView({ recipe, daysLeft, token }) {
         />
       )}
 
+      {swapMenu && <SharedSwapPicker menu={swapMenu} swaps={swaps} value={swapPick} onChange={setSwapPick} />}
+
       {ingredients.length > 0 && (
         <section>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -133,14 +149,14 @@ function RecipeView({ recipe, daysLeft, token }) {
         </section>
       )}
 
-      {recipe.steps.length > 0 && (
+      {steps.length > 0 && (
         <section>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">Steps</h2>
             {ingredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
           </div>
           <ol className="list-decimal space-y-3 pl-5">
-            {recipe.steps.map((step, i) => (
+            {steps.map((step, i) => (
               <li key={i}>
                 <StepText
                   text={formatTemperatureText(scaleStepText(step, scaleFactor, prefs), prefs.temperature_unit)}

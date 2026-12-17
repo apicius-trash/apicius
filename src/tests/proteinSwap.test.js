@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   SWAP_MODES, swapModesFor, applySwap, swapIngredientsMap, swapThinkingIcon,
   recipeDiet, swapFamiliesFor, swapChoicesFor, sharedApplies,
-  swapMenuFor, choiceIdFor, choiceKeepsOption, swapLabel, missingSwapFamilies, offeredSwapMenu,
+  swapMenuFor, choiceIdFor, choiceKeepsOption, swapLabel, missingSwapFamilies, offeredSwapMenu, sharedSwapChoice,
 } from '@/lib/proteinSwap'
 
 // A recipe's ingredients as the app loads them (amounts for the recipe's own servings).
@@ -575,5 +575,37 @@ describe('offeredSwapMenu (the menu a link page shows: only choices that have a 
     const menu = offeredSwapMenu({ protein_source: 'Vegetarian', diet: 'vegan' }, [{ direction: 'to_meat' }])
     expect(ids(menu.everyone)).toEqual(['all_meat', 'original'])
     expect(ids(menu.half)).toEqual(['half_meat_vegan'])
+  })
+})
+
+describe('sharedSwapChoice (what a link page applies for a choice)', () => {
+  const swaps = [
+    { id: '0', direction: 'to_vegetarian', title: 'Halloumi' },
+    { id: '1', direction: 'to_vegetarian', title: 'Tofu' },
+    { id: '2', direction: 'mixed_vegetarian_vegan', title: 'Mix' },
+  ]
+  const menu = offeredSwapMenu({ protein_source: 'Chicken' }, swaps)
+
+  it('the original applies nothing', () => {
+    expect(sharedSwapChoice(menu, swaps, 'original', null)).toMatchObject({ mode: 'original', swap: null, options: [] })
+  })
+  it('a diet takes the first option of its family until one is picked', () => {
+    const c = sharedSwapChoice(menu, swaps, 'all_vegetarian', null)
+    expect(c.mode).toBe('all')
+    expect(c.options.map(o => o.id)).toEqual(['0', '1'])
+    expect(c.swap.title).toBe('Halloumi')
+  })
+  it('the picked option is used', () => {
+    expect(sharedSwapChoice(menu, swaps, 'all_vegetarian', '1').swap.title).toBe('Tofu')
+  })
+  it('a picked option of another family is ignored', () => {
+    expect(sharedSwapChoice(menu, swaps, 'all_vegetarian', '2').swap.title).toBe('Halloumi')
+  })
+  it('half and half applies in half mode; a pair of the other two diets uses its own family', () => {
+    expect(sharedSwapChoice(menu, swaps, 'half_meat_vegetarian', null)).toMatchObject({ mode: 'half' })
+    expect(sharedSwapChoice(menu, swaps, 'half_vegetarian_vegan', null).swap.title).toBe('Mix')
+  })
+  it('an id that is not in the menu is the original', () => {
+    expect(sharedSwapChoice(menu, swaps, 'nope', null).mode).toBe('original')
   })
 })

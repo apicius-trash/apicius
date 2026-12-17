@@ -121,6 +121,20 @@ export function offeredSwapMenu(recipe, rows) {
   return { diet: menu.diet, everyone, half }
 }
 
+/**
+ * What a link page shows for a choice (docs/adr/0029): the menu item, the saved options of its family, the option
+ * in use (the one picked, else the first) and the mode to apply it in. The original, or a choice without an option,
+ * applies nothing. `swaps` are the page's options with an `id` each.
+ */
+export function sharedSwapChoice(menu, swaps, itemId, swapId) {
+  const items = [...menu.everyone, ...menu.half]
+  const item = items.find((i) => i.id === itemId) ?? menu.everyone.find((i) => i.original)
+  if (item.original) return { item, options: [], swap: null, mode: 'original' }
+  const options = (swaps ?? []).filter((o) => o.direction === item.family)
+  const swap = options.find((o) => o.id === swapId) ?? options[0] ?? null
+  return { item, options, swap, mode: swap ? item.mode : 'original' }
+}
+
 /** Which menu item a saved pick (its option's direction and mode) is, or null when it cannot be placed. */
 export function choiceIdFor(diet, direction, mode) {
   if (mode !== 'all' && mode !== 'half') return 'original'
