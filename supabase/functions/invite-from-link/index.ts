@@ -1,7 +1,8 @@
-// Join form on a share link page (docs/adr/0020). No login: deployed with --no-verify-jwt.
+// Join form on a share link page (docs/adr/0020) or a menu link page (docs/adr/0031). No login: deployed with --no-verify-jwt.
 //
 // POST { token, email } → { message }
 //
+// The token is a recipe link's or a menu link's; the invite comes from whoever made that link.
 // The visitor types their email; this makes a normal invite from the person who shared the link
 // (public.create_invite_for: same rules and the same 5-a-day limit as inviting by hand) and emails it
 // (_shared/inviteEmail.ts). The answer is the same message whether the address was invited, already had
@@ -18,6 +19,8 @@ import { resendPayload } from '../_shared/reportEmail.ts'
 import {
   RATE_LIMITS, PUBLIC_HEADERS, JOIN_REPLY, clientAddress, rateKey, parseJoinBody, linkState,
 } from '../_shared/sharedRecipe.ts'
+import { menuLinkState } from '../_shared/sharedMenu.ts'
+import { visibleMenuEntries } from '../_shared/menuData.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -53,34 +56,45 @@ Deno.serve(async (req) => {
   const body = parseJoinBody(raw)
   if (!body) return json(400, { error: 'bad_request' })
 
+  // Who made the link, if it works: a recipe link or a menu link.
+  let inviter: string | null = null
   const { data: link } = await admin.from('recipe_links')
     .select('created_by, recipe_id, expires_at, revoked_at').eq('token', body.token).maybeSingle()
-  if (!link) return json(404, { state: 'unavailable' })
-  const { data: recipe } = await admin.from('recipes').select('status, uploaded_by').eq('id', link.recipe_id).maybeSingle()
-  let ownerSuspended = false
-  if (recipe) {
-    const { data: suspension } = await admin.from('suspensions').select('user_id').eq('user_id', recipe.uploaded_by).maybeSingle()
-    ownerSuspended = !!suspension
-  }
-  if (linkState(link, recipe ? { status: recipe.status, owner_suspended: ownerSuspended } : null, Date.now()) !== 'ok') {
-    return json(404, { state: 'unavailable' })
+  if (link) {
+    const { data: recipe } = await admin.from('recipes').select('status, uploaded_by').eq('id', link.recipe_id).maybeSingle()
+    let ownerSuspended = false
+    if (recipe) {
+      const { data: suspension } = await admin.from('suspensions').select('user_id').eq('user_id', recipe.uploaded_by).maybeSingle()
+      ownerSuspended = !!suspension
+    }
+    if (linkState(link, recipe ? { status: recipe.status, owner_suspended: ownerSuspended } : null, Date.now()) !== 'ok') {
+      return json(404, { state: 'unavailable' })
+    }
+    inviter = link.created_by
+  } else {
+    const { data: menuLink } = await admin.from('menu_links')
+      .select('created_by, menu_id, expires_at, revoked_at').eq('token', body.token).maybeSingle()
+    if (!menuLink) return json(404, { state: 'unavailable' })
+    const visible = await visibleMenuEntries(admin, menuLink.menu_id)
+    if (menuLinkState(menuLink, visible.length, Date.now()) !== 'ok') return json(404, { state: 'unavailable' })
+    inviter = menuLink.created_by
   }
 
-  const { data: outcome, error: inviteError } = await admin.rpc('create_invite_for', { p_inviter: link.created_by, p_email: body.email })
+  const { data: outcome, error: inviteError } = await admin.rpc('create_invite_for', { p_inviter: inviter, p_email: body.email })
   if (inviteError) { console.error('invite-from-link invite failed', inviteError.message); return json(502, { error: 'failed' }) }
 
   // Only a fresh or never-emailed invite sends an email.
   if ((outcome === 'created' || outcome === 'exists') && RESEND_API_KEY && FROM && APP_URL) {
     const { data: claimed, error: claimError } = await admin.from('invites')
       .update({ emailed_at: new Date().toISOString() })
-      .eq('invited_by', link.created_by).eq('email', body.email)
+      .eq('invited_by', inviter).eq('email', body.email)
       .is('emailed_at', null).is('accepted_at', null).is('revoked_at', null)
       .gt('expires_at', new Date().toISOString())
       .select('id')
     if (claimError) console.error('invite-from-link claim failed', claimError.message)
     if (claimed && claimed.length > 0) {
       try {
-        const { data: profile } = await admin.from('profiles').select('display_name').eq('id', link.created_by).maybeSingle()
+        const { data: profile } = await admin.from('profiles').select('display_name').eq('id', inviter).maybeSingle()
         const mail = buildInviteEmail(APP_URL, profile?.display_name)
         const res = await fetch('https://api.resend.com/emails/batch', {
           method: 'POST',
