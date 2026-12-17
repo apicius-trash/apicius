@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'src/**'
+      - 'api/**'
       - 'index.html'
       - 'vite.config.js'
       - 'package.json'

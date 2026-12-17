@@ -6,11 +6,12 @@
 // not ready (held, flagged, still being read) and a suspended owner all answer the same 404 with
 // { state: 'unavailable' }. The recipe goes through publicRecipeView (a whitelist: no ids, files, uploader
 // or other people) and the cover is a one-hour signed link. The recipe's saved swap options go with it (ADR 0029). Each address may open 60 links a minute.
+// The Vercel function behind chat previews (ADR 0032) sends { token, purpose: 'preview' } and has its own limit (600 a minute).
 // Logs hold no tokens, addresses or recipe names.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
-  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, linkState, daysLeft, publicRecipeView,
+  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, linkState, daysLeft, publicRecipeView, viewPurpose,
 } from '../_shared/sharedRecipe.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -31,16 +32,22 @@ Deno.serve(async (req) => {
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
 
+  let token: unknown
+  let purpose: 'view' | 'preview' = 'view'
+  try {
+    const body = await req.json()
+    token = body?.token
+    purpose = viewPurpose(body?.purpose)
+  } catch { return unavailable() }
+
   const { data: allowed, error: limitError } = await admin.rpc('hit_rate_limit', {
-    p_key: rateKey('view', clientAddress(req.headers)),
-    p_max: RATE_LIMITS.view.max,
-    p_seconds: RATE_LIMITS.view.seconds,
+    p_key: rateKey(purpose, clientAddress(req.headers)),
+    p_max: RATE_LIMITS[purpose].max,
+    p_seconds: RATE_LIMITS[purpose].seconds,
   })
   if (limitError) { console.error('shared-recipe rate limit failed', limitError.message); return json(502, { error: 'failed' }) }
   if (allowed === false) return json(429, { error: 'too_many' })
 
-  let token: unknown
-  try { token = (await req.json())?.token } catch { return unavailable() }
   if (!isLinkToken(token)) return unavailable()
 
   const { data: link, error: linkError } = await admin.from('recipe_links')

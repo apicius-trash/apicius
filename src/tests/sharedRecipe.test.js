@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   LINK_DAYS, LINK_DAILY_LIMIT, JOIN_REPLY, isLinkToken, linkUrl, linkState, daysLeft, publicRecipeView, publicSwapOptions,
+  RATE_LIMITS, viewPurpose,
 } from '../../supabase/functions/_shared/sharedRecipe.ts'
 
 const token = 'a'.repeat(64)
@@ -248,5 +249,18 @@ describe('publicRecipeView with swap options', () => {
     expect(v.diet).toBeNull()
     expect(v.protein_source).toBeNull()
     expect(v.swaps).toEqual([])
+  })
+})
+
+describe('viewPurpose (the Vercel preview function reads links for chat previews, docs/adr/0032)', () => {
+  it('is preview only when the caller says so', () => {
+    expect(viewPurpose('preview')).toBe('preview')
+  })
+  it('is an ordinary view for anything else', () => {
+    for (const value of [undefined, null, 'view', 'PREVIEW', 5, {}]) expect(viewPurpose(value)).toBe('view')
+  })
+  it('previews get their own, higher limit per address, because they all come from Vercel', () => {
+    expect(RATE_LIMITS.preview.max).toBeGreaterThan(RATE_LIMITS.view.max)
+    expect(RATE_LIMITS.preview.seconds).toBe(60)
   })
 })

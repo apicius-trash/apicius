@@ -1,5 +1,9 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/r/:token/image", "destination": "/api/r-image?token=:token" },
+    { "source": "/r/:token", "destination": "/api/r?token=:token" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
   "ignoreCommand": "exit 1",
   "headers": [
     {
