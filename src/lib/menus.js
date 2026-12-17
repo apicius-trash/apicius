@@ -1,5 +1,6 @@
 // Menus (docs/adr/0031): a named, ordered list of recipes with a course each, owned by the household.
-// Pure; tested in src/tests/menus.test.js. A menu's entries are { recipe_id, course, position } (positions 1, 2, 3…).
+// Pure; tested in src/tests/menus.test.js. A menu's entries are { recipe_id, course, position } (positions 1, 2, 3…), plus swap_id and swap_mode when a
+// recipe is set to a saved swap (src/lib/menuSwaps.js).
 import { COURSES } from '../../supabase/functions/_shared/courses.ts'
 
 export const MENU_LIMITS = { name: 80, note: 500, guestsMin: 1, guestsMax: 100, menus: 20, recipes: 30 }
@@ -78,7 +79,15 @@ export function setEntryCourse(entries, recipeId, course) {
   return { ok: true, entries: (entries ?? []).map((e) => (e.recipe_id === recipeId ? { ...e, course } : e)) }
 }
 
-/** What "Add to shopping list" puts in the household picks: every recipe in order, the guest count as servings. */
+/**
+ * What "Add to shopping list" puts in the household picks: every recipe in order, the guest count as servings, and
+ * the swap chosen for it on the menu (docs/adr/0033), so what you shop for is what you cook.
+ */
 export function menuPicks(entries, guests) {
-  return [...(entries ?? [])].sort(byPosition).map((e) => ({ recipe_id: e.recipe_id, servings: guests }))
+  return [...(entries ?? [])].sort(byPosition).map((e) => ({
+    recipe_id: e.recipe_id,
+    servings: guests,
+    swap_id: e.swap_id ?? null,
+    swap_mode: e.swap_id ? (e.swap_mode === 'half' ? 'half' : 'all') : null,
+  }))
 }
