@@ -1,9 +1,9 @@
-# 0032. Recipe name and photo in the preview of a share link
+# 0032. Name and photo in the preview of a share link (recipes and menus)
 
 - Status: Proposed (Chris decided 17 Dec 2026; David to review)
 - Date: 2026-12-17
 - Deciders: Chris
-- Related: ADR 0020 (share links), ADR 0029 (swap options on links), `vercel.json`, `supabase/functions/shared-recipe/index.ts`, `supabase/functions/_shared/sharedRecipe.ts`
+- Related: ADR 0020 (share links), ADR 0029 (swap options on links), ADR 0031 (menus; menu links, added 17 Dec), `vercel.json`, `supabase/functions/shared-recipe/index.ts`, `supabase/functions/_shared/sharedRecipe.ts`
 
 ## Context
 
@@ -28,6 +28,7 @@ Three limits shape the fix:
 6. **Headers stay:** `/r/*` keeps `no-store`, `noindex` and `no-referrer`; the image response gets the same `noindex`. The deploy workflows (frontend preview and production) must also run when `api/**` changes.
 7. **Privacy:** chat apps fetch the page and image when a link is shared; some do it on their own servers (Slack, Facebook), WhatsApp and iMessage mostly on the sender's device. What they see is what anyone with the link sees. The privacy page and the record of processing get one sentence each; the terms version does not change.
 8. **Built in steps**, each its own PR: (a) this ADR; (b) tested pure code (escaping, tag text, filling the page); (c) the two Vercel functions, the rewrite and the workflow paths; (d) privacy page, record of processing, README and docs.
+9. **Menu links get the same** (Chris, 17 Dec: "the menu name and some images of the courses"). `/m/<token>` (the menu page only; recipe pages at `/m/<token>/<n>` keep the plain card) is served by `api/m.js`, and `/m/<token>/image` by `api/m-image.js`. The title is the menu's name; the description is "N recipes · serves N" (the note is free text, so it is not used). The image is **one collage of up to 4 dish photos**: the first photo of each course in meal order, then the rest in menu order, laid out as 1 full, 2 side by side, 3 (one large, two small) or 4 in a grid, 1200 × 630, JPEG, under 300 KB. A menu with no photos at all, a wrong, ended or stopped token, get the plain card. The functions call `shared-menu` with `purpose: 'preview'` (the same separate limit of 600 a minute), take the cover links from the menu answer, fetch them only from our own storage, and never cache. The collage layout and tags are tested pure code (`src/lib/menuPreview.js`), reusing the escaping of `src/lib/linkPreview.js`; `/m/*` already has `no-store`, `noindex` and `no-referrer` headers. No new table, migration or secret. Built in the same steps: (a) this section; (b) tested pure code; (c) `shared-menu` preview purpose, the two functions, rewrites; (d) privacy page, record of processing, README for both kinds of preview.
 
 ## Consequences
 
