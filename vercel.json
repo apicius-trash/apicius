@@ -2,6 +2,8 @@
   "rewrites": [
     { "source": "/r/:token/image", "destination": "/api/r-image?token=:token" },
     { "source": "/r/:token", "destination": "/api/r?token=:token" },
+    { "source": "/m/:token/image", "destination": "/api/m-image?token=:token" },
+    { "source": "/m/:token", "destination": "/api/m?token=:token" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "ignoreCommand": "exit 1",
