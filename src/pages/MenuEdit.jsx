@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Copy, Link2, Loader2, Plus, ShoppingBasket, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChefHat, Copy, Link2, Loader2, Plus, ShoppingBasket, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { COURSES } from '../../supabase/functions/_shared/courses.ts'
@@ -175,6 +175,11 @@ function MenuForm({ id }) {
         <Button variant="outline" onClick={addToList} disabled={ordered.length === 0} className="h-11 rounded-full px-5 font-semibold">
           <ShoppingBasket className="h-4 w-4" /> Add to shopping list
         </Button>
+        {id && (
+          <Button asChild variant="outline" className="h-11 rounded-full px-5 font-semibold">
+            <Link to={`/menus/${id}/cook`}><ChefHat className="h-4 w-4" /> Cook this menu</Link>
+          </Button>
+        )}
         {id && (
           <Button variant="ghost" onClick={removeMenu} className="h-11 rounded-full px-5 text-destructive">
             <Trash2 className="h-4 w-4" /> Delete menu
