@@ -4,11 +4,12 @@ import { ArrowDown, ArrowUp, Copy, Link2, Loader2, Plus, ShoppingBasket, Trash2,
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { COURSES } from '../../supabase/functions/_shared/courses.ts'
-import { useMenu, useMenuLink, usePickerRecipes, saveMenu, deleteMenu } from '@/hooks/useMenus'
+import { useMenu, useMenuLink, useMenuSwaps, usePickerRecipes, saveMenu, deleteMenu } from '@/hooks/useMenus'
 import {
   MENU_LIMITS, checkMenuName, checkMenuNote, checkGuests, addMenuEntry, removeMenuEntry, moveMenuEntry,
   setEntryCourse, menuPicks,
 } from '@/lib/menus'
+import { swapChoices, entrySwapValue, setEntrySwap } from '@/lib/menuSwaps'
 import { menuLinkAddress, pickableRecipes, splitMenuPicks } from '@/lib/menuUi'
 import { linkExpiryText } from '@/lib/shareLink'
 
@@ -46,6 +47,7 @@ function MenuForm({ id }) {
   const noteCheck = checkMenuNote(note)
   const guestsCheck = checkGuests(guests)
   const ordered = [...entries].sort((a, b) => a.position - b.position)
+  const swapsByRecipe = useMenuSwaps(ordered.map(e => e.recipe_id))
 
   function addRecipe(recipe) {
     const result = addMenuEntry(entries, recipe)
@@ -58,6 +60,8 @@ function MenuForm({ id }) {
     const result = setEntryCourse(entries, recipeId, value || null)
     if (result.ok) { setEntries(result.entries); setDirty(true) }
   }
+
+  function swap(recipeId, value) { setEntries(setEntrySwap(entries, recipeId, value)); setDirty(true) }
 
   async function save() {
     if (!nameCheck.ok) { toast.error(nameCheck.message); return }
@@ -85,7 +89,7 @@ function MenuForm({ id }) {
     const { add, alreadyCount } = splitMenuPicks(menuPicks(entries, guestsCheck.guests), shoppingList.selectedIds)
     for (const pick of add) {
       const recipe = recipes[pick.recipe_id]
-      if (recipe) shoppingList.addRecipeWithSwap(recipe, null, null, pick.servings)
+      if (recipe) shoppingList.addRecipeWithSwap(recipe, pick.swap_id, pick.swap_mode, pick.servings)
     }
     const text = `${add.length} ${add.length === 1 ? 'recipe' : 'recipes'} added for ${guestsCheck.guests} ${guestsCheck.guests === 1 ? 'guest' : 'guests'}`
     toast.success(alreadyCount > 0 ? `${text}. ${alreadyCount} already on your list stayed as they were.` : text)
@@ -138,19 +142,28 @@ function MenuForm({ id }) {
           <p className="rounded-[18px] border border-dashed border-input bg-card px-6 py-8 text-center text-sm text-muted-foreground">No recipes yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {ordered.map((e, i) => (
-              <li key={e.recipe_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
-                <span className="min-w-0 flex-1 basis-48 truncate text-[15px] font-semibold">{recipes[e.recipe_id]?.name ?? 'Recipe'}</span>
-                <select aria-label="Course" value={e.course ?? ''} onChange={ev => course(e.recipe_id, ev.target.value)}
-                  className="h-10 rounded-xl border border-input bg-background px-2 text-sm">
-                  <option value="">No course</option>
-                  {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <Button variant="ghost" size="icon" aria-label="Move up" disabled={i === 0} onClick={() => move(e.recipe_id, -1)}><ArrowUp className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" aria-label="Move down" disabled={i === ordered.length - 1} onClick={() => move(e.recipe_id, 1)}><ArrowDown className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" aria-label="Remove from menu" onClick={() => remove(e.recipe_id)}><X className="h-4 w-4" /></Button>
-              </li>
-            ))}
+            {ordered.map((e, i) => {
+              const choices = swapChoices(recipes[e.recipe_id], swapsByRecipe[e.recipe_id])
+              return (
+                <li key={e.recipe_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
+                  <span className="min-w-0 flex-1 basis-48 truncate text-[15px] font-semibold">{recipes[e.recipe_id]?.name ?? 'Recipe'}</span>
+                  <select aria-label="Course" value={e.course ?? ''} onChange={ev => course(e.recipe_id, ev.target.value)}
+                    className="h-10 rounded-xl border border-input bg-background px-2 text-sm">
+                    <option value="">No course</option>
+                    {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  {choices.length > 1 && (
+                    <select aria-label="Protein swap" value={entrySwapValue(e, choices)} onChange={ev => swap(e.recipe_id, ev.target.value)}
+                      className="h-10 max-w-[16rem] rounded-xl border border-input bg-background px-2 text-sm">
+                      {choices.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  )}
+                  <Button variant="ghost" size="icon" aria-label="Move up" disabled={i === 0} onClick={() => move(e.recipe_id, -1)}><ArrowUp className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Move down" disabled={i === ordered.length - 1} onClick={() => move(e.recipe_id, 1)}><ArrowDown className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Remove from menu" onClick={() => remove(e.recipe_id)}><X className="h-4 w-4" /></Button>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { menuErrorMessage } from '@/lib/menuUi'
+import { menuItems } from '@/lib/menuSwaps'
 
 // Menus (docs/adr/0031). RLS lets household members read their menus; saving goes through save_menu()
 // and links through create_menu_link() / revoke_menu_link().
@@ -27,7 +28,7 @@ export function useMenuList() {
 /** One menu with its entries and the recipes on it. `id` null = a new menu. */
 export function useMenu(id) {
   const [menu, setMenu] = useState(null) // { name, note, guests }
-  const [entries, setEntries] = useState([]) // [{ recipe_id, course, position }]
+  const [entries, setEntries] = useState([]) // [{ recipe_id, course, position, swap_id, swap_mode }]
   const [recipes, setRecipes] = useState({}) // recipe_id → recipe
   const [loading, setLoading] = useState(!!id)
   const [error, setError] = useState(null)
@@ -38,13 +39,13 @@ export function useMenu(id) {
     ;(async () => {
       const { data: m, error: e1 } = await supabase.from('menus').select('name, note, guests').eq('id', id).maybeSingle()
       const { data: rows, error: e2 } = await supabase.from('menu_recipes')
-        .select('recipe_id, course, position').eq('menu_id', id).order('position')
+        .select('recipe_id, course, position, swap_id, swap_mode').eq('menu_id', id).order('position')
       if (cancelled) return
       if (e1 || e2) { setError('Could not load this menu. Try again.'); setLoading(false); return }
       if (!m) { setError('This menu no longer exists.'); setLoading(false); return }
       const ids = (rows ?? []).map(r => r.recipe_id)
       const { data: recs } = ids.length
-        ? await supabase.from('recipes').select('id, name, course, servings, status').in('id', ids)
+        ? await supabase.from('recipes').select('id, name, course, servings, status, diet, protein_source').in('id', ids)
         : { data: [] }
       if (cancelled) return
       setMenu(m)
@@ -58,13 +59,32 @@ export function useMenu(id) {
   return { menu, entries, setEntries, recipes, setRecipes, loading, error }
 }
 
+/** The saved swap options of these recipes, { [recipe_id]: [row] } (docs/adr/0033). Empty until loaded. */
+export function useMenuSwaps(recipeIds) {
+  const key = [...new Set((recipeIds ?? []).filter(Boolean))].sort().join(',')
+  const [byRecipe, setByRecipe] = useState({})
+  useEffect(() => {
+    if (!key) { setByRecipe({}); return undefined }
+    let cancelled = false
+    supabase.from('recipe_swaps').select('id, recipe_id, direction, batch, position, title').in('recipe_id', key.split(','))
+      .then(({ data }) => {
+        if (cancelled) return
+        const grouped = {}
+        for (const row of data ?? []) (grouped[row.recipe_id] ??= []).push(row)
+        setByRecipe(grouped)
+      })
+    return () => { cancelled = true }
+  }, [key])
+  return byRecipe
+}
+
 /** Every recipe I can open that is ready, by name, for the picker. Loaded when `enabled` turns true. */
 export function usePickerRecipes(enabled) {
   const [recipes, setRecipes] = useState(null)
   useEffect(() => {
     if (!enabled || recipes) return
     let cancelled = false
-    supabase.from('recipes').select('id, name, course, servings, status').eq('status', 'ready').order('name').limit(2000)
+    supabase.from('recipes').select('id, name, course, servings, status, diet, protein_source').eq('status', 'ready').order('name').limit(2000)
       .then(({ data }) => { if (!cancelled) setRecipes(data ?? []) })
     return () => { cancelled = true }
   }, [enabled, recipes])
@@ -73,7 +93,7 @@ export function usePickerRecipes(enabled) {
 
 /** → { id } or { message }. */
 export async function saveMenu({ id, name, note, guests, entries }) {
-  const items = [...entries].sort((a, b) => a.position - b.position).map(e => ({ recipe_id: e.recipe_id, course: e.course }))
+  const items = menuItems(entries)
   const { data, error } = await supabase.rpc('save_menu', {
     p_menu: id ?? null, p_name: name, p_note: note, p_guests: guests, p_items: items,
   })

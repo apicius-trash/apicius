@@ -148,7 +148,19 @@ describe('setEntryCourse', () => {
 describe('menuPicks (what "Add to shopping list" puts in the household picks)', () => {
   it('gives every recipe, in order, with the guest count as servings', () => {
     const list = [entry('b', 'Mains', 2), entry('a', 'Starters', 1)]
-    expect(menuPicks(list, 8)).toEqual([{ recipe_id: 'a', servings: 8 }, { recipe_id: 'b', servings: 8 }])
+    expect(menuPicks(list, 8)).toEqual([
+      { recipe_id: 'a', servings: 8, swap_id: null, swap_mode: null },
+      { recipe_id: 'b', servings: 8, swap_id: null, swap_mode: null },
+    ])
+  })
+  it('carries the swap chosen for a recipe, so what you shop for is what you cook', () => {
+    const list = [{ ...entry('a', 'Mains', 1), swap_id: 's1', swap_mode: 'half' }, entry('b', 'Mains', 2)]
+    const [a, b] = menuPicks(list, 6)
+    expect(a).toMatchObject({ swap_id: 's1', swap_mode: 'half' })
+    expect(b).toMatchObject({ swap_id: null, swap_mode: null })
+  })
+  it('reads a swap without a mode as all', () => {
+    expect(menuPicks([{ ...entry('a', 'Mains', 1), swap_id: 's1' }], 2)[0].swap_mode).toBe('all')
   })
   it('is empty for an empty menu', () => {
     expect(menuPicks([], 4)).toEqual([])
