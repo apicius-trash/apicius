@@ -92,7 +92,8 @@ function publicChange(value: any) {
   return { kind: value.kind, replaces, add, ...(strict ? { add_strict: strict } : {}) }
 }
 
-export function publicSwapOptions(rows: unknown): Record<string, any>[] {
+/** The options a visitor receives, each with the saved row it came from (so a menu can say which one it chose). */
+export function publicSwapEntries(rows: unknown): { row: Record<string, any>; option: Record<string, any> }[] {
   if (!Array.isArray(rows)) return []
   const sorted = rows
     .filter((row: any) => row && typeof row === 'object')
@@ -100,7 +101,7 @@ export function publicSwapOptions(rows: unknown): Record<string, any>[] {
     .sort((a, b) => (Number(a.row.batch) || 0) - (Number(b.row.batch) || 0)
       || (Number(a.row.position) || 0) - (Number(b.row.position) || 0) || a.index - b.index)
   const perFamily: Record<string, number> = {}
-  const out: Record<string, any>[] = []
+  const out: { row: Record<string, any>; option: Record<string, any> }[] = []
   for (const { row } of sorted) {
     if (!(PUBLIC_SWAP_FAMILIES as readonly string[]).includes(row.direction)) continue
     const title = text(row.title, 80)
@@ -110,15 +111,22 @@ export function publicSwapOptions(rows: unknown): Record<string, any>[] {
     if ((perFamily[row.direction] ?? 0) >= MAX_PUBLIC_SWAPS_PER_FAMILY) continue
     perFamily[row.direction] = (perFamily[row.direction] ?? 0) + 1
     out.push({
-      direction: row.direction,
-      title,
-      summary: text(row.summary, 300),
-      changes,
-      steps_all: texts(row.steps_all),
-      steps_half: texts(row.steps_half),
+      row,
+      option: {
+        direction: row.direction,
+        title,
+        summary: text(row.summary, 300),
+        changes,
+        steps_all: texts(row.steps_all),
+        steps_half: texts(row.steps_half),
+      },
     })
   }
   return out
+}
+
+export function publicSwapOptions(rows: unknown): Record<string, any>[] {
+  return publicSwapEntries(rows).map((entry) => entry.option)
 }
 
 // The only thing the public page ever receives. A whitelist: new recipe columns stay private
