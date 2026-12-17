@@ -203,8 +203,8 @@ export default function PrivacyPolicy() {
             <p>
               A menu is a named list of recipes with a course for each, a number of guests and an optional note. It
               belongs to your household: everyone in it sees and edits it, and anyone in it can make or stop its link. We store the name
-              and note you type, the recipes, their courses and order, who made the menu and when it was changed. A menu
-              holds nothing else about you, and what you type in the name and note is visible to anyone with the link, so
+              and note you type, the recipes, their courses and order, the protein swap you chose for a recipe (if any), who made the menu and when it
+              was changed. A menu holds nothing else about you, and what you type in the name and note is visible to anyone with the link, so
               keep it free of personal details. Adding a menu to the shopping list works like adding its recipes one by one.
             </p>
             <p className="mt-2">
@@ -214,6 +214,12 @@ export default function PrivacyPolicy() {
               link, and can open each one. They never see your name, your household or the other recipes. Visitors, the request
               counts and asking for an invitation from the page are handled as for recipe links; the invitation comes from the person who made
               the link. Deleting a menu removes its link at once.
+            </p>
+            <p className="mt-2">
+              &ldquo;Cook this menu&rdquo; puts the menu&apos;s recipes in one plan: a combined prep list, a timeline back from a serving time and
+              the steps. It uses the same recipes and swaps as the menu and the link page, and stores nothing new on our servers.
+              The ticks you make, the guest count and the serving times you type stay in your browser on that device (local storage)
+              and are never sent to us. On a menu link page the same holds for the visitor.
             </p>
           </section>
 
