@@ -188,6 +188,14 @@ export default function PrivacyPolicy() {
               because the sharer has used their five invitations for the day, it is not kept. The page gives the same
               answer whether or not the address already has an account.
             </p>
+            <p className="mt-2">
+              When a recipe link or a menu link is pasted into a chat app (WhatsApp, iMessage, Slack…), the app fetches the
+              link to show a preview card. Our hosting (a small function on Vercel) then answers with the recipe&apos;s or
+              menu&apos;s name, a short line (servings and times, or the number of recipes and guests) and its photo (for a menu, a collage of up to
+              four dish photos): what anyone with the link sees on the page, never your name, the note on a menu, the PDF or other
+              photos. A wrong, ended or stopped link gets the ordinary Apicius card. Some chat apps fetch the link on
+              their own servers and may keep the preview for a while: stopping a link cannot take back a preview that was already made.
+            </p>
           </section>
 
           <section>
