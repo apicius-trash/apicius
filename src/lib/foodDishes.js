@@ -132,3 +132,15 @@ export function plateArgs(photoId, position, dish, from) {
 export function removePlateArgs(photoId, position) {
   return { p_photo: photoId, p_position: position }
 }
+
+/** The alternatives Gemini saved for one plate: plate 1 is row.suggestions, plate N is row.extra_suggestions[N - 2]. */
+export function plateSuggestions(row, position) {
+  if (!Number.isInteger(position) || position < 1 || position > MAX_PLATES) return []
+  const list = position === 1 ? row?.suggestions : (Array.isArray(row?.extra_suggestions) ? row.extra_suggestions[position - 2] : null)
+  return Array.isArray(list) ? list : []
+}
+
+/** Arguments for keeping a plate's AI estimate as the owner's own pick: the plate ({ position, name, cuisine, country }) as a 'suggestion'. */
+export function keepPlateArgs(photoId, dish) {
+  return plateArgs(photoId, dish.position, dish, 'suggestion')
+}

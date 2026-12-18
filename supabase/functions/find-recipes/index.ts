@@ -72,15 +72,25 @@ Deno.serve(async (req) => {
   const { data: { user }, error: authError } = await supabaseAuth.auth.getUser()
   if (authError || !user) return json(401, { error: 'unauthorized' })
 
-  let body: { photoId?: unknown }
+  let body: { photoId?: unknown; position?: unknown }
   try { body = await req.json() } catch { return fail(400, 'bad_request', 'Something went wrong. Try again.') }
   const photoId = typeof body.photoId === 'string' && /^[0-9a-f-]{36}$/i.test(body.photoId) ? body.photoId : ''
   if (!photoId) return fail(400, 'bad_request', 'Something went wrong. Try again.')
 
+  // Which plate (1 to 6; plate 1 when it is not sent).
+  const position = body.position === undefined ? 1 : body.position
+  if (typeof position !== 'number' || !Number.isInteger(position) || position < 1 || position > 6) return fail(400, 'bad_request', 'Something went wrong. Try again.')
+
   // Read as the caller, not the service role: RLS returns only photos they may see.
-  const { data: photo } = await supabaseAuth.from('food_photos')
+  const { data: base } = await supabaseAuth.from('food_photos')
     .select('owner_id, dish_name, dish_cuisine, dish_country').eq('id', photoId).maybeSingle()
-  if (!photo) return fail(404, 'not_found', 'That photo is no longer there.')
+  if (!base) return fail(404, 'not_found', 'That photo is no longer there.')
+  let photo: { owner_id: string; dish_name: string | null; dish_cuisine: string | null; dish_country: string | null } = base
+  if (position > 1) {
+    const { data: extra } = await supabaseAuth.from('food_photo_extra_dishes')
+      .select('dish_name, dish_cuisine, dish_country').eq('photo_id', photoId).eq('position', position).maybeSingle()
+    photo = { owner_id: base.owner_id, dish_name: extra?.dish_name ?? null, dish_cuisine: extra?.dish_cuisine ?? null, dish_country: extra?.dish_country ?? null }
+  }
   if (!photo.dish_name) {
     return fail(422, 'no_dish', photo.owner_id === user.id ? 'Pick or type the dish first.' : 'This photo has no dish yet.')
   }

@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { linkFilename } from '../../supabase/functions/_shared/recipeLink.ts'
 import { foodPhotoErrorMessage, updatePhotoArgs } from '@/lib/foodPhotoUpload'
 import { photosToCheck } from '@/lib/foodMap'
-import { clearDishArgs, dishErrorMessage, keepDishArgs, setDishArgs } from '@/lib/foodDishes'
+import { clearDishArgs, dishErrorMessage, keepDishArgs, keepPlateArgs, plateArgs, removePlateArgs, setDishArgs } from '@/lib/foodDishes'
 
 const BUCKET = 'food-photos'
 
@@ -109,16 +109,24 @@ export async function addFoodPhoto({ paths, full, thumb, args }) {
 
 // Dishes (docs/adr/0012, F3b). Suggestions are read only by the owner (RLS).
 
-/** The photo's saved suggestions ([] when there are none). */
+/** The photo's saved suggestions: { suggestions (plate 1), extra_suggestions (plates 2 to 6, one list each) }, empty when there are none. */
 export async function savedDishSuggestions(photoId) {
-  const { data } = await supabase.from('food_photo_dish_suggestions').select('suggestions').eq('photo_id', photoId).maybeSingle()
-  return Array.isArray(data?.suggestions) ? data.suggestions : []
+  const { data } = await supabase.from('food_photo_dish_suggestions').select('suggestions, extra_suggestions').eq('photo_id', photoId).maybeSingle()
+  return {
+    suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [],
+    extra_suggestions: Array.isArray(data?.extra_suggestions) ? data.extra_suggestions : [],
+  }
 }
 
-/** Asks suggest-dish (again: new ones even if some are saved) → { suggestions } or { message, code }. */
+/** Asks suggest-dish (again: new ones even if some are saved) → { suggestions, extra_suggestions } or { message, code }. */
 export async function suggestDish(photoId, again = false) {
   const { data, error } = await supabase.functions.invoke('suggest-dish', { body: { photoId, again } })
-  if (!error) return { suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [] }
+  if (!error) {
+    return {
+      suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [],
+      extra_suggestions: Array.isArray(data?.extra_suggestions) ? data.extra_suggestions : [],
+    }
+  }
   let code = ''
   try { code = (await error.context?.json?.())?.error ?? '' } catch { /* not JSON */ }
   return { message: dishErrorMessage(code), code }
@@ -165,11 +173,31 @@ export async function clearFoodPhotoDish(photoId) {
   return error ? { message: dishErrorMessage(error.message) } : {}
 }
 
+// One plate of a photo with several dishes (docs/adr/0034).
+
+/** Sets (or adds, at the next free position) the dish on a plate: from 'suggestion' or 'own'. */
+export async function setFoodPhotoPlate(photoId, position, dish, from) {
+  const { error } = await supabase.rpc('set_food_photo_plate', plateArgs(photoId, position, dish, from))
+  return error ? { message: dishErrorMessage(error.message) } : {}
+}
+
+/** Keeps a plate's AI estimate as the owner's own pick. */
+export async function keepFoodPhotoPlate(photoId, dish) {
+  const { error } = await supabase.rpc('set_food_photo_plate', keepPlateArgs(photoId, dish))
+  return error ? { message: dishErrorMessage(error.message) } : {}
+}
+
+/** Removes a plate; the plates after it move up. */
+export async function removeFoodPhotoPlate(photoId, position) {
+  const { error } = await supabase.rpc('remove_food_photo_plate', removePlateArgs(photoId, position))
+  return error ? { message: dishErrorMessage(error.message) } : {}
+}
+
 // Recipes for a photo's dish (docs/adr/0012 point 7, F4).
 
-/** find-recipes → { pages, suggestionsHtml } or { message }. Nothing is stored. */
-export async function findRecipes(photoId) {
-  const { data, error } = await supabase.functions.invoke('find-recipes', { body: { photoId } })
+/** find-recipes for one plate (1 to 6) → { pages, suggestionsHtml } or { message }. Nothing is stored. */
+export async function findRecipes(photoId, position = 1) {
+  const { data, error } = await supabase.functions.invoke('find-recipes', { body: { photoId, position } })
   if (!error) return { pages: data?.pages ?? [], suggestionsHtml: data?.suggestionsHtml ?? null }
   let message = ''
   try { message = (await error.context?.json?.())?.message ?? '' } catch { /* not JSON */ }

@@ -3,7 +3,7 @@ import {
   dishLabel, dishDetail, setDishArgs, clearDishArgs, ownDishError, dishErrorMessage, tasteAtlasLink, isChosen,
   photosNeedingDishes, isAiDish, keepDishArgs,
   MAX_PLATES, photoDishes, canAddDish, nextDishPosition,
-  dishesTitle, plateArgs, removePlateArgs,
+  dishesTitle, plateArgs, removePlateArgs, plateSuggestions, keepPlateArgs,
 } from '../lib/foodDishes'
 import { tasteAtlasLink as serverLink } from '../../supabase/functions/_shared/dishes.ts'
 
@@ -219,5 +219,41 @@ describe('plateArgs / removePlateArgs', () => {
   })
   it('has a message for a plate that is not where the app thought', () => {
     expect(dishErrorMessage('invalid_position')).toMatch(/reload|refresh|try again/i)
+  })
+})
+
+// Editing one plate at a time (docs/adr/0034).
+describe('plateSuggestions', () => {
+  const alt = (name) => ({ name, cuisine: null, country: null, confidence: 0.5 })
+  const row = { suggestions: [alt('Pad Thai')], extra_suggestions: [[alt('Satay')], [], [alt('Mango Rice')]] }
+
+  it('is plate 1\'s alternatives for position 1', () => {
+    expect(plateSuggestions(row, 1)).toEqual([alt('Pad Thai')])
+  })
+  it('is entry i of the extra alternatives for position i + 2', () => {
+    expect(plateSuggestions(row, 2)).toEqual([alt('Satay')])
+    expect(plateSuggestions(row, 3)).toEqual([])
+    expect(plateSuggestions(row, 4)).toEqual([alt('Mango Rice')])
+  })
+  it('is empty for a position with no entry', () => {
+    expect(plateSuggestions(row, 5)).toEqual([])
+    expect(plateSuggestions(row, 6)).toEqual([])
+  })
+  it('copes with older rows, no row and nonsense', () => {
+    expect(plateSuggestions({ suggestions: [alt('Pad Thai')] }, 2)).toEqual([])
+    expect(plateSuggestions(null, 1)).toEqual([])
+    expect(plateSuggestions(undefined, 3)).toEqual([])
+    expect(plateSuggestions({ suggestions: 'x', extra_suggestions: 'y' }, 1)).toEqual([])
+    expect(plateSuggestions(row, 0)).toEqual([])
+    expect(plateSuggestions(row, 7)).toEqual([])
+  })
+})
+
+describe('keepPlateArgs', () => {
+  it('keeps a plate\'s AI estimate as the owner\'s own pick, at its position', () => {
+    const dish = { position: 3, name: 'Satay', cuisine: 'Thai', country: 'Thailand', from: 'ai' }
+    expect(keepPlateArgs(id, dish)).toEqual({
+      p_photo: id, p_position: 3, p_name: 'Satay', p_cuisine: 'Thai', p_country: 'Thailand', p_from: 'suggestion',
+    })
   })
 })
