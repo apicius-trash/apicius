@@ -76,3 +76,38 @@ export function isAiDish(photo) {
 export function keepDishArgs(photo) {
   return setDishArgs(photo.id, { name: photo.dish_name, cuisine: photo.dish_cuisine, country: photo.dish_country }, 'suggestion')
 }
+
+// Several plates in one photo (docs/adr/0034): plate 1 is the photo's own dish_* columns, plates 2 to 6
+// are its extra_dishes rows ({ position, dish_name, dish_cuisine, dish_country, dish_from }).
+export const MAX_PLATES = 6
+
+/** Every dish of a photo, plate 1 first then the extra plates by position: { position, name, cuisine, country, from }. */
+export function photoDishes(photo) {
+  if (!photo) return []
+  const out = []
+  const first = tidy(photo.dish_name)
+  if (first) {
+    out.push({ position: 1, name: first, cuisine: tidy(photo.dish_cuisine) || null, country: tidy(photo.dish_country) || null, from: photo.dish_from ?? null })
+  }
+  const extras = (Array.isArray(photo.extra_dishes) ? photo.extra_dishes : [])
+    .filter(e => Number.isInteger(e?.position) && e.position >= 2 && e.position <= MAX_PLATES && tidy(e.dish_name))
+    .sort((a, b) => a.position - b.position)
+  for (const e of extras) {
+    out.push({ position: e.position, name: tidy(e.dish_name), cuisine: tidy(e.dish_cuisine) || null, country: tidy(e.dish_country) || null, from: e.dish_from ?? null })
+  }
+  return out
+}
+
+/** The lowest free plate position (1 to 6) for a new dish, or null when the photo has 6. */
+export function nextDishPosition(photo) {
+  const used = new Set(photoDishes(photo).map(d => d.position))
+  for (let position = 1; position <= MAX_PLATES; position++) {
+    if (!used.has(position)) return position
+  }
+  return null
+}
+
+/** The owner can add another dish while the photo has fewer than 6. */
+export function canAddDish(photo) {
+  return nextDishPosition(photo) !== null
+}
