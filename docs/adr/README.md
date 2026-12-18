@@ -37,6 +37,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0032](0032-link-previews.md) | Name and photo in the preview of a share link (recipes, and menus with a collage): a Vercel function fills in the page's preview tags and serves a small stable image | Proposed |
 | [0033](0033-menu-cook-plan.md) | Cooking a whole menu: one combined prep list, a measure-out list, an optional timeline to a serving time and the steps per recipe, with a swap per recipe, in the app and on the link page | Proposed |
 | [0034](0034-food-photo-several-dishes.md) | Food map: a photo of several plates gets one dish per plate (first plate stays on the photo, the others in a new table) | Proposed |
+| [0035](0035-food-photo-comments.md) | Food map: comments on photos (one flat list, edit, report, in-app alert) | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
