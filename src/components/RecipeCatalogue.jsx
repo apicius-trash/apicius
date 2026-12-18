@@ -144,7 +144,11 @@ function FailedCard({ recipe, onRetry, onDelete, deleting, retrying }) {
     <StatusTile tone="error" icon={<FileText className="h-6 w-6" aria-hidden="true" />} title="Couldn't read this recipe">
       <div className="flex flex-col gap-1 min-w-0">
         <h3 className="text-[17px] font-semibold leading-snug truncate">{recipe.filename}</h3>
-        {maxRetries && <p className="text-sm text-muted-foreground">Please delete and re-upload</p>}
+        {recipe.rejection_reason === 'link_unreadable' ? (
+          <p className="text-sm text-muted-foreground">This site doesn't let Apicius read the recipe. Save it as a PDF and upload that instead.</p>
+        ) : (
+          maxRetries && <p className="text-sm text-muted-foreground">Please delete and re-upload</p>
+        )}
       </div>
       <div className="flex gap-2">
         {!maxRetries && (

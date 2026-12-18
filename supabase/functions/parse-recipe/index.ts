@@ -1,6 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import { extractRecipeData, helloFreshStepImages, linkFilename, pagePhotos, pageImage, pageText, recipeSourceText } from '../_shared/recipeLink.ts'
 import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
+import { UNREAD_PAGE_RULE, pageWasRead } from '../_shared/linkRead.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
 import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
@@ -195,7 +196,7 @@ function mergeNutrition(parsed: ParsedRecipe) {
 // reading only the first one. When there's no text, `why` is Gemini's
 // finishReason (e.g. RECITATION, MAX_TOKENS, SAFETY) or the prompt's
 // blockReason, kept for the failure reason.
-function readGeminiReply(result: any): { text: string; why: string; parts: number } {
+function readGeminiReply(result: any): { text: string; why: string; parts: number; read: boolean } {
   const candidate = result?.candidates?.[0]
   const parts = candidate?.content?.parts ?? []
   const text: string = parts
@@ -204,7 +205,7 @@ function readGeminiReply(result: any): { text: string; why: string; parts: numbe
     .join('')
     .trim()
   const why = candidate?.finishReason ?? result?.promptFeedback?.blockReason ?? 'unknown'
-  return { text, why, parts: parts.length }
+  return { text, why, parts: parts.length, read: pageWasRead(result) }
 }
 
 // The images fetched from a recipe site are sent to Gemini together, a few calls at most, before
@@ -583,7 +584,7 @@ Deno.serve(async (req) => {
           system_instruction,
           safetySettings: safety,
           // Gemini fetches the page itself; JSON mode can't be combined with tools.
-          contents: [{ parts: [{ text: `${promptPrefix}Read the recipe at ${readUrl}\n\n${instructions}\n\nAlso add one more field to the JSON: "image_url": copied character for character from the page's <meta property=\"og:image\"> content (or, if there is none, the image address in its schema.org Recipe data). Never build, shorten or guess an address; use null if you can't copy one exactly.` }] }],
+          contents: [{ parts: [{ text: `${promptPrefix}${UNREAD_PAGE_RULE}Read the recipe at ${readUrl}\n\n${instructions}\n\nAlso add one more field to the JSON: "image_url": copied character for character from the page's <meta property=\"og:image\"> content (or, if there is none, the image address in its schema.org Recipe data). Never build, shorten or guess an address; use null if you can't copy one exactly.` }] }],
           tools: [{ url_context: {} }],
           generationConfig: {},
         }
@@ -637,12 +638,27 @@ Deno.serve(async (req) => {
       return new Response('OK', { status: 200 })
     }
 
+    // Gemini read the link itself but never opened the page (a paywall, say): whatever it wrote
+    // came from the link's wording, so it is not saved as the recipe.
+    if (readUrl && !reply.read) {
+      log('Gemini could not open the page, reply discarded')
+      await setFailed('link_unreadable', false)
+      return new Response('OK', { status: 200 })
+    }
+
     let rawReply: Record<string, unknown>
     try {
       rawReply = JSON.parse(jsonPart(rawText))
     } catch {
       console.log(`[${executionId}] Gemini returned invalid JSON`)
       await setFailed('gemini_invalid_json')
+      return new Response('OK', { status: 200 })
+    }
+
+    // Gemini says it could not open the page (UNREAD_PAGE_RULE).
+    if (readUrl && rawReply.unreadable === true) {
+      log('Gemini reported the page unreadable')
+      await setFailed('link_unreadable', false)
       return new Response('OK', { status: 200 })
     }
 
