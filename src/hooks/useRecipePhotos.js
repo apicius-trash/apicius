@@ -17,7 +17,7 @@ export function useRecipePhotos(recipeId) {
     let live = true
     ;(async () => {
       const { data, error } = await supabase.from('food_photo_recipes')
-        .select('photo:food_photos(id, owner_id, photo_path, thumb_path, place_name, precision, taken_on, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count)')
+        .select('photo:food_photos(id, owner_id, photo_path, thumb_path, place_name, precision, taken_on, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count, extra_dishes:food_photo_extra_dishes(position, dish_name, dish_cuisine, dish_country, dish_from))')
         .eq('recipe_id', recipeId)
       if (error || !live) return
       const rows = data ?? []

@@ -3,6 +3,7 @@ import {
   dishLabel, dishDetail, setDishArgs, clearDishArgs, ownDishError, dishErrorMessage, tasteAtlasLink, isChosen,
   photosNeedingDishes, isAiDish, keepDishArgs,
   MAX_PLATES, photoDishes, canAddDish, nextDishPosition,
+  dishesTitle, plateArgs, removePlateArgs,
 } from '../lib/foodDishes'
 import { tasteAtlasLink as serverLink } from '../../supabase/functions/_shared/dishes.ts'
 
@@ -175,5 +176,48 @@ describe('canAddDish / nextDishPosition', () => {
   it('fills a gap before the end', () => {
     const photo = { id, dish_name: 'Plate 1', dish_from: 'own', extra_dishes: [{ position: 3, dish_name: 'Plate 3', dish_from: 'ai' }] }
     expect(nextDishPosition(photo)).toBe(2)
+  })
+})
+
+// Showing and changing several plates (docs/adr/0034).
+describe('dishesTitle', () => {
+  const extra = (position, name) => ({ position, dish_name: name, dish_from: 'ai' })
+  const photo = (...extras) => ({ id, dish_name: 'Pad Thai', dish_from: 'ai', extra_dishes: extras })
+
+  it('is the one dish\'s name', () => {
+    expect(dishesTitle(photo())).toBe('Pad Thai')
+  })
+  it('joins two dishes with a plus', () => {
+    expect(dishesTitle(photo(extra(2, 'Satay')))).toBe('Pad Thai + Satay')
+  })
+  it('says how many more when there are three or more', () => {
+    expect(dishesTitle(photo(extra(2, 'Satay'), extra(3, 'Spring Rolls')))).toBe('Pad Thai + 2 more')
+    expect(dishesTitle(photo(extra(2, 'A'), extra(3, 'B'), extra(4, 'C'), extra(5, 'D'), extra(6, 'E')))).toBe('Pad Thai + 5 more')
+  })
+  it('is an empty string for a photo with no dish', () => {
+    expect(dishesTitle({ id })).toBe('')
+    expect(dishesTitle(null)).toBe('')
+  })
+  it('uses the extra plates when plate 1 is empty', () => {
+    expect(dishesTitle({ id, extra_dishes: [extra(2, 'Satay')] })).toBe('Satay')
+  })
+})
+
+describe('plateArgs / removePlateArgs', () => {
+  it('sets a picked suggestion with its cuisine and country at a position', () => {
+    expect(plateArgs(id, 3, { name: ' Satay ', cuisine: 'Thai', country: 'Thailand' }, 'suggestion')).toEqual({
+      p_photo: id, p_position: 3, p_name: 'Satay', p_cuisine: 'Thai', p_country: 'Thailand', p_from: 'suggestion',
+    })
+  })
+  it('sets a typed dish with no cuisine or country', () => {
+    expect(plateArgs(id, 2, { name: 'My Curry', cuisine: 'Indian', country: 'India' }, 'own')).toEqual({
+      p_photo: id, p_position: 2, p_name: 'My Curry', p_cuisine: null, p_country: null, p_from: 'own',
+    })
+  })
+  it('removes a plate by position', () => {
+    expect(removePlateArgs(id, 2)).toEqual({ p_photo: id, p_position: 2 })
+  })
+  it('has a message for a plate that is not where the app thought', () => {
+    expect(dishErrorMessage('invalid_position')).toMatch(/reload|refresh|try again/i)
   })
 })

@@ -17,7 +17,7 @@ export function useFoodMap() {
   const load = useCallback(async () => {
     if (!me) return
     const { data, error: e } = await supabase.from('food_photos')
-      .select('id, owner_id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count')
+      .select('id, owner_id, photo_path, thumb_path, place_name, lat, lon, precision, taken_on, visibility, group_id, created_at, dish_name, dish_cuisine, dish_country, dish_from, view_count, extra_dishes:food_photo_extra_dishes(position, dish_name, dish_cuisine, dish_country, dish_from)')
       .not('lat', 'is', null)
       .neq('check_status', 'removed')
       .order('created_at', { ascending: false })

@@ -8,7 +8,7 @@ import { FOOD_PHOTO_LIMIT, photoPlan } from '@/lib/foodPhotos'
 import { readPhotoBatch, shrinkPhoto } from '@/lib/photoShrink'
 import { addPhotoArgs, cellKey, foodPhotoErrorMessage, foodPhotoPaths, lookupCells, visibilityLabel } from '@/lib/foodPhotoUpload'
 import { addFoodPhoto, getFoodPhotoDefault, photoIdsWithSuggestions, placeSearch, suggestDishesInBackground, useFoodPhotos } from '@/hooks/useFoodPhotos'
-import { photosNeedingDishes } from '@/lib/foodDishes'
+import { dishesTitle, photoDishes, photosNeedingDishes } from '@/lib/foodDishes'
 import { photoCheckText } from '@/lib/foodMap'
 import { PHOTO_SORTS, groupPhotosByPlace } from '@/lib/photoSort'
 import { dropSelected, dropWithoutPlace, groupByDay, placeForSelected, toggleIds } from '@/lib/photoBatch'
@@ -119,13 +119,13 @@ function PhotoTile({ photo, groupName, onOpen, onDelete }) {
           </button>
         )}
       </div>
-      {photo.dish_name && (
+      {dishesTitle(photo) && (
         <p className="flex items-center gap-1 text-[12px] font-semibold">
-          <span className="truncate">{photo.dish_name}</span>
-          {photo.dish_from === 'ai' && <Sparkles className="h-3 w-3 shrink-0 text-primary-text" aria-label="AI estimate" />}
+          <span className="truncate">{dishesTitle(photo)}</span>
+          {photoDishes(photo).some(d => d.from === 'ai') && <Sparkles className="h-3 w-3 shrink-0 text-primary-text" aria-label="AI estimate" />}
         </p>
       )}
-      <p className={photo.dish_name ? 'truncate text-[11px] text-muted-foreground' : 'truncate text-[12px] font-medium'}>{photo.place_name ?? 'No place'}</p>
+      <p className={dishesTitle(photo) ? 'truncate text-[11px] text-muted-foreground' : 'truncate text-[12px] font-medium'}>{photo.place_name ?? 'No place'}</p>
       {photoCheckText(photo) && <p className="text-[11px] font-medium text-primary-text">{photoCheckText(photo)}</p>}
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
         <Icon className="h-3 w-3" aria-hidden="true" />{visibilityLabel(photo.visibility, groupName)}{photo.taken_on ? ` · ${photo.taken_on}` : ''}
