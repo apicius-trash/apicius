@@ -51,6 +51,7 @@ export function dishErrorMessage(code) {
     case 'daily_limit': return 'You have asked for many dish suggestions today. Try again tomorrow.'
     case 'not_found': return 'That photo is no longer there.'
     case 'invalid_dish': return `Use at most ${MAX_NAME} characters for the dish.`
+    case 'invalid_position': return 'That dish is no longer where it was. Reload and try again.'
     case 'no_answer': return "Couldn't suggest a dish right now. Try again."
     default: return 'Something went wrong. Try again.'
   }
@@ -110,4 +111,24 @@ export function nextDishPosition(photo) {
 /** The owner can add another dish while the photo has fewer than 6. */
 export function canAddDish(photo) {
   return nextDishPosition(photo) !== null
+}
+
+/** One line for every dish of a photo: "Pad Thai", "Pad Thai + Satay", "Pad Thai + 2 more"; '' when there is none. */
+export function dishesTitle(photo) {
+  const names = photoDishes(photo).map(d => d.name)
+  if (names.length === 0) return ''
+  if (names.length === 1) return names[0]
+  if (names.length === 2) return `${names[0]} + ${names[1]}`
+  return `${names[0]} + ${names.length - 1} more`
+}
+
+/** Arguments for set_food_photo_plate: a picked suggestion ('suggestion') or a typed dish ('own') at a position. */
+export function plateArgs(photoId, position, dish, from) {
+  const { p_name, p_cuisine, p_country, p_from } = setDishArgs(photoId, dish, from)
+  return { p_photo: photoId, p_position: position, p_name, p_cuisine, p_country, p_from }
+}
+
+/** Arguments for remove_food_photo_plate. */
+export function removePlateArgs(photoId, position) {
+  return { p_photo: photoId, p_position: position }
 }

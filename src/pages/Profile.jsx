@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import ReportItem from '@/components/ReportItem'
 import { recordPhotoView, signedUrls } from '@/hooks/useFoodMap'
 import { shouldRecordView } from '@/lib/foodMap'
+import { dishesTitle } from '@/lib/foodDishes'
 import { useAuth } from '@/context/AuthContext'
 import { useProfile } from '@/hooks/useProfile'
 import { memberSinceText, photoPlaces, profileEmptyText, profileSummary } from '@/lib/profile'
@@ -102,13 +103,13 @@ export default function Profile() {
                   <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {photos.map(p => (
                       <li key={p.id} className="flex flex-col gap-1">
-                        <button type="button" onClick={() => setOpenPhoto(p)} aria-label={`Open photo${p.dish_name || p.place_name ? `: ${p.dish_name || p.place_name}` : ''}`}
+                        <button type="button" onClick={() => setOpenPhoto(p)} aria-label={`Open photo${dishesTitle(p) || p.place_name ? `: ${dishesTitle(p) || p.place_name}` : ''}`}
                           className="overflow-hidden rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           {p.thumbUrl
                             ? <img src={p.thumbUrl} alt="" loading="lazy" className="aspect-square w-full object-cover" />
                             : <span className="block aspect-square w-full bg-muted" />}
                         </button>
-                        <span className="truncate text-[12px] text-muted-foreground">{p.dish_name || p.place_name || ''}</span>
+                        <span className="truncate text-[12px] text-muted-foreground">{dishesTitle(p) || p.place_name || ''}</span>
                       </li>
                     ))}
                   </ul>
@@ -165,7 +166,7 @@ function PhotoSheet({ photo, onClose, onReported }) {
         {photo && (
           <>
             <SheetHeader>
-              <SheetTitle>{photo.dish_name || 'Food photo'}</SheetTitle>
+              <SheetTitle>{dishesTitle(photo) || 'Food photo'}</SheetTitle>
               {detail && <SheetDescription>{detail}</SheetDescription>}
             </SheetHeader>
             <div className="space-y-3 px-4 pb-6">

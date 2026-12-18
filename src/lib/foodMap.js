@@ -1,6 +1,8 @@
 // Food map, phase F2 (docs/adr/0012): which photos the map shows and how they become points.
 // Pure: no map library, no network. Photos are food_photos rows the viewer may see (RLS).
 
+import { dishesTitle } from './foodDishes'
+
 const round5 = (n) => Math.round(n * 1e5) / 1e5 + 0
 
 /**
@@ -102,8 +104,9 @@ export function newFromFriends(photos, me, limit = 3) {
 
 /** A photo's lines in a list: the dish (else the place) as the title, then who, where and when. */
 export function latestPhotoLines(p) {
-  const title = p.dish_name || p.place_name || 'Food photo'
-  const detail = [p.owner_name, p.dish_name ? p.place_name : null, p.taken_on].filter(Boolean).join(' · ')
+  const dishes = dishesTitle(p)
+  const title = dishes || p.place_name || 'Food photo'
+  const detail = [p.owner_name, dishes ? p.place_name : null, p.taken_on].filter(Boolean).join(' · ')
   return { title, detail }
 }
 

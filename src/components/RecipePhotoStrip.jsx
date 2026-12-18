@@ -2,11 +2,10 @@ import ReportItem from '@/components/ReportItem'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { AiBadge } from '@/components/DishSection'
+import DishLines from '@/components/DishLines'
 import { recordPhotoView, signedUrls } from '@/hooks/useFoodMap'
 import { useAuth } from '@/context/AuthContext'
 import { useRecipePhotos } from '@/hooks/useRecipePhotos'
-import { dishDetail } from '@/lib/foodDishes'
 import { recipePhotoCaption, recipePhotosLabel, recipePhotoTitle } from '@/lib/recipePhotos'
 import { shouldRecordView, viewCountText } from '@/lib/foodMap'
 
@@ -63,12 +62,7 @@ function PhotoSheet({ photo, onClose }) {
               {caption && <SheetDescription>{caption}</SheetDescription>}
             </SheetHeader>
             <div className="space-y-3 px-4 pb-6">
-              {photo.dish_name && (
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
-                  <span>{photo.dish_name}{dishDetail(photo) && <span className="font-normal text-muted-foreground"> · {dishDetail(photo)}</span>}</span>
-                  {photo.dish_from === 'ai' && <AiBadge />}
-                </p>
-              )}
+              <DishLines photo={photo} />
               {viewCountText(photo.view_count) && <p className="text-[13px] text-muted-foreground">{viewCountText(photo.view_count)}</p>}
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />

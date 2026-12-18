@@ -9,8 +9,9 @@ import { useSocial } from '@/hooks/useSocial'
 import { useTheme } from '@/hooks/useTheme'
 import { recordPhotoView, signedUrls, useFoodMap } from '@/hooks/useFoodMap'
 import { filterMapPhotos, hideOwners, mapBounds, mapFilterOptions, mapTickList, onlyMe, peopleSummary, photosAt, placePoints, mapGestures, shouldRecordView, togglePerson, viewCountText } from '@/lib/foodMap'
-import { dishDetail, tasteAtlasLink } from '@/lib/foodDishes'
-import DishSection, { AiBadge } from '@/components/DishSection'
+import { dishesTitle, photoDishes } from '@/lib/foodDishes'
+import DishSection from '@/components/DishSection'
+import DishLines from '@/components/DishLines'
 import FindRecipesSection from '@/components/FindRecipesSection'
 import { photoRecipes } from '@/hooks/useFoodPhotos'
 
@@ -47,8 +48,8 @@ function PlacePanel({ photos, onOpen, onClose }) {
               {urls[p.thumb_path]
                 ? <img src={urls[p.thumb_path]} alt="" className="aspect-square w-full rounded-lg object-cover" />
                 : <span className="block aspect-square w-full rounded-lg bg-muted" />}
-              {p.dish_name && <span className="mt-1 block truncate text-[12px] font-semibold">{p.dish_from === 'ai' ? '✨ ' : ''}{p.dish_name}</span>}
-              <span className={p.dish_name ? 'block truncate text-[11px]' : 'mt-1 block truncate text-[12px] font-medium'}>{p.owner_name}</span>
+              {dishesTitle(p) && <span className="mt-1 block truncate text-[12px] font-semibold">{photoDishes(p).some(d => d.from === 'ai') ? '✨ ' : ''}{dishesTitle(p)}</span>}
+              <span className={dishesTitle(p) ? 'block truncate text-[11px]' : 'mt-1 block truncate text-[12px] font-medium'}>{p.owner_name}</span>
               {p.taken_on && <span className="block text-[11px] text-muted-foreground">{p.taken_on}</span>}
             </button>
           </li>
@@ -98,15 +99,7 @@ function PhotoSheet({ photo, onClose, mine = false, onChanged, me }) {
                 </div>
               ) : (
               <>
-              {photo.dish_name && (
-                <div>
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
-                    <span>{photo.dish_name}{dishDetail(photo) && <span className="font-normal text-muted-foreground"> · {dishDetail(photo)}</span>}</span>
-                    {photo.dish_from === 'ai' && <AiBadge />}
-                  </p>
-                  <a href={tasteAtlasLink(photo.dish_name)} target="_blank" rel="noreferrer" className="text-[12px] underline">Look up on TasteAtlas</a>
-                </div>
-              )}
+              <DishLines photo={photo} tasteAtlas />
               {photo.dish_name && <FindRecipesSection photo={photo} mine={false} />}
               {!photo.dish_name && recipes.length > 0 && (
                 <ul className="space-y-1">

@@ -29,7 +29,7 @@ export function useProfile(personId) {
           .eq('uploaded_by', personId).eq('status', 'ready').eq('is_copy', false)
           .order('created_at', { ascending: false }).limit(RECIPE_LIMIT),
         supabase.from('food_photos')
-          .select('id, owner_id, photo_path, thumb_path, place_name, taken_on, created_at, check_status, dish_name')
+          .select('id, owner_id, photo_path, thumb_path, place_name, taken_on, created_at, check_status, dish_name, extra_dishes:food_photo_extra_dishes(position, dish_name, dish_cuisine, dish_country, dish_from)')
           .eq('owner_id', personId).order('created_at', { ascending: false }).limit(PHOTO_LIMIT),
         supabase.from('recipe_comments')
           .select('id, author, body, created_at, hidden_at, recipe:recipes(id, name, filename)')

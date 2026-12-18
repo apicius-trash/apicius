@@ -134,6 +134,10 @@ describe('latestPhotoLines', () => {
   it('the dish as the title, then who, where and when', () => {
     expect(latestPhotoLines({ ...base, dish_name: 'Carbonara' })).toEqual({ title: 'Carbonara', detail: 'Ann · Rome · 2026-06-12' })
   })
+  it('every dish in the title when the photo has several plates', () => {
+    const photo = { ...base, dish_name: 'Carbonara', extra_dishes: [{ position: 2, dish_name: 'Tiramisu' }] }
+    expect(latestPhotoLines(photo)).toEqual({ title: 'Carbonara + Tiramisu', detail: 'Ann · Rome · 2026-06-12' })
+  })
   it('the place as the title when there is no dish, so it is not said twice', () => {
     expect(latestPhotoLines(base)).toEqual({ title: 'Rome', detail: 'Ann · 2026-06-12' })
   })
