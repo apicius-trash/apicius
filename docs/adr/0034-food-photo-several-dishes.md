@@ -1,6 +1,6 @@
 # 0034. Food map: a photo of several plates gets one dish per plate
 
-- Status: Proposed (Chris decided what it does, 12 Dec 2026; design below written 18 Dec 2026; David to review)
+- Status: Accepted (Chris decided what it does, 12 Dec 2026; design written 18 Dec 2026; David agreed 18 Dec 2026; built in 6 pull requests the same day)
 - Date: 2026-12-18
 - Deciders: Chris
 - Related: ADR 0012 (food map, point 6 and the F3 notes), ADR 0017 (upload checks), `supabase/functions/suggest-dish/index.ts`, `supabase/functions/find-recipes/index.ts`, `supabase/functions/_shared/dishes.ts`, `src/lib/foodDishes.js`
