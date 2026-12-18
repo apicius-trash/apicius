@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   DISH_PROMPT, MAX_DISH_SUGGESTIONS, checkDishSuggestions, checkDishChoice, tasteAtlasLink, dishPrompt,
+  MAX_PLATES, checkDishPlates, planDishes,
 } from '../../supabase/functions/_shared/dishes.ts'
 
 describe('DISH_PROMPT', () => {
@@ -115,5 +116,125 @@ describe('dishPrompt (with the place, F3 auto-tag)', () => {
     expect(line).not.toMatch(/Bang"kok/)
     expect(line).toMatch(/Bangkok, Thailand/)
     expect(line.length).toBeLessThan(220)
+  })
+})
+
+// Several plates in one photo (docs/adr/0034): one dish per plate, each with its own alternatives.
+describe('MAX_PLATES and the prompt', () => {
+  it('allows at most 6 plates', () => {
+    expect(MAX_PLATES).toBe(6)
+  })
+  it('asks for every plate, most prominent first, as "plates"', () => {
+    expect(DISH_PROMPT).toMatch(/"plates"/)
+    expect(DISH_PROMPT).toMatch(/plate/i)
+    expect(DISH_PROMPT).toMatch(/most prominent/i)
+    expect(DISH_PROMPT).toMatch(/6/)
+  })
+})
+
+describe('checkDishPlates', () => {
+  const dish = (name, confidence, cuisine = 'Thai', country = 'Thailand') => ({ name, cuisine, country, confidence })
+  const plate = (...dishes) => ({ dishes })
+
+  it('keeps each plate\'s alternatives, the plates in the order Gemini gave them', () => {
+    const reply = { plates: [
+      plate(dish('Pad Thai', 0.8), dish('Pad See Ew', 0.1)),
+      plate(dish('Satay', 0.2), dish('Chicken Skewers', 0.7)),
+    ] }
+    expect(checkDishPlates(reply)).toEqual([
+      [dish('Pad Thai', 0.8), dish('Pad See Ew', 0.1)],
+      [dish('Chicken Skewers', 0.7), dish('Satay', 0.2)],
+    ])
+  })
+
+  it('keeps at most 3 alternatives per plate', () => {
+    const reply = { plates: [plate(dish('A', 0.4), dish('B', 0.3), dish('C', 0.2), dish('D', 0.1))] }
+    expect(checkDishPlates(reply)[0].map(d => d.name)).toEqual(['A', 'B', 'C'])
+  })
+
+  it('keeps at most 6 plates', () => {
+    const reply = { plates: Array.from({ length: 8 }, (_, i) => plate(dish(`Dish ${i + 1}`, 0.5))) }
+    const out = checkDishPlates(reply)
+    expect(out).toHaveLength(6)
+    expect(out[5][0].name).toBe('Dish 6')
+  })
+
+  it('drops a plate with no usable dish, without moving the others', () => {
+    const reply = { plates: [plate(dish('Pad Thai', 0.8)), plate(), plate({ name: '   ' }), plate(dish('Satay', 0.5))] }
+    expect(checkDishPlates(reply).map(p => p[0].name)).toEqual(['Pad Thai', 'Satay'])
+  })
+
+  it('cleans Gemini\'s words like a single dish', () => {
+    const reply = { plates: [plate({ name: ' Pad  Thai ', cuisine: 'Thai', country: 'Thailand', confidence: 7 }, { name: 'x'.repeat(81) })] }
+    expect(checkDishPlates(reply)).toEqual([[{ name: 'Pad Thai', cuisine: 'Thai', country: 'Thailand', confidence: 1 }]])
+  })
+
+  it('reads the old reply (dishes at the top) as a single plate', () => {
+    const reply = { dishes: [dish('Pad Thai', 0.8), dish('Pad See Ew', 0.1)] }
+    expect(checkDishPlates(reply)).toEqual([[dish('Pad Thai', 0.8), dish('Pad See Ew', 0.1)]])
+  })
+
+  it('gives no plates for no food or a broken reply', () => {
+    expect(checkDishPlates({ not_food: true, plates: [plate(dish('Pad Thai', 0.8))] })).toEqual([])
+    expect(checkDishPlates({ plates: 'nope' })).toEqual([])
+    expect(checkDishPlates({})).toEqual([])
+    expect(checkDishPlates(null)).toEqual([])
+    expect(checkDishPlates('text')).toEqual([])
+  })
+})
+
+describe('planDishes (what a photo\'s dishes become when suggestions run)', () => {
+  const alt = (name, confidence = 0.8) => ({ name, cuisine: 'Thai', country: 'Thailand', confidence })
+  const have = (position, name, from) => ({ position, name, cuisine: null, country: null, from })
+  const names = (list) => list.map(d => `${d.position}:${d.name}:${d.from}`)
+
+  it('tags every plate with its top alternative as an AI estimate, plate 1 first', () => {
+    const plates = [[alt('Pad Thai'), alt('Pad See Ew', 0.1)], [alt('Satay')], [alt('Spring Rolls')]]
+    expect(names(planDishes([], plates))).toEqual(['1:Pad Thai:ai', '2:Satay:ai', '3:Spring Rolls:ai'])
+  })
+
+  it('carries the cuisine and country of the top alternative', () => {
+    expect(planDishes([], [[alt('Pad Thai')]])).toEqual([
+      { position: 1, name: 'Pad Thai', cuisine: 'Thai', country: 'Thailand', from: 'ai' },
+    ])
+  })
+
+  it('replaces the old AI estimates', () => {
+    const current = [have(1, 'Old guess', 'ai'), have(2, 'Another old guess', 'ai')]
+    expect(names(planDishes(current, [[alt('Pad Thai')]]))).toEqual(['1:Pad Thai:ai'])
+  })
+
+  it('keeps the owner\'s own and kept dishes, in their order, before the AI ones', () => {
+    const current = [have(1, 'Old guess', 'ai'), have(2, 'My Curry', 'own'), have(3, 'Satay', 'suggestion')]
+    const plates = [[alt('Pad Thai')], [alt('Spring Rolls')]]
+    expect(names(planDishes(current, plates))).toEqual(['1:My Curry:own', '2:Satay:suggestion', '3:Pad Thai:ai', '4:Spring Rolls:ai'])
+  })
+
+  it('does not add an AI plate the owner already has, whatever the capitals', () => {
+    const current = [have(1, 'pad thai', 'own')]
+    const plates = [[alt('Pad Thai')], [alt('Satay')]]
+    expect(names(planDishes(current, plates))).toEqual(['1:pad thai:own', '2:Satay:ai'])
+  })
+
+  it('lists a dish once even when two plates look the same', () => {
+    expect(names(planDishes([], [[alt('Pad Thai')], [alt('Pad Thai')], [alt('Satay')]]))).toEqual(['1:Pad Thai:ai', '2:Satay:ai'])
+  })
+
+  it('never goes past 6 dishes, the owner\'s first', () => {
+    const current = [have(1, 'Mine 1', 'own'), have(2, 'Mine 2', 'own')]
+    const plates = Array.from({ length: 6 }, (_, i) => [alt(`Plate ${i + 1}`)])
+    const out = planDishes(current, plates)
+    expect(out).toHaveLength(6)
+    expect(names(out).slice(0, 3)).toEqual(['1:Mine 1:own', '2:Mine 2:own', '3:Plate 1:ai'])
+  })
+
+  it('leaves only the owner\'s dishes when the photo shows no food', () => {
+    const current = [have(1, 'Old guess', 'ai'), have(2, 'My Curry', 'own')]
+    expect(names(planDishes(current, []))).toEqual(['1:My Curry:own'])
+  })
+
+  it('counts positions from 1 with no gaps', () => {
+    const current = [have(2, 'Kept', 'suggestion'), have(5, 'Mine', 'own')]
+    expect(planDishes(current, [[alt('Satay')]]).map(d => d.position)).toEqual([1, 2, 3])
   })
 })

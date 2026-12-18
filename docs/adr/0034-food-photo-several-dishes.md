@@ -47,3 +47,7 @@ What reads the dish today (about 15 places): the Food photos card, `DishSection`
 
 - Is "plate 1 in `food_photos`, the rest in a new table" acceptable, or would you rather have the single-table design above?
 - Is 6 plates the right cap, given the thumbnail size?
+
+## Notes
+
+- **2026-12-18 (helpers):** point 6 refined. Nothing remembers a removed plate, so asking for more dishes again can bring one back. What suggestions do (`planDishes` in `_shared/dishes.ts`): the owner's dishes (`own`, `suggestion`) stay, in their order, and come first; the old AI estimates are dropped; each plate's top alternative follows as a new AI estimate, skipping a dish already in the list (two plates with the same dish are listed once); at most 6 in all, positions 1, 2, 3… with no gaps. The first run on a photo is automatic, so nothing the owner removed is affected; later runs only happen when the owner asks.
