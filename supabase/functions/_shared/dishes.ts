@@ -114,6 +114,45 @@ export function planDishes(current: PhotoDish[], plates: Dish[][]): PhotoDish[] 
   return [...kept, ...fresh].slice(0, MAX_PLATES).map((d, i) => ({ position: i + 1, ...d }))
 }
 
+export type DishPlan = { dishes: PhotoDish[]; suggestions: Dish[]; extraSuggestions: Dish[][] }
+
+/**
+ * What suggest-dish saves for a photo (docs/adr/0034): the photo's dishes (planDishes) and the
+ * alternatives lined up with them. `suggestions` is plate 1's, `extraSuggestions[i]` belongs to
+ * plate i + 2. An AI estimate gets the alternatives of the plate it came from. A dish the owner
+ * chose or typed gets those of the plate that lists it, if any. When Gemini finds a single plate and
+ * the photo already has a dish of the owner's, that plate is taken to be the owner's dish: its new
+ * alternatives are offered for it and no second dish is added (so "Suggest again" on a one-plate
+ * photo still offers other dishes to pick).
+ */
+export function dishPlan(current: PhotoDish[], plates: Dish[][]): DishPlan {
+  if (plates.length === 1 && current.some((d) => d.from !== 'ai')) {
+    const dishes = planDishes(current, [])
+    return { dishes, suggestions: plates[0], extraSuggestions: dishes.slice(1).map((): Dish[] => []) }
+  }
+  const dishes = planDishes(current, plates)
+  const claimed = new Set<Dish[]>()
+  const lists: Dish[][] = dishes.map(() => [])
+  dishes.forEach((d, i) => {
+    if (d.from !== 'ai') return
+    const plate = plates.find((p) => !claimed.has(p) && p[0]?.name.toLowerCase() === d.name.toLowerCase())
+    if (plate) { claimed.add(plate); lists[i] = plate }
+  })
+  dishes.forEach((d, i) => {
+    if (d.from === 'ai') return
+    const plate = plates.find((p) => !claimed.has(p) && p.some((x) => x.name.toLowerCase() === d.name.toLowerCase()))
+    if (plate) { claimed.add(plate); lists[i] = plate }
+  })
+  return { dishes, suggestions: lists[0] ?? [], extraSuggestions: lists.slice(1) }
+}
+
+/** A saved food_photo_dish_suggestions row → plates (plate 1 first), skipping any with no alternatives. */
+export function platesFromSaved(row: unknown): Dish[][] {
+  const r = row && typeof row === 'object' ? (row as Record<string, unknown>) : {}
+  const lists = [r.suggestions, ...(Array.isArray(r.extra_suggestions) ? r.extra_suggestions : [])]
+  return lists.filter((l): l is Dish[] => Array.isArray(l) && l.length > 0)
+}
+
 /** A picked or typed dish, tidied: { ok: true, name, cuisine, country } or { ok: false, message }. */
 export function checkDishChoice(input: { name?: unknown; cuisine?: unknown; country?: unknown }):
   { ok: true; name: string; cuisine: string | null; country: string | null } | { ok: false; message: string } {

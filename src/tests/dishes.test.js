@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   DISH_PROMPT, MAX_DISH_SUGGESTIONS, checkDishSuggestions, checkDishChoice, tasteAtlasLink, dishPrompt,
-  MAX_PLATES, checkDishPlates, planDishes,
+  MAX_PLATES, checkDishPlates, planDishes, dishPlan, platesFromSaved,
 } from '../../supabase/functions/_shared/dishes.ts'
 
 describe('DISH_PROMPT', () => {
@@ -236,5 +236,93 @@ describe('planDishes (what a photo\'s dishes become when suggestions run)', () =
   it('counts positions from 1 with no gaps', () => {
     const current = [have(2, 'Kept', 'suggestion'), have(5, 'Mine', 'own')]
     expect(planDishes(current, [[alt('Satay')]]).map(d => d.position)).toEqual([1, 2, 3])
+  })
+})
+
+// What suggest-dish saves for a photo: the dishes and the alternatives, lined up by position (docs/adr/0034).
+describe('dishPlan', () => {
+  const alt = (name, confidence = 0.8) => ({ name, cuisine: 'Thai', country: 'Thailand', confidence })
+  const have = (position, name, from) => ({ position, name, cuisine: null, country: null, from })
+  const pad = [alt('Pad Thai'), alt('Pad See Ew', 0.1)]
+  const satay = [alt('Satay'), alt('Chicken Skewers', 0.3)]
+  const rolls = [alt('Spring Rolls')]
+
+  it('lines up each plate\'s alternatives with its position', () => {
+    const plan = dishPlan([], [pad, satay, rolls])
+    expect(plan.dishes.map(d => d.name)).toEqual(['Pad Thai', 'Satay', 'Spring Rolls'])
+    expect(plan.suggestions).toEqual(pad)
+    expect(plan.extraSuggestions).toEqual([satay, rolls])
+  })
+
+  it('gives the owner\'s own dishes no alternatives and keeps the rest lined up', () => {
+    const current = [have(1, 'My Curry', 'own'), have(2, 'Old guess', 'ai')]
+    const plan = dishPlan(current, [pad, satay])
+    expect(plan.dishes.map(d => `${d.position}:${d.name}:${d.from}`)).toEqual(['1:My Curry:own', '2:Pad Thai:ai', '3:Satay:ai'])
+    expect(plan.suggestions).toEqual([])
+    expect(plan.extraSuggestions).toEqual([pad, satay])
+  })
+
+  it('gives the owner\'s dish the alternatives of the plate that lists it, and adds no second dish for that plate', () => {
+    const plan = dishPlan([have(1, 'pad thai', 'own')], [pad, satay])
+    expect(plan.dishes.map(d => d.name)).toEqual(['pad thai', 'Satay'])
+    expect(plan.suggestions).toEqual(pad)
+    expect(plan.extraSuggestions).toEqual([satay])
+  })
+
+  it('asking again about a one-plate photo whose dish the owner chose offers new alternatives, not a second dish', () => {
+    const plan = dishPlan([have(1, 'Pad See Ew', 'suggestion')], [pad])
+    expect(plan.dishes.map(d => `${d.position}:${d.name}:${d.from}`)).toEqual(['1:Pad See Ew:suggestion'])
+    expect(plan.suggestions).toEqual(pad)
+    expect(plan.extraSuggestions).toEqual([])
+  })
+
+  it('does the same when the owner typed a dish that Gemini did not list', () => {
+    const plan = dishPlan([have(1, 'My Grandmother\'s Noodles', 'own')], [pad])
+    expect(plan.dishes.map(d => d.name)).toEqual(['My Grandmother\'s Noodles'])
+    expect(plan.suggestions).toEqual(pad)
+  })
+
+  it('still replaces an AI estimate on a one-plate photo', () => {
+    const plan = dishPlan([have(1, 'Old guess', 'ai')], [pad])
+    expect(plan.dishes.map(d => `${d.name}:${d.from}`)).toEqual(['Pad Thai:ai'])
+    expect(plan.suggestions).toEqual(pad)
+  })
+
+  it('has one list of alternatives for each dish after the first, never more than 5', () => {
+    const plates = Array.from({ length: 6 }, (_, i) => [alt(`Plate ${i + 1}`)])
+    const plan = dishPlan([], plates)
+    expect(plan.dishes).toHaveLength(6)
+    expect(plan.extraSuggestions).toHaveLength(5)
+  })
+
+  it('is empty for no plates and no dishes', () => {
+    expect(dishPlan([], [])).toEqual({ dishes: [], suggestions: [], extraSuggestions: [] })
+  })
+
+  it('keeps only the owner\'s dishes, without alternatives, when no plates are found', () => {
+    const plan = dishPlan([have(1, 'My Curry', 'own'), have(2, 'Old guess', 'ai')], [])
+    expect(plan.dishes.map(d => d.name)).toEqual(['My Curry'])
+    expect(plan.suggestions).toEqual([])
+    expect(plan.extraSuggestions).toEqual([])
+  })
+})
+
+describe('platesFromSaved', () => {
+  const alt = (name) => ({ name, cuisine: null, country: null, confidence: 0.5 })
+
+  it('turns saved suggestions back into plates, plate 1 first', () => {
+    const row = { suggestions: [alt('Pad Thai')], extra_suggestions: [[alt('Satay')], [alt('Spring Rolls')]] }
+    expect(platesFromSaved(row)).toEqual([[alt('Pad Thai')], [alt('Satay')], [alt('Spring Rolls')]])
+  })
+
+  it('skips plates with no alternatives', () => {
+    const row = { suggestions: [], extra_suggestions: [[alt('Satay')], []] }
+    expect(platesFromSaved(row)).toEqual([[alt('Satay')]])
+  })
+
+  it('copes with rows from before extra plates, and with nothing', () => {
+    expect(platesFromSaved({ suggestions: [alt('Pad Thai')] })).toEqual([[alt('Pad Thai')]])
+    expect(platesFromSaved(null)).toEqual([])
+    expect(platesFromSaved({})).toEqual([])
   })
 })
