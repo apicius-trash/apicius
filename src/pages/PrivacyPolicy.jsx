@@ -267,10 +267,10 @@ export default function PrivacyPolicy() {
             </p>
             <p className="mt-2">
               After you add a photo, its small copy and the name of its place (for example &quot;Bangkok, Thailand&quot;;
-              never the exact location) are sent to Google&apos;s Gemini API to suggest up to 3 dishes it could be (only
+              never the exact location) are sent to Google&apos;s Gemini API to suggest the dishes it could be, up to 3 for each plate and up to 6 plates (only
               the food is asked about; nothing about you is sent). Only you see the suggestions. The most likely one is
               shown on the photo as an &quot;AI estimate&quot; to whoever can see the photo, until you keep it, replace it
-              with another or your own, or remove it. When you ask for recipes for a photo&apos;s dish, only the dish
+              with another or your own, or remove it. You can add, change or remove each dish yourself. When you ask for recipes for one of a photo&apos;s dishes, only that dish
               (name, cuisine, country) is sent to Gemini, which searches Google for recipe pages; Google keeps that
               search for up to 30 days to build the results. The results are shown to you and not stored. A recipe you
               add for a photo is linked to it, and whoever can see the photo sees that link. The same look also checks the photo for nudity, sexual content, graphic violence and hateful symbols. Until that check has passed, only you can see the photo. If it is flagged, an admin reviews it and you see &quot;Under review&quot;.

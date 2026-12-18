@@ -5,9 +5,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { checkRecipeUrl } from '../../supabase/functions/_shared/recipeLink.ts'
+import { photoDishes } from '@/lib/foodDishes'
 import { findRecipes, importRecipeForPhoto, importRecipeLink, photoRecipes, unlinkPhotoRecipe } from '@/hooks/useFoodPhotos'
 
-// Recipes for one of my food photos' dish (docs/adr/0012 point 7, F4). "Find recipes" shows up to
+// Recipes for the dishes of a food photo (one search per plate since 18 Dec 2026, docs/adr/0034; a recipe I add is linked to the photo, not a plate) (docs/adr/0012 point 7, F4). "Find recipes" shows up to
 // 3 pages from Google (with Google's Search Suggestions, as the Gemini API terms require); nothing
 // is stored and the app never opens them itself. I open one, copy its address and paste it
 // below: that runs the normal link import, and the new recipe is linked to this photo.
@@ -16,14 +17,15 @@ import { findRecipes, importRecipeForPhoto, importRecipeLink, photoRecipes, unli
 export default function FindRecipesSection({ photo, mine = true }) {
   const navigate = useNavigate()
   const [linked, setLinked] = useState(null)
-  const [found, setFound] = useState(null) // { pages, suggestionsHtml }
-  const [searching, setSearching] = useState(false)
+  const [found, setFound] = useState({}) // plate position → { pages, suggestionsHtml }
+  const [searching, setSearching] = useState(null) // the plate position being searched
+  const dishes = photoDishes(photo)
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
   const check = text.trim() ? checkRecipeUrl(text) : null
 
   useEffect(() => {
-    setFound(null); setText(''); setLinked(null)
+    setFound({}); setText(''); setLinked(null)
     let live = true
     photoRecipes(photo.id).then(rows => { if (live) setLinked(shownLinks(rows)) })
     return () => { live = false }
@@ -33,12 +35,12 @@ export default function FindRecipesSection({ photo, mine = true }) {
   // On someone else's photo only ready recipes are listed, as the map's photo sheet always did.
   const shownLinks = (rows) => (mine ? rows : rows.filter(r => r.recipe.status === 'ready'))
 
-  async function search() {
-    setSearching(true)
-    const result = await findRecipes(photo.id)
-    setSearching(false)
+  async function search(position) {
+    setSearching(position)
+    const result = await findRecipes(photo.id, position)
+    setSearching(null)
     if (result.message) { toast.error(result.message); return }
-    setFound(result)
+    setFound(f => ({ ...f, [position]: result }))
   }
 
   async function add(e) {
@@ -59,10 +61,10 @@ export default function FindRecipesSection({ photo, mine = true }) {
     setLinked(list => (list ?? []).filter(r => r.recipe_id !== recipeId))
   }
 
-  if (!photo.dish_name) return null
+  if (dishes.length === 0) return null
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold">Recipes for {photo.dish_name}</h3>
+      <h3 className="text-sm font-semibold">{dishes.length === 1 ? `Recipes for ${dishes[0].name}` : 'Recipes'}</h3>
 
       {linked?.length > 0 && (
         <ul className="space-y-1">
@@ -84,35 +86,42 @@ export default function FindRecipesSection({ photo, mine = true }) {
         </ul>
       )}
 
-      <Button type="button" size="sm" variant="outline" onClick={search} disabled={searching}>
-        {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-        {found ? 'Search again' : 'Find recipes for this dish'}
-      </Button>
+      {dishes.map(d => {
+        const result = found[d.position]
+        return (
+          <div key={d.position} className="space-y-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => search(d.position)} disabled={searching !== null}>
+              {searching === d.position ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+              {result ? 'Search again' : dishes.length === 1 ? 'Find recipes for this dish' : `Find recipes for ${d.name}`}
+            </Button>
 
-      {found && (
-        <div className="space-y-2 rounded-[14px] border border-border p-3">
-          <ul className="space-y-1.5">
-            {found.pages.map(p => (
-              <li key={p.url}>
-                <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2">
-                  {p.title} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
-          {found.suggestionsHtml && (
-            // Google's Search Suggestions, shown as Google sent them; sandboxed (no scripts),
-            // links open in a new tab.
-            <iframe
-              title="Google Search Suggestions"
-              srcDoc={`<base target="_blank">${found.suggestionsHtml}`}
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              className="h-20 w-full rounded-lg border-0 bg-white"
-            />
-          )}
-          <p className="text-[12px] text-muted-foreground">Results from Google Search. Open one, and if you like it, copy its address and paste it below.</p>
-        </div>
-      )}
+            {result && (
+              <div className="space-y-2 rounded-[14px] border border-border p-3">
+                <ul className="space-y-1.5">
+                  {result.pages.map(p => (
+                    <li key={p.url}>
+                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2">
+                        {p.title} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                {result.suggestionsHtml && (
+                  // Google's Search Suggestions, shown as Google sent them; sandboxed (no scripts),
+                  // links open in a new tab.
+                  <iframe
+                    title="Google Search Suggestions"
+                    srcDoc={`<base target="_blank">${result.suggestionsHtml}`}
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    className="h-20 w-full rounded-lg border-0 bg-white"
+                  />
+                )}
+                <p className="text-[12px] text-muted-foreground">Results from Google Search. Open one, and if you like it, copy its address and paste it below.</p>
+              </div>
+            )}
+          </div>
+        )
+      })}
 
       <form onSubmit={add} className="space-y-1">
         <label htmlFor={`recipe-link-${photo.id}`} className="text-[12px] text-muted-foreground">{mine ? 'Add a recipe for this photo by pasting its link' : 'Add a recipe to your recipes by pasting its link'}</label>
