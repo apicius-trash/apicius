@@ -1,6 +1,6 @@
 // Comments on food photos (docs/adr/0035). The database functions check the same rules; these
 // decide what the app shows. The 500-character check is checkComment in social.js.
-import { commentPreview } from './social'
+import { commentAlertText, commentPreview } from './social'
 
 /**
  * Whether I may delete a comment on a photo: my own; as the photo's owner; as an admin; or, on a
@@ -32,4 +32,15 @@ export function photoCommentAlertText(alert) {
     preview: commentPreview(alert?.body),
     where: 'Food map',
   }
+}
+
+/**
+ * One row of my_comment_alerts() as the Social tab shows it: the text plus where tapping it goes.
+ * A recipe comment opens the recipe; a photo comment opens the photo on the food map.
+ */
+export function commentAlertView(alert) {
+  if (alert?.kind === 'photo') {
+    return { ...photoCommentAlertText(alert), to: '/social/map', state: { openPhotoId: alert.photo_id } }
+  }
+  return { ...commentAlertText(alert), to: '/recipes', state: { openRecipeId: alert?.recipe_id } }
 }
