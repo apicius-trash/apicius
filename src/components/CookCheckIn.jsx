@@ -61,7 +61,7 @@ export default function CookCheckIn() {
 
   return (
     <div role="dialog" aria-labelledby="cook-checkin-title"
-      className="fixed inset-x-3 bottom-24 z-[55] mx-auto max-w-sm rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6">
+      className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[55] mx-auto max-w-sm rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6">
       <div className="flex items-start gap-2">
         <h2 id="cook-checkin-title" className="flex-1 text-[15px] font-semibold leading-snug">
           {queue.length > 1 ? <>{checkInTitle(queue)} <span className="block font-normal text-muted-foreground">First: {cook.recipe_name}</span></> : checkInTitle([cook])}
