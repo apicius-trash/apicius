@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canDeletePhotoComment, canEditPhotoComment, photoCommentMark, photoCommentAlertText } from '../lib/photoComments'
+import { canDeletePhotoComment, canEditPhotoComment, photoCommentMark, photoCommentAlertText, commentAlertView } from '../lib/photoComments'
 
 // Comments on food photos (docs/adr/0035).
 const comment = { id: 'c1', author: 'ann', body: 'Where is this?', edited_at: null, hidden_at: null }
@@ -70,5 +70,23 @@ describe('photoCommentAlertText', () => {
   })
   it('shows only the first line of a long comment', () => {
     expect(photoCommentAlertText({ author_name: 'Ann', body: 'First line\nSecond line' }).preview).toBe('First line')
+  })
+})
+
+// One alert row from my_comment_alerts(): a recipe comment or a photo comment.
+describe('commentAlertView', () => {
+  it('describes a recipe comment and opens the recipe', () => {
+    expect(commentAlertView({ kind: 'recipe', recipe_id: 'r1', author_name: 'Anna', recipe_name: 'Lentil stew', body: 'Yum', group_name: 'Family' }))
+      .toEqual({ title: 'Anna commented on Lentil stew', preview: 'Yum', where: 'Family', to: '/recipes', state: { openRecipeId: 'r1' } })
+  })
+  it('treats a row with no kind as a recipe comment (older rows)', () => {
+    expect(commentAlertView({ recipe_id: 'r1', author_name: 'Anna', recipe_name: 'Lentil stew', body: 'Hi' }).to).toBe('/recipes')
+  })
+  it('describes a photo comment and opens the photo on the food map', () => {
+    expect(commentAlertView({ kind: 'photo', photo_id: 'p1', author_name: 'Bob', photo_title: 'Pad Thai', body: 'Where is this?' }))
+      .toEqual({ title: 'Bob commented on your photo of Pad Thai', preview: 'Where is this?', where: 'Food map', to: '/social/map', state: { openPhotoId: 'p1' } })
+  })
+  it('copes with a missing row', () => {
+    expect(commentAlertView(null).to).toBe('/recipes')
   })
 })

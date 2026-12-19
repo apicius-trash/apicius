@@ -282,6 +282,15 @@ export default function PrivacyPolicy() {
               own photos are not counted. These notes are deleted with the photo or your account.
             </p>
             <p className="mt-2">
+              People who can see a photo can comment on it (up to 500 characters; not on photos only you can see).
+              A comment is shown to everyone who can see the photo, with the commenter&apos;s name and the time, and
+              &ldquo;edited&rdquo; if it was changed; we keep only the latest text. The commenter, the photo&apos;s owner, an
+              admin or, for a photo shared with a group, the group&apos;s creator can delete a comment. The photo&apos;s owner
+              sees new comments as alerts on their Social tab; we only store when they last looked at their alerts. A
+              reported comment is hidden as described under Reports. Comments are deleted with the photo or the
+              commenter&apos;s account.
+            </p>
+            <p className="mt-2">
               The place is the nearest city unless you choose an exact spot (for example a restaurant). To find the
               city, your browser sends our server the photo&apos;s location rounded to about 10 km; our server asks
               Geoapify, a place search service with data centres in the EU, for the city there. The exact location

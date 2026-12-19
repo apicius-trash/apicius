@@ -493,6 +493,109 @@ function CommentReportList({ onSuspended }) {
   )
 }
 
+// Comments on food photos someone reported (ADR 0035). Same rules as recipe comments: hidden from everyone
+// but the author and admins until an admin decides; Keep shows it, Remove deletes it.
+function PhotoCommentReportList({ onSuspended }) {
+  const { session } = useAuth()
+  const me = session?.user?.id
+  const [rows, setRows] = useState([])
+  const [names, setNames] = useState({})
+  const [reports, setReports] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(null)
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('food_photo_comments')
+      .select('id, author, body, created_at, hidden_at, photo_id')
+      .not('hidden_at', 'is', null)
+      .order('hidden_at')
+    if (error) {
+      toast.error(`Could not load the reported comments: ${error.message}`)
+      setLoading(false)
+      return
+    }
+    const list = data ?? []
+    setRows(list)
+    if (list.length > 0) {
+      const ids = [...new Set(list.map(r => r.author))]
+      const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids)
+      setNames(Object.fromEntries((profiles ?? []).map(pr => [pr.id, pr.display_name])))
+      const { data: reps } = await supabase.from('content_reports').select('photo_comment_id, reason').in('photo_comment_id', list.map(r => r.id)).is('resolved_at', null)
+      const byComment = {}
+      for (const r of reps ?? []) (byComment[r.photo_comment_id] ??= []).push(r)
+      setReports(byComment)
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  async function decide(comment, decision, suspend = false) {
+    if (!window.confirm(suspend ? SUSPEND_CONFIRM : COMMENT_CONFIRM[decision])) return
+    let note = null
+    if (decision === 'remove') {
+      const typed = window.prompt('Note for the audit log (optional):', '')
+      if (typed === null) return
+      note = cleanReviewNote(typed) || null
+    }
+    setBusy(comment.id)
+    const toastId = toast.loading('Saving decision…')
+    try {
+      const { error } = await supabase.rpc('review_photo_comment_report', { p_comment: comment.id, p_decision: decision, p_note: note })
+      if (error) throw error
+      setRows(prev => prev.filter(r => r.id !== comment.id))
+      if (suspend) {
+        const result = await suspendAfterRemove(comment.author, note, COMMENT_DONE[decision])
+        if (result.ok) toast.success(result.text, { id: toastId })
+        else toast.error(result.text, { id: toastId })
+        onSuspended()
+      } else {
+        toast.success(COMMENT_DONE[decision], { id: toastId })
+      }
+    } catch (err) {
+      toast.error(`Could not save the decision: ${err.message ?? 'unknown error'}`, { id: toastId })
+      load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (loading) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No reported photo comments.</p>
+  return (
+    <div className="flex flex-col gap-4">
+      {rows.map(c => (
+        <Card key={c.id}>
+          <CardContent className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">
+              Reported · {names[c.author] ?? 'Unknown author'} · {dateFormat.format(new Date(c.created_at))}
+              <span className="block">{reportReasonCounts(reports[c.id]).map(r => `${r.label} ×${r.count}`).join(', ') || 'Reported'}</span>
+            </p>
+            <p className="whitespace-pre-line text-[15px]">{c.body}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" className="rounded-full" disabled={busy === c.id} onClick={() => decide(c, 'keep')}>
+                {busy === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+                Keep
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === c.id} onClick={() => decide(c, 'remove')}>
+                <Trash2 className="h-3.5 w-3.5 mr-1" />
+                Remove
+              </Button>
+              {canOfferSuspend('comment', c, me) && (
+                <Button variant="ghost" size="sm" className="rounded-full text-destructive hover:text-destructive" disabled={busy === c.id} onClick={() => decide(c, 'remove', true)}>
+                  <UserX className="h-3.5 w-3.5 mr-1" />
+                  Remove and suspend
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
 // People an admin suspended (ADR 0017 step f part 3b). Lift lets them sign in again and shows their content again.
 function SuspendedList({ refreshKey }) {
   const [rows, setRows] = useState([])
@@ -759,6 +862,14 @@ export default function Review() {
         </p>
       </div>
       <CommentReportList onSuspended={refreshSuspended} />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Reported photo comments</h2>
+        <p className="text-sm text-muted-foreground">
+          Comments on food photos people reported. Only the author and admins see them until you decide.
+          Keep shows the comment again; Remove deletes it.
+        </p>
+      </div>
+      <PhotoCommentReportList onSuspended={refreshSuspended} />
       <div className="space-y-1 pt-2">
         <h2 className="text-xl font-semibold">Suspended people</h2>
         <p className="text-sm text-muted-foreground">
