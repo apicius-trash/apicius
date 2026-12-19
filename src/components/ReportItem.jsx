@@ -7,12 +7,13 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { canReportComment, canReportPhoto, reportErrorMessage, reportReasonsFor } from '@/lib/reports'
 
-// Report button on someone else's food photo or public comment (docs/adr/0017 rule 6, step f
+// Report button on someone else's food photo, public comment or photo comment (docs/adr/0017 rule 6, step f
 // part 2). One report hides the item until an admin has looked at it. Reports go through
 // report_food_photo() / report_recipe_comment(): one per item, ten a day in total with recipe reports.
 const KINDS = {
   photo: { rpc: 'report_food_photo', arg: 'p_photo', noun: 'photo', can: canReportPhoto },
   comment: { rpc: 'report_recipe_comment', arg: 'p_comment', noun: 'comment', can: canReportComment },
+  photo_comment: { rpc: 'report_food_photo_comment', arg: 'p_comment', noun: 'comment', reasons: 'comment', can: canReportComment },
   cook_photo: { rpc: 'report_cook_photo', arg: 'p_photo', noun: 'photo', reasons: 'photo', can: canReportPhoto },
 }
 

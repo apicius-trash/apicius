@@ -13,6 +13,7 @@ import { dishesTitle, photoDishes } from '@/lib/foodDishes'
 import DishSection from '@/components/DishSection'
 import DishLines from '@/components/DishLines'
 import FindRecipesSection from '@/components/FindRecipesSection'
+import PhotoComments from '@/components/PhotoComments'
 import { photoRecipes } from '@/hooks/useFoodPhotos'
 
 // The food map (docs/adr/0012, F2): food photos with a place that I may see, on a world map.
@@ -118,6 +119,7 @@ function PhotoSheet({ photo, onClose, mine = false, onChanged, me }) {
               {url
                 ? <img src={url} alt="" className="max-h-[75vh] w-full rounded-[14px] bg-muted object-contain" />
                 : <div className="flex h-64 items-center justify-center rounded-[14px] bg-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+              <PhotoComments photo={photo} mine={mine} />
               {!mine && <ReportItem kind="photo" item={photo} onReported={() => { onClose(); onChanged?.() }} />}
             </div>
           </>

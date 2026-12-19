@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import PlacePicker from '@/components/PlacePicker'
 import DishSection from '@/components/DishSection'
 import FindRecipesSection from '@/components/FindRecipesSection'
+import PhotoComments from '@/components/PhotoComments'
 import { choiceFor, parseVisibilityChoice, visibilityChoices } from '@/lib/foodPhotoUpload'
 import { foodPhotoUrl } from '@/hooks/useFoodPhotos'
 
@@ -62,6 +63,7 @@ export default function FoodPhotoEditSheet({ photo, groups = [], onClose, onSave
 
           <DishSection photo={photo} onChanged={onDishChanged} />
           <FindRecipesSection photo={photo} />
+          <PhotoComments photo={photo} mine />
 
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Place</h3>
