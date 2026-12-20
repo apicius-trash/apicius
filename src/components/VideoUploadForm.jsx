@@ -13,12 +13,14 @@ import { videoRecipeRow, videoTypeOf, videoUploadMessage } from '@/lib/videoUplo
 // webhook runs parse-recipe, which watches the video with Gemini and then deletes it. The caption
 // is held on the row for seconds and then cleared by parse-recipe.
 
-// The length comes from the file itself; NaN when this browser can't read it.
+// The length comes from the file itself; NaN when this browser can't read it (or takes over 5 seconds).
+// An unreadable length does not stop the upload: only a length that was read can be too long.
 function readDuration(file) {
   return new Promise((resolve) => {
     const video = document.createElement('video')
     const url = URL.createObjectURL(file)
-    const done = (value) => { URL.revokeObjectURL(url); resolve(value) }
+    const done = (value) => { clearTimeout(timer); URL.revokeObjectURL(url); resolve(value) }
+    const timer = setTimeout(() => done(NaN), 5000)
     video.preload = 'metadata'
     video.onloadedmetadata = () => done(video.duration)
     video.onerror = () => done(NaN)
