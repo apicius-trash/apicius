@@ -261,6 +261,19 @@ describe('pagePhotos', () => {
     expect(pagePhotos(html, URL_)).toEqual(['https://blog.example.com/wp-content/uploads/keep.jpg'])
   })
 
+  it('leaves out placeholder pixels and credit badges (mashed.com: Edamam transparent.png)', () => {
+    const html = post(
+      `<a href="https://www.edamam.com"><img src="https://developer.edamam.com/images/transparent.png"></a>`,
+      img('https://blog.example.com/wp-content/uploads/spacer.png'),
+      img('https://blog.example.com/wp-content/uploads/pixel.png'),
+      img('https://blog.example.com/wp-content/uploads/blank.jpg'),
+      img('https://blog.example.com/wp-content/uploads/placeholder.jpg'),
+      img('https://blog.example.com/wp-content/uploads/powered-by-nutrition.png'),
+      img('https://blog.example.com/wp-content/uploads/burger.jpg'),
+    )
+    expect(pagePhotos(html, URL_)).toEqual(['https://blog.example.com/wp-content/uploads/burger.jpg'])
+  })
+
   it('only takes https photos (jpg, png, webp)', () => {
     const html = post(
       img('http://blog.example.com/wp-content/uploads/plain.jpg'),
