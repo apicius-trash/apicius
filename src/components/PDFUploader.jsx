@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { BookOpen, ChevronDown, FileUp, Link2, Loader2, Plus, X } from 'lucide-react'
+import { BookOpen, ChevronDown, FileUp, Link2, Loader2, Plus, Video, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { checkRecipeUrl, linkFilename } from '../../supabase/functions/_shared/recipeLink.ts'
 import UploadQueue from '@/components/UploadQueue'
 import CookbookPhotosForm from '@/components/CookbookPhotosForm'
+import VideoUploadForm from '@/components/VideoUploadForm'
 
 // "Paste a link" (docs/adr/0009): checks the link, then saves a recipe row with source_url
 // and no PDF. The webhook runs parse-recipe, which reads the page; the gallery shows it as
@@ -78,11 +79,12 @@ function LinkForm({ onClose, onAdded }) {
   )
 }
 
-// "Add recipe" in the header: PDF files (as before), a link to a recipe page, or photos of cookbook pages (ADR 0013).
+// "Add recipe" in the header: PDF files (as before), a link to a recipe page, photos of cookbook pages (ADR 0013), or a cooking video (ADR 0036).
 export default function PDFUploader({ onUploadComplete }) {
   const inputRef = useRef(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [cookbookOpen, setCookbookOpen] = useState(false)
+  const [videoOpen, setVideoOpen] = useState(false)
   const { queue, isRunning, summary, submit, clearQueue } = useUploadQueue({ onUploadComplete })
 
   function handleFileChange(e) {
@@ -107,7 +109,7 @@ export default function PDFUploader({ onUploadComplete }) {
           <Button
             disabled={isRunning}
             variant="outline"
-            aria-label={isRunning ? 'Uploading recipes' : 'Add a recipe: PDF files, a link or cookbook photos'}
+            aria-label={isRunning ? 'Uploading recipes' : 'Add a recipe: PDF files, a link, cookbook photos or a cooking video'}
             className="h-11 shrink-0 rounded-full px-3 sm:px-[18px] font-semibold"
           >
             {isRunning ? (
@@ -124,7 +126,7 @@ export default function PDFUploader({ onUploadComplete }) {
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuItem onSelect={() => inputRef.current?.click()} className="gap-2 py-2.5">
             <FileUp className="h-4 w-4" /> PDF files
           </DropdownMenuItem>
@@ -134,10 +136,14 @@ export default function PDFUploader({ onUploadComplete }) {
           <DropdownMenuItem onSelect={() => setCookbookOpen(true)} className="gap-2 py-2.5">
             <BookOpen className="h-4 w-4" /> Cookbook photos
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setVideoOpen(true)} className="gap-2 py-2.5">
+            <Video className="h-4 w-4" /> Upload a cooking video
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {linkOpen && <LinkForm onClose={() => setLinkOpen(false)} onAdded={onUploadComplete} />}
       {cookbookOpen && <CookbookPhotosForm onClose={() => setCookbookOpen(false)} onAdded={onUploadComplete} />}
+      {videoOpen && <VideoUploadForm onClose={() => setVideoOpen(false)} onAdded={onUploadComplete} />}
       <UploadQueue
         queue={queue}
         summary={summary}
