@@ -1,0 +1,158 @@
+// @vitest-environment node
+// Recipes from a cooking video (docs/adr/0036): the pure parts shared by the upload screen and parse-recipe.
+import { describe, it, expect } from 'vitest'
+import {
+  VIDEO_MAX_SECONDS, VIDEO_MAX_BYTES, VIDEO_IMPORTS_PER_DAY, CAPTION_MAX, CREATOR_MAX,
+  checkVideoFile, videoStoragePath, checkVideoCreator, cleanCaption, videoCreatorLabel, estimateText,
+} from '../../supabase/functions/_shared/videoImport.ts'
+
+const MB = 1024 * 1024
+
+describe('limits (ADR 0036 points 2 and 4)', () => {
+  it('are 2 minutes, 50 MB and 5 video imports a day', () => {
+    expect(VIDEO_MAX_SECONDS).toBe(120)
+    expect(VIDEO_MAX_BYTES).toBe(50 * MB)
+    expect(VIDEO_IMPORTS_PER_DAY).toBe(5)
+    expect(CAPTION_MAX).toBe(2000)
+    expect(CREATOR_MAX).toBe(80)
+  })
+})
+
+describe('checkVideoFile', () => {
+  const ok = { type: 'video/mp4', size: 20 * MB, duration: 60 }
+
+  it('accepts MP4, MOV and WebM within the limits', () => {
+    expect(checkVideoFile(ok)).toEqual({ ok: true })
+    expect(checkVideoFile({ ...ok, type: 'video/quicktime' })).toEqual({ ok: true })
+    expect(checkVideoFile({ ...ok, type: 'video/webm' })).toEqual({ ok: true })
+  })
+
+  it('accepts exactly 2 minutes and exactly 50 MB', () => {
+    expect(checkVideoFile({ ...ok, size: 50 * MB, duration: 120 })).toEqual({ ok: true })
+  })
+
+  it('refuses other types', () => {
+    expect(checkVideoFile({ ...ok, type: 'application/pdf' }))
+      .toEqual({ ok: false, message: 'Use an MP4, MOV or WebM video.' })
+    expect(checkVideoFile({ ...ok, type: '' }).ok).toBe(false)
+    expect(checkVideoFile({ ...ok, type: 'video/x-matroska' }).ok).toBe(false)
+  })
+
+  it('refuses an empty file', () => {
+    expect(checkVideoFile({ ...ok, size: 0 })).toEqual({ ok: false, message: 'That video file is empty.' })
+  })
+
+  it('refuses a video over 50 MB', () => {
+    expect(checkVideoFile({ ...ok, size: 50 * MB + 1 }))
+      .toEqual({ ok: false, message: 'That video is over 50 MB. Trim it or save a shorter one.' })
+  })
+
+  it('refuses a video over 2 minutes', () => {
+    expect(checkVideoFile({ ...ok, duration: 120.5 }))
+      .toEqual({ ok: false, message: 'That video is longer than 2 minutes. Trim it or save a shorter one.' })
+  })
+
+  it('refuses a video whose length cannot be read', () => {
+    const msg = 'Could not read that video. Try saving it again as an MP4.'
+    expect(checkVideoFile({ ...ok, duration: NaN })).toEqual({ ok: false, message: msg })
+    expect(checkVideoFile({ ...ok, duration: undefined })).toEqual({ ok: false, message: msg })
+    expect(checkVideoFile({ ...ok, duration: 0 })).toEqual({ ok: false, message: msg })
+    expect(checkVideoFile({ ...ok, duration: Infinity })).toEqual({ ok: false, message: msg })
+  })
+
+  it('copes with nothing at all', () => {
+    expect(checkVideoFile(null).ok).toBe(false)
+    expect(checkVideoFile({}).ok).toBe(false)
+  })
+})
+
+describe('videoStoragePath', () => {
+  it('is <uploader>/<recipe>.<ext> by type', () => {
+    expect(videoStoragePath('u-1', 'r-2', 'video/mp4')).toBe('u-1/r-2.mp4')
+    expect(videoStoragePath('u-1', 'r-2', 'video/quicktime')).toBe('u-1/r-2.mov')
+    expect(videoStoragePath('u-1', 'r-2', 'video/webm')).toBe('u-1/r-2.webm')
+  })
+
+  it('is null for an unsupported type or an id that could change the folder', () => {
+    expect(videoStoragePath('u-1', 'r-2', 'video/x-flv')).toBeNull()
+    expect(videoStoragePath('../x', 'r-2', 'video/mp4')).toBeNull()
+    expect(videoStoragePath('u-1', 'r/2', 'video/mp4')).toBeNull()
+    expect(videoStoragePath('', 'r-2', 'video/mp4')).toBeNull()
+  })
+})
+
+describe('checkVideoCreator', () => {
+  it('accepts a name or a handle, tidied', () => {
+    expect(checkVideoCreator('  Nina   Cooks ')).toEqual({ ok: true, creator: 'Nina Cooks' })
+    expect(checkVideoCreator('@nina.cooks')).toEqual({ ok: true, creator: '@nina.cooks' })
+  })
+
+  it('treats empty as no creator', () => {
+    expect(checkVideoCreator('')).toEqual({ ok: true, creator: null })
+    expect(checkVideoCreator('   ')).toEqual({ ok: true, creator: null })
+    expect(checkVideoCreator(null)).toEqual({ ok: true, creator: null })
+  })
+
+  it('allows 80 characters and refuses more', () => {
+    expect(checkVideoCreator('a'.repeat(80)).ok).toBe(true)
+    expect(checkVideoCreator('a'.repeat(81)))
+      .toEqual({ ok: false, message: 'Keep the creator name under 80 characters.' })
+  })
+
+  it('refuses links and markup', () => {
+    const msg = 'Remove links and code from the creator name. Use a name or a handle like @nina.cooks.'
+    expect(checkVideoCreator('https://www.instagram.com/nina')).toEqual({ ok: false, message: msg })
+    expect(checkVideoCreator('www.nina.com')).toEqual({ ok: false, message: msg })
+    expect(checkVideoCreator('Nina <b>Cooks</b>')).toEqual({ ok: false, message: msg })
+  })
+})
+
+describe('cleanCaption', () => {
+  it('keeps line breaks, which often separate the ingredients', () => {
+    expect(cleanCaption('Ingredients:\n2 eggs\n1 cup flour')).toBe('Ingredients:\n2 eggs\n1 cup flour')
+  })
+
+  it('drops hidden characters, trims, and squeezes long runs of blank lines', () => {
+    expect(cleanCaption('  hi\u200B there\n\n\n\n\nbye \u202E ')).toBe('hi there\n\nbye')
+  })
+
+  it('keeps links and hashtags: the caption is only read by Gemini and never stored', () => {
+    expect(cleanCaption('Full recipe: https://example.com/r #dinner')).toBe('Full recipe: https://example.com/r #dinner')
+  })
+
+  it('cuts at 2000 characters', () => {
+    expect(cleanCaption('a'.repeat(2500))).toHaveLength(2000)
+  })
+
+  it('is null when there is nothing', () => {
+    expect(cleanCaption('')).toBeNull()
+    expect(cleanCaption(' \n \u200B ')).toBeNull()
+    expect(cleanCaption(null)).toBeNull()
+    expect(cleanCaption(42)).toBeNull()
+  })
+})
+
+describe('videoCreatorLabel', () => {
+  it('is "Video by <creator>", or null without one', () => {
+    expect(videoCreatorLabel('@nina.cooks')).toBe('Video by @nina.cooks')
+    expect(videoCreatorLabel(null)).toBeNull()
+    expect(videoCreatorLabel('')).toBeNull()
+  })
+})
+
+describe('estimateText', () => {
+  it('puts ~ in front of an estimated amount', () => {
+    expect(estimateText('2 tbsp', true)).toBe('~2 tbsp')
+  })
+
+  it('leaves a stated amount alone', () => {
+    expect(estimateText('2 tbsp', false)).toBe('2 tbsp')
+    expect(estimateText('2 tbsp', undefined)).toBe('2 tbsp')
+  })
+
+  it('never doubles the ~ and copes with no text', () => {
+    expect(estimateText('~2 tbsp', true)).toBe('~2 tbsp')
+    expect(estimateText('', true)).toBe('')
+    expect(estimateText(null, true)).toBe('')
+  })
+})

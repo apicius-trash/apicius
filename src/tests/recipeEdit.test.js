@@ -1,6 +1,6 @@
 // Recipe editing (ADR 0015): checking an edit before save_recipe_edit() checks it again.
 import { describe, it, expect } from 'vitest'
-import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck, keepWeights,
+import { EDIT_LIMITS, parseQuantity, checkRecipeEdit, canonicalGuess, ingredientsChanged, editFormFrom, saveModes, copyLabel, withOriginalFiles, reparseCheck, keepWeights, keepAmountEstimates,
   stepsFormFrom, addStep, removeStep, moveStep, stepsChanged, planStepPhotos, photosForSteps } from '@/lib/recipeEdit'
 
 describe('parseQuantity', () => {
@@ -389,5 +389,39 @@ describe('photosForSteps (which photo each step shows)', () => {
   })
   it('no steps, no photos', () => {
     expect(photosForSteps(0, rows, null)).toEqual([])
+  })
+})
+
+describe('keepAmountEstimates (ADR 0036 point 8)', () => {
+  const before = [
+    { id: 'a', name: 'flour', quantity: 1, unit: 'cup', amount_estimated: true },
+    { id: 'b', name: 'onion', quantity: 2, unit: null, amount_estimated: false },
+  ]
+  const edit = (over, id = 'a') => ({ id, name: 'flour', quantity: 1, unit: 'cup', preparation: null, ...over })
+  const flag = (line) => keepAmountEstimates([line], before)[0].amount_estimated
+
+  it('keeps the estimate of a line whose amount did not change', () => {
+    expect(flag(edit({}))).toBe(true)
+  })
+
+  it('keeps it when only the preparation note changes', () => {
+    expect(flag(edit({ preparation: 'sifted' }))).toBe(true)
+  })
+
+  it('clears it when the owner changes the amount, the unit or the name', () => {
+    expect(flag(edit({ quantity: 2 }))).toBe(false)
+    expect(flag(edit({ unit: 'tbsp' }))).toBe(false)
+    expect(flag(edit({ name: 'rye flour' }))).toBe(false)
+  })
+
+  it('is false for a line that was not an estimate, a new line, or a line without an id', () => {
+    expect(flag(edit({ id: 'b', name: 'onion', quantity: 2, unit: null }))).toBe(false)
+    expect(flag(edit({ id: 'zzz' }))).toBe(false)
+    expect(flag(edit({ id: undefined }))).toBe(false)
+  })
+
+  it('keeps every other field and copes with nothing', () => {
+    expect(keepAmountEstimates([edit({ preparation: 'sifted' })], before)[0]).toMatchObject({ id: 'a', preparation: 'sifted' })
+    expect(keepAmountEstimates(null, null)).toEqual([])
   })
 })
