@@ -70,6 +70,18 @@ export default function PrivacyPolicy() {
               Google&apos;s Gemini API to read the recipe and, if printed, the book&apos;s title and page.
             </p>
             <p className="mt-2">
+              You can also add a recipe from a cooking video you saved (an MP4, MOV or WebM of up to 2 minutes and 50 MB). The
+              video goes to private storage that only you, the app&apos;s admins and the server can open, and the server sends
+              it to Google&apos;s Gemini API, which watches and listens to it (it may show or record people and voices) to write the
+              recipe. Gemini also checks it, like a PDF, for unacceptable content and for other people&apos;s personal details. The
+              video is deleted from our storage and from Gemini as soon as the recipe is made, or fails or is rejected; a leftover
+              is deleted within a day, and Google removes any file it still holds after 48 hours. Only the recipe is kept; nobody else
+              sees the video. If you type a caption, it is held for a few seconds so the server can read it with the video, and is
+              then cleared; it is not kept. The creator name you may add (a name or handle, never a link) is kept with the recipe and
+              shown as &quot;Video by …&quot;. Amounts Gemini has to guess from what it sees are marked with a ~. You can add 5
+              videos a day.
+            </p>
+            <p className="mt-2">
               You can edit a recipe&apos;s name, ingredients and times. On a recipe you added, your edit can replace it
               for everyone. On anyone else&apos;s recipe, your edit is saved as your own copy, stored with your name; only
               you and the people in your household see it, unless you share it with friends. A copy keeps showing the

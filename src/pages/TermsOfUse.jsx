@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TERMS_VERSION } from '@/lib/terms'
 
-// Terms of use (3 Dec 2026; checks, reports and suspension added 10 Dec; share links 12 Dec). When this text changes, change TERMS_VERSION in src/lib/terms.js
+// Terms of use (3 Dec 2026; checks, reports and suspension added 10 Dec; share links 12 Dec; cooking videos 20 Dec). When this text changes, change TERMS_VERSION in src/lib/terms.js
 // to the date of the change: everyone is then asked to accept again.
 export default function TermsOfUse() {
   return (
@@ -23,7 +23,7 @@ export default function TermsOfUse() {
             <h2 className="font-semibold text-base mb-2">What Apicius is</h2>
             <p>
               A free, non-commercial recipe app run by two friends for friends. You can collect recipes from PDF recipe
-              cards, recipe web pages and photos of cookbook pages; plan the week and get one shopping list; optionally
+              cards, recipe web pages, photos of cookbook pages and cooking videos you saved; plan the week and get one shopping list; optionally
               send that list to your Albert Heijn account; and share recipes, comments and food photos with friends and
               groups.
             </p>
@@ -63,6 +63,7 @@ export default function TermsOfUse() {
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>copyrighted material you are not allowed to share, such as scans of whole cookbooks or magazines, recipes from paid services, or other people&apos;s photos;</li>
               <li>more of a cookbook than the page or two of a recipe you cook, and always with the book&apos;s title so it is credited;</li>
+              <li>cooking videos you are not allowed to use: only upload videos you made, or have permission to use (the app does not fetch videos from other sites);</li>
               <li>photos of other people without their permission, or anyone else&apos;s personal details;</li>
               <li>anything illegal, hateful or offensive.</li>
             </ul>
@@ -101,6 +102,7 @@ export default function TermsOfUse() {
             <h2 className="font-semibold text-base mb-2">AI features</h2>
             <p>
               Google&apos;s Gemini reads your uploads and suggests nutrition values, protein swaps, dishes and recipes.
+              From a cooking video it also works out amounts that are not said or shown; those are marked with a ~.
               These can be wrong. Check ingredients, allergens and cooking times yourself before you rely on them.
             </p>
           </section>
