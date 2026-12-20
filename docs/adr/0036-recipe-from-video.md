@@ -51,3 +51,7 @@ Chris's decisions (20 Dec 2026):
 - Is a 50 MB upload to Gemini from an Edge Function acceptable (time and memory), or should the spike come before this ADR is accepted?
 - Is 5 video imports per person per day a sensible start?
 - The creator is a name or handle only, because of the plain-text rule in ADR 0016. Would you rather allow a link, checked as `source_url` is?
+
+## Notes
+
+- **2026-12-20 (migration):** one column more than point 3 says: `recipes.from_video` (boolean). The video is deleted after parsing and `video_path` is cleared, so the recipe needs another way to show it has a source; `from_video` is that. Rules in the migration: `video_path` only with `from_video`; `video_path` in the uploader's own folder; a video recipe has no PDF, link or photos; a copy never has a video file. The limit of 5 a day does not count copies made by editing. `save_recipe_edit` takes `amount_estimated` per line and leaves `video_path` empty on a copy.
