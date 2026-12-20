@@ -19,7 +19,7 @@ export function useRecipeIngredients(recipeId) {
 
     supabase
       .from('ingredients')
-      .select('id, name, quantity, unit, preparation, display_order, weight_g')
+      .select('id, name, quantity, unit, preparation, display_order, weight_g, amount_estimated')
       .eq('recipe_id', recipeId)
       .order('display_order', { ascending: true })
       .then(({ data, error }) => {

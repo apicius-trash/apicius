@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
   if (linkState(link, recipe ? { status: recipe.status, owner_suspended: ownerSuspended } : null, now) !== 'ok') return unavailable()
 
   const { data: ingredients } = await admin.from('ingredients')
-    .select('name, quantity, unit, preparation, display_order, weight_g').eq('recipe_id', recipe.id)
+    .select('name, quantity, unit, preparation, display_order, weight_g, amount_estimated').eq('recipe_id', recipe.id)
 
   // The saved swap options (docs/adr/0029): only what exists, never asked from Gemini here. publicSwapOptions keeps
   // the whitelisted fields; no ids, batches or people reach the page.

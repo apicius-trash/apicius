@@ -147,7 +147,7 @@ function FailedCard({ recipe, onRetry, onDelete, deleting, retrying }) {
         {recipe.rejection_reason === 'link_unreadable' ? (
           <p className="text-sm text-muted-foreground">This site doesn't let Apicius read the recipe. Save it as a PDF and upload that instead.</p>
         ) : (
-          maxRetries && <p className="text-sm text-muted-foreground">Please delete and re-upload</p>
+          maxRetries && <p className="text-sm text-muted-foreground">{recipe.from_video ? 'The video is deleted after reading. Delete this and upload it again.' : 'Please delete and re-upload'}</p>
         )}
       </div>
       <div className="flex gap-2">
@@ -909,7 +909,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                       : <ImageIcon className="h-4 w-4" />}
                   </Button>
                 )}
-                {adminMode && !recipe.is_copy && (
+                {adminMode && !recipe.is_copy && !recipe.from_video && (
                   <Button
                     variant="ghost"
                     size="icon"

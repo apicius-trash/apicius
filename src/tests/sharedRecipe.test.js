@@ -115,9 +115,22 @@ describe('publicRecipeView', () => {
   it('lists ingredients in display order with only name, quantity, unit, preparation and weight', () => {
     const v = publicRecipeView(recipe, ingredients, null)
     expect(v.ingredients).toEqual([
-      { name: 'onion', quantity: 1, unit: null, preparation: 'diced', weight_g: null },
-      { name: 'salt', quantity: 1, unit: 'tsp', preparation: null, weight_g: 6 },
+      { name: 'onion', quantity: 1, unit: null, preparation: 'diced', weight_g: null, amount_estimated: false },
+      { name: 'salt', quantity: 1, unit: 'tsp', preparation: null, weight_g: 6, amount_estimated: false },
     ])
+  })
+  it('marks an amount that was only guessed from a video (ADR 0036), and nothing else', () => {
+    const rows = [
+      { name: 'a', quantity: 1, amount_estimated: true, display_order: 1 },
+      { name: 'b', quantity: 1, amount_estimated: 'true', display_order: 2 },
+      { name: 'c', quantity: 1, display_order: 3 },
+    ]
+    const v = publicRecipeView(recipe, rows, null)
+    expect(v.ingredients.map(i => i.amount_estimated)).toEqual([true, false, false])
+  })
+  it('names the creator of a video recipe, and has null for any other recipe', () => {
+    expect(publicRecipeView({ ...recipe, from_video: true, video_creator: '@nina.cooks' }, ingredients, null).video_creator).toBe('@nina.cooks')
+    expect(publicRecipeView(recipe, ingredients, null).video_creator).toBeNull()
   })
   it('gives the nutrition values and which are estimates', () => {
     const v = publicRecipeView(recipe, ingredients, null)
@@ -134,7 +147,7 @@ describe('publicRecipeView', () => {
     }
     expect(Object.keys(v).sort()).toEqual([
       'cook_time_minutes', 'cover_url', 'cuisine', 'diet', 'difficulty', 'ingredients', 'name', 'nutrition',
-      'prep_time_minutes', 'protein_source', 'servings', 'source_name', 'steps', 'swaps', 'tags',
+      'prep_time_minutes', 'protein_source', 'servings', 'source_name', 'steps', 'swaps', 'tags', 'video_creator',
     ])
   })
   it('copes with a bare recipe', () => {

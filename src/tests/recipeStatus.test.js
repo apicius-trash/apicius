@@ -124,6 +124,13 @@ describe('recipeCardState', () => {
     expect(recipeCardState(usedUp, admin)).toEqual({ kind: 'failed', retryVia: 'admin-reparse' })
   })
 
+  it('never offers a retry for a failed video recipe, because its video is deleted (ADR 0036)', () => {
+    const video = recipe('a', 'failed', ME, { retry_count: 0, from_video: true })
+    expect(recipeCardState(video, normal)).toEqual({ kind: 'failed', retryVia: null, uploadAgain: true })
+    expect(recipeCardState(video, admin)).toEqual({ kind: 'failed', retryVia: null, uploadAgain: true })
+    expect(recipeCardState(recipe('b', 'failed', OTHER, { from_video: true }), normal)).toBeNull()
+  })
+
   it("shows someone else's failed recipe only in admin mode, retried through admin-reparse", () => {
     const theirs = recipe('b', 'failed', OTHER, { retry_count: 1 })
     expect(recipeCardState(theirs, normal)).toBeNull()
