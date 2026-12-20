@@ -40,6 +40,8 @@ export interface CleanIngredient {
   preparation: string | null
   display_order: number
   weight_g: number | null
+  /** Only set (true) for a video recipe's amount that was guessed from what the video shows (ADR 0036). */
+  amount_estimated?: boolean
 }
 
 export interface CleanRecipe {
@@ -206,6 +208,7 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
       preparation: shortText(item.preparation),
       display_order: typeof order === 'number' && Number.isInteger(order) && order > 0 ? order : ingredients.length + 1,
       weight_g: weight !== null && weight > 0 && weight <= RECIPE_LIMITS.weight_g ? weight : null,
+      ...(item.amount_estimated === true && quantity !== null && quantity >= 0 && quantity <= RECIPE_LIMITS.quantity ? { amount_estimated: true } : {}),
     })
   }
   if (ingredients.length === 0 || ingredients.length > RECIPE_LIMITS.ingredients) return invalid

@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
   const cutoff48h = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString()
   const { data: failedRecipes } = await supabase
     .from('recipes')
-    .select('id, storage_path, cover_path, page_images, page_photos, recipe_step_images(storage_path)')
+    .select('id, storage_path, cover_path, page_images, page_photos, video_path, recipe_step_images(storage_path)')
     .in('status', ['failed', 'rejected'])
     .lt('processing_completed_at', cutoff48h)
 
@@ -34,6 +34,9 @@ Deno.serve(async (req) => {
     ].filter(Boolean)
     if (paths.length > 0) {
       await supabase.storage.from('recipe-pdfs').remove(paths)
+    }
+    if (recipe.video_path) {
+      await supabase.storage.from('recipe-videos').remove([recipe.video_path])
     }
     await supabase.from('recipes').delete().eq('id', recipe.id)
     cleaned++
@@ -61,7 +64,24 @@ Deno.serve(async (req) => {
     .eq('status', 'processing')
     .lt('processing_started_at', cutoff30m)
 
-  return new Response(JSON.stringify({ cleaned }), {
+  // 4. Leftover videos (docs/adr/0036 point 6): parse-recipe deletes a video after parsing, so one
+  // still there a day later means the function died half-way. Delete the file and clear the path.
+  const cutoff24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
+  const { data: oldVideos } = await supabase
+    .from('recipes')
+    .select('id, video_path')
+    .not('video_path', 'is', null)
+    .lt('created_at', cutoff24h)
+  let videosRemoved = 0
+  for (const recipe of oldVideos ?? []) {
+    const { error } = await supabase.storage.from('recipe-videos').remove([recipe.video_path])
+    if (!error) {
+      await supabase.from('recipes').update({ video_path: null }).eq('id', recipe.id)
+      videosRemoved++
+    }
+  }
+
+  return new Response(JSON.stringify({ cleaned, videosRemoved }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })

@@ -38,13 +38,15 @@ Deno.serve(async (req) => {
 
   const { data: recipe } = await supabase
     .from('recipes')
-    .select('id, status, retry_count, uploaded_by')
+    .select('id, status, retry_count, uploaded_by, from_video')
     .eq('id', recipeId)
     .single()
 
   if (!recipe) return new Response('Not found', { status: 404, headers: corsHeaders })
   if (recipe.uploaded_by !== user.id) return new Response('Forbidden', { status: 403, headers: corsHeaders })
   if (recipe.status !== 'failed') return new Response('Recipe is not failed', { status: 400, headers: corsHeaders })
+  // The video is deleted after parsing (ADR 0036), so there is nothing to read again: upload it again.
+  if (recipe.from_video) return new Response('A video recipe cannot be retried; upload the video again', { status: 400, headers: corsHeaders })
   if ((recipe.retry_count ?? 0) >= 3) return new Response('Max retries exceeded', { status: 400, headers: corsHeaders })
 
   // Reset to pending — DB webhook will re-fire parse-recipe automatically
