@@ -188,6 +188,21 @@ export function keepWeights(edited, before) {
   })
 }
 
+/**
+ * The edit form's ingredient lines with `amount_estimated` set again (ADR 0036 point 8). A line keeps
+ * its estimate only while its name, unit and amount are what they were: once the owner changes the
+ * amount the number is theirs and no longer a guess. New lines and lines that were not estimates get false.
+ */
+export function keepAmountEstimates(edited, before) {
+  const old = new Map((before ?? []).filter(b => b?.id != null).map(b => [b.id, b]))
+  return (edited ?? []).map(line => {
+    const was = line?.id != null ? old.get(line.id) : undefined
+    const same = was?.amount_estimated === true && was.name === line.name
+      && unitKey(was.unit) === unitKey(line.unit) && Number(was.quantity) === Number(line.quantity)
+    return { ...line, amount_estimated: Boolean(same) }
+  })
+}
+
 // --- Editing steps (docs/adr/0028) ---
 
 /** The edit form's steps: [{ key, text, photo }], one per step, photo = the id of the step's photo row or null. */
