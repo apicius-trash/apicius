@@ -37,6 +37,11 @@ describe('sharedIngredientLine', () => {
     expect(sharedIngredientLine({ name: 'olive oil', quantity: 2, unit: 'tbsp', preparation: null })).toBe('2 tbsp olive oil')
     expect(sharedIngredientLine({ name: 'onion', quantity: 1, unit: null, preparation: 'finely diced' })).toBe('1 onion, finely diced')
   })
+  it('puts ~ in front of an amount that was only guessed from a video (ADR 0036)', () => {
+    expect(sharedIngredientLine({ name: 'olive oil', quantity: 2, unit: 'tbsp', preparation: null, amount_estimated: true })).toBe('~2 tbsp olive oil')
+    expect(sharedIngredientLine({ name: 'olive oil', quantity: 2, unit: 'tbsp', preparation: null, amount_estimated: false })).toBe('2 tbsp olive oil')
+    expect(sharedIngredientLine({ name: 'salt', quantity: null, unit: null, preparation: null, amount_estimated: true })).toBe('salt')
+  })
   it('rounds the amount the way the recipe page does', () => {
     expect(sharedIngredientLine({ name: 'flour', quantity: 2.345, unit: 'cup', preparation: null })).toBe('2⅓ cup flour')
     expect(sharedIngredientLine({ name: 'milk', quantity: 249.6, unit: 'ml', preparation: null })).toBe('250 ml milk')

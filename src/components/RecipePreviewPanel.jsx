@@ -27,6 +27,7 @@ import { useRecipeStepImages } from '@/hooks/useRecipeStepImages'
 import { useAuth } from '@/context/AuthContext'
 import { convertIngredientUnit, formatTemperatureText } from '@/lib/units'
 import { measureParts } from '@/lib/fractions'
+import { estimateText, videoCreatorLabel } from '../../supabase/functions/_shared/videoImport.ts'
 import StepText, { StepColorSwitch } from '@/components/StepText'
 import { useStepColors } from '@/hooks/useStepColors'
 import { useWeights } from '@/hooks/useWeights'
@@ -41,7 +42,7 @@ import { initialScaleState, servingsFromScale } from '@/lib/listServings'
 function ingredientParts(ingredient, unitPrefs) {
   const converted = convertIngredientUnit(ingredient.quantity, ingredient.unit, unitPrefs)
   const { amount: shown, unit } = measureParts(converted.quantity, converted.unit)
-  const amount = [shown || null, unit || null].filter(Boolean).join(' ')
+  const amount = [estimateText(shown, ingredient.amount_estimated) || null, unit || null].filter(Boolean).join(' ')
   const name = ingredient.preparation ? `${ingredient.name}, ${ingredient.preparation}` : ingredient.name
   return { amount, name }
 }
@@ -551,6 +552,9 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
           <div className="flex flex-col gap-2">
             {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{eyebrow}</p>}
             <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05] tracking-[-0.01em]">{name}</h1>
+            {recipe.from_video && videoCreatorLabel(recipe.video_creator) && (
+              <p className="text-[15px] text-muted-foreground">{videoCreatorLabel(recipe.video_creator)}</p>
+            )}
             {(uploader || sourceHost) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-[15px] text-muted-foreground">

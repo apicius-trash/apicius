@@ -2,6 +2,7 @@
 // the Share panel. Pure.
 import { convertIngredientUnit, roundForDisplay } from '@/lib/units'
 import { measureParts } from '@/lib/fractions'
+import { estimateText } from '../../supabase/functions/_shared/videoImport.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -27,7 +28,7 @@ export function sharedIngredientLine(ingredient, prefs) {
   const { amount, unit } = typeof quantity === 'number' && quantity > 0
     ? measureParts(quantity, converted.unit, String(roundForDisplay(quantity, converted.unit)))
     : { amount: '', unit: converted.unit }
-  const main = [amount, unit, name].filter(part => typeof part === 'string' ? part.trim() : part).join(' ')
+  const main = [estimateText(amount, ingredient?.amount_estimated), unit, name].filter(part => typeof part === 'string' ? part.trim() : part).join(' ')
   return preparation ? `${main}, ${preparation}` : main
 }
 

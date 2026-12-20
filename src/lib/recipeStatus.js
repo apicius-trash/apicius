@@ -96,6 +96,8 @@ export function recipeCardState(recipe, { userId, adminMode = false, watchedIds 
       return null
 
     case 'failed': {
+      // A video recipe's video is deleted after parsing (ADR 0036): nothing to retry, upload it again.
+      if (recipe.from_video) return own || adminMode ? { kind: 'failed', retryVia: null, uploadAgain: true } : null
       const retriesUsedUp = (recipe.retry_count ?? 0) >= RETRY_PARSE_LIMIT
       if (own && !retriesUsedUp) return { kind: 'failed', retryVia: 'retry-parse' }
       if (adminMode) return { kind: 'failed', retryVia: 'admin-reparse' }

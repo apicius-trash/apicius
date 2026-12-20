@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
-import { addStep, canonicalGuess, checkRecipeEdit, editFormFrom, ingredientsChanged, keepWeights, moveStep, removeStep, saveModes, stepsChanged, stepsFormFrom } from '@/lib/recipeEdit'
+import { addStep, canonicalGuess, checkRecipeEdit, editFormFrom, ingredientsChanged, keepAmountEstimates, keepWeights, moveStep, removeStep, saveModes, stepsChanged, stepsFormFrom } from '@/lib/recipeEdit'
 import { useAuth } from '@/context/AuthContext'
 import { useRecipeIngredients } from '@/hooks/useRecipeIngredients'
 import { useRecipeStepImages } from '@/hooks/useRecipeStepImages'
@@ -97,7 +97,7 @@ export default function RecipeEditSheet({ open, recipe, onClose, onSaved }) {
       p_prep: v.prep_time_minutes,
       p_cook: v.cook_time_minutes,
       ...(sendSteps ? { p_steps: v.steps.map(st => ({ text: st.text, photo: st.photo })) } : {}),
-      p_ingredients: keepWeights(v.ingredients, ingredients).map(i => ({
+      p_ingredients: keepAmountEstimates(keepWeights(v.ingredients, ingredients), ingredients).map(i => ({
         ...i,
         // Unchanged names keep the shopping name parse-recipe chose (the server keeps it);
         // new or renamed ones get a tidy guess.

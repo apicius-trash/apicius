@@ -150,6 +150,8 @@ export function publicRecipeView(
       unit: orNull(row.unit),
       preparation: orNull(row.preparation),
       weight_g: orNull(row.weight_g),
+      // Only an amount guessed from a video is marked (ADR 0036).
+      amount_estimated: row.amount_estimated === true,
     }))
 
   const nutrition: Record<string, unknown> = {}
@@ -159,6 +161,8 @@ export function publicRecipeView(
   return {
     name: orNull(recipe.name),
     source_name: orNull(recipe.source_name),
+    // A video recipe's creator, a plain name or handle (ADR 0036).
+    video_creator: recipe.from_video ? orNull(recipe.video_creator) : null,
     cover_url: coverUrl ?? null,
     prep_time_minutes: orNull(recipe.prep_time_minutes),
     cook_time_minutes: orNull(recipe.cook_time_minutes),
