@@ -279,11 +279,13 @@ const PHOTO_EXT = /\.(jpe?g|png|webp)$/i
 // Words in a file name, alt text or class that mean site chrome, not the dish: logos, people,
 // icons, share and social buttons, app-store badges, ads and gallery controls (4 Dec 2026, after
 // supichka.com's Facebook button and App Store badges showed up). "ad(s)" and "share" only as
-// whole words, so "salad" or "shared-plates" still pass.
+// whole words, so "salad" or "shared-plates" still pass. Also placeholder pixels and credit badges
+// (20 Dec 2026: mashed.com showed Edamam's transparent.png).
 const NOT_A_PHOTO = new RegExp([
   'logo', 'avatar', 'author', 'gravatar', 'icon', 'badge', 'sprite', 'emoji', 'headshot', 'profile',
   'facebook', 'pinterest', 'pinit', 'instagram', 'twitter', 'whatsapp', 'social', 'banner', 'button',
   'app-?store', 'google-?play', 'download', 'available', 'magnifier', 'arrow', 'print', 'sponsor',
+  'transparent', 'spacer', 'pixel', 'blank', 'placeholder', 'powered-?by', 'edamam',
   '(?:^|[^a-z])(?:ads?|share)(?:[^a-z]|$)',
 ].join('|'), 'i')
 const SIZE_SUFFIX = /-(\d+)x(\d+)(?=\.[a-z0-9]+$)/i
