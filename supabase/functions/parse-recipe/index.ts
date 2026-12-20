@@ -4,6 +4,9 @@ import { LinkError, safeFetch } from '../_shared/safeFetch.ts'
 import { UNREAD_PAGE_RULE, pageWasRead } from '../_shared/linkRead.ts'
 import { MAX_COOKBOOK_PHOTOS, cleanCookbookSource, cookbookPromptPrefix, isJpeg } from '../_shared/cookbook.ts'
 import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeOutput.ts'
+import {
+  VIDEO_FIELDS_PROMPT, VIDEO_MAX_BYTES, VIDEO_PROMPT_PREFIX, captionPart, filesApiState, videoMimeType,
+} from '../_shared/videoImport.ts'
 import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
 import { WEIGHT_RULES } from '../_shared/ingredientWeights.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
@@ -138,6 +141,7 @@ interface Ingredient {
   preparation: string | null
   display_order: number
   weight_g?: number | null
+  amount_estimated?: boolean
 }
 
 const NUTRITION_KEYS = [
@@ -240,6 +244,55 @@ async function checkFetchedImages(
     }
   }
   return combineVerdicts(verdicts)
+}
+
+// Recipes from a video (docs/adr/0036): the video goes to Gemini's Files API, because a normal
+// request takes about 20 MB. The 50 MB file is held once in memory (not streamed), then the
+// function waits until Gemini has processed it. Each failure has a short code used as the reason.
+const GEMINI_API = 'https://generativelanguage.googleapis.com'
+const VIDEO_UPLOAD_TIMEOUT_MS = 60_000
+const VIDEO_READY_WAIT_MS = 40_000
+
+async function uploadVideoToGemini(blob: Blob, mime: string): Promise<{ name: string; uri: string }> {
+  const start = await fetch(`${GEMINI_API}/upload/v1beta/files?key=${GEMINI_API_KEY}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Upload-Protocol': 'resumable',
+      'X-Goog-Upload-Command': 'start',
+      'X-Goog-Upload-Header-Content-Length': String(blob.size),
+      'X-Goog-Upload-Header-Content-Type': mime,
+    },
+    body: JSON.stringify({ file: { display_name: 'recipe-video' } }),
+    signal: AbortSignal.timeout(15_000),
+  })
+  const uploadUrl = start.headers.get('x-goog-upload-url')
+  await start.body?.cancel()
+  if (!start.ok || !uploadUrl || !uploadUrl.startsWith(`${GEMINI_API}/`)) throw new Error('video_upload_failed')
+
+  const done = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: { 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize' },
+    body: blob,
+    signal: AbortSignal.timeout(VIDEO_UPLOAD_TIMEOUT_MS),
+  })
+  if (!done.ok) { await done.body?.cancel(); throw new Error('video_upload_failed') }
+  const file = (await done.json())?.file
+  if (typeof file?.name !== 'string' || typeof file?.uri !== 'string') throw new Error('video_upload_failed')
+  return { name: file.name, uri: file.uri }
+}
+
+async function waitForVideo(name: string): Promise<void> {
+  const deadline = Date.now() + VIDEO_READY_WAIT_MS
+  while (true) {
+    const res = await fetch(`${GEMINI_API}/v1beta/${name}?key=${GEMINI_API_KEY}`, { signal: AbortSignal.timeout(10_000) })
+    const state = res.ok ? filesApiState(await res.json()) : 'failed'
+    if (!res.ok) await res.body?.cancel()
+    if (state === 'ready') return
+    if (state === 'failed') throw new Error('video_unreadable')
+    if (Date.now() + 2000 > deadline) throw new Error('video_not_ready')
+    await sleep(2000)
+  }
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -390,14 +443,21 @@ Deno.serve(async (req) => {
   }
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
+  const startedAt = Date.now()
+
+  // A video's caption travels on the row for seconds (docs/adr/0036): read it here, and the claim
+  // below clears it, so it is never kept, whatever happens next.
+  const { data: captionRow } = await supabase
+    .from('recipes').select('video_caption').eq('id', recipeId).eq('status', 'pending').maybeSingle()
+  const videoCaption: string | null = captionRow?.video_caption ?? null
 
   // Atomic claim — prevents double-processing on concurrent webhook deliveries
   const { data: claimed, error: claimError } = await supabase
     .from('recipes')
-    .update({ status: 'processing', processing_started_at: new Date().toISOString() })
+    .update({ status: 'processing', processing_started_at: new Date().toISOString(), video_caption: null })
     .eq('id', recipeId)
     .eq('status', 'pending')
-    .select('id, storage_path, source_url, page_photos, cookbook_title, cookbook_page, uploaded_by, retry_count, checks_waived')
+    .select('id, storage_path, source_url, page_photos, cookbook_title, cookbook_page, uploaded_by, retry_count, checks_waived, from_video, video_path')
     .maybeSingle()
 
   if (claimError) console.log(`[${executionId}] claim error: ${claimError.message}`)
@@ -406,10 +466,36 @@ Deno.serve(async (req) => {
     return new Response('Already processing or not pending', { status: 200 })
   }
   const pagePhotoPaths: string[] = (claimed.page_photos ?? []).slice(0, MAX_COOKBOOK_PHOTOS)
-  console.log(`[${executionId}] claimed recipe ${claimed.storage_path ? `storage_path=${claimed.storage_path}` : pagePhotoPaths.length ? `cookbook photos=${pagePhotoPaths.length}` : `link=${linkFilename(claimed.source_url ?? '')}`}`)
+  console.log(`[${executionId}] claimed recipe ${claimed.storage_path ? `storage_path=${claimed.storage_path}` : pagePhotoPaths.length ? `cookbook photos=${pagePhotoPaths.length}` : claimed.from_video ? 'video' : `link=${linkFilename(claimed.source_url ?? '')}`}`)
+
+  // The video is deleted after parsing, whatever the result (docs/adr/0036 point 6): the file at Gemini
+  // and the file in storage. A file that cannot be deleted now is removed by cleanup-recipes.
+  let geminiFileName: string | null = null
+  let videoPath: string | null = claimed.video_path ?? null
+  async function dropVideo() {
+    if (geminiFileName) {
+      try {
+        const res = await fetch(`${GEMINI_API}/v1beta/${geminiFileName}?key=${GEMINI_API_KEY}`, { method: 'DELETE', signal: AbortSignal.timeout(10_000) })
+        await res.body?.cancel()
+      } catch (err) {
+        console.warn(`[${executionId}] Gemini file not deleted (Google removes it after 48 hours): ${(err as Error).message}`)
+      }
+      geminiFileName = null
+    }
+    if (videoPath) {
+      const { error } = await supabase.storage.from('recipe-videos').remove([videoPath])
+      if (error) {
+        console.warn(`[${executionId}] video not deleted, cleanup will: ${error.message}`)
+      } else {
+        videoPath = null
+        await supabase.from('recipes').update({ video_path: null }).eq('id', recipeId)
+      }
+    }
+  }
 
   async function setFailed(reason: string, incrementRetry = true) {
     console.log(`[${executionId}] setFailed reason=${reason}`)
+    await dropVideo()
     const update: Record<string, unknown> = {
       status: 'failed',
       rejection_reason: reason,
@@ -423,6 +509,7 @@ Deno.serve(async (req) => {
 
   async function setRejected(existingId: string) {
     console.log(`[${executionId}] setRejected duplicate of ${existingId}`)
+    await dropVideo()
     await supabase.from('recipes').update({
       status: 'rejected',
       rejection_reason: `duplicate:${existingId}`,
@@ -434,6 +521,7 @@ Deno.serve(async (req) => {
   // content → flagged for an admin, files kept and readable by admins only. Neither is retried.
   async function setModerated(verdict: 'not_a_recipe' | 'unsafe_content' | 'personal_data') {
     console.log(`[${executionId}] moderated: ${verdict}`)
+    await dropVideo()
     // Personal data (ADR 0017 step d): the files are deleted at once, not after 48 hours. A leftover
     // is still removed by the cleanup, with the row.
     if (verdict === 'personal_data') {
@@ -466,6 +554,8 @@ Deno.serve(async (req) => {
     let pagePhotoUrls: string[] = []
     // Cookbook photos (docs/adr/0013): the pages are read as images, in order.
     const isCookbook = !claimed.storage_path && pagePhotoPaths.length > 0
+    // A video (docs/adr/0036): read through the Files API.
+    const isVideo = claimed.from_video === true
 
     if (claimed.storage_path) {
       console.log(`[${executionId}] downloading PDF from storage`)
@@ -511,6 +601,39 @@ Deno.serve(async (req) => {
         sourceParts.push({ inline_data: { mime_type: 'image/jpeg', data: uint8ToBase64(bytes) } })
       }
       promptPrefix = cookbookPromptPrefix(pagePhotoPaths.length)
+    } else if (isVideo) {
+      // The file is deleted after parsing, so a retry or reparse has nothing to read.
+      const mime = videoMimeType(videoPath)
+      if (!videoPath || !mime) {
+        await setFailed('video_gone', false)
+        return new Response('OK', { status: 200 })
+      }
+      log('downloading video from storage')
+      const { data: videoBlob, error: videoError } = await supabase.storage.from('recipe-videos').download(videoPath)
+      if (videoError || !videoBlob) {
+        log(`video download failed: ${videoError?.message}`)
+        await setFailed('storage_download_failed')
+        return new Response('OK', { status: 200 })
+      }
+      if (videoBlob.size === 0 || videoBlob.size > VIDEO_MAX_BYTES) {
+        await setFailed('invalid_file', false)
+        return new Response('OK', { status: 200 })
+      }
+      log(`video downloaded bytes=${videoBlob.size}`)
+      try {
+        const uploaded = await uploadVideoToGemini(videoBlob, mime)
+        geminiFileName = uploaded.name
+        await waitForVideo(uploaded.name)
+        log(`video ready at Gemini after ${Date.now() - startedAt} ms`)
+        sourceParts = [{ file_data: { mime_type: mime, file_uri: uploaded.uri } }]
+      } catch (err) {
+        log(`video not usable: ${(err as Error).message}`)
+        await setFailed((err as Error).message.startsWith('video_') ? (err as Error).message : 'video_upload_failed')
+        return new Response('OK', { status: 200 })
+      }
+      const caption = captionPart(videoCaption)
+      if (caption) sourceParts.push(caption)
+      promptPrefix = VIDEO_PROMPT_PREFIX
     } else if (claimed.source_url) {
       const { data: linkDupe } = await supabase
         .from('recipes')
@@ -577,7 +700,7 @@ Deno.serve(async (req) => {
 
     console.log(`[${executionId}] calling Gemini`)
     const system_instruction = { parts: [{ text: SYSTEM_INSTRUCTION }] }
-    const instructions = EXTRACTION_PROMPT + (checksWaived ? '' : CHECKS_PROMPT)
+    const instructions = EXTRACTION_PROMPT + (checksWaived ? '' : CHECKS_PROMPT) + (isVideo ? VIDEO_FIELDS_PROMPT : '')
     const safety = safetySettings(checksWaived)
     const geminiPayload = readUrl
       ? {
@@ -600,14 +723,19 @@ Deno.serve(async (req) => {
         }
     const geminiStarted = Date.now()
     const used: { model?: GeminiModel } = {}
-    let geminiRes = await callGemini(geminiPayload, log, { used })
+    // The function has to finish within its wall-clock limit; the video's upload and processing
+    // already used some of it, so the Gemini budget shrinks by that.
+    const geminiBudget = isVideo
+      ? Math.max(30_000, Math.min(GEMINI_TOTAL_BUDGET_MS, 140_000 - (Date.now() - startedAt)))
+      : GEMINI_TOTAL_BUDGET_MS
+    let geminiRes = await callGemini(geminiPayload, log, { used, budgetMs: geminiBudget })
     let reply = geminiRes.ok ? readGeminiReply(await geminiRes.json()) : null
 
     // RECITATION: Gemini withheld its answer because the output was too close
     // to published text (recipe steps copied from the card). Its filter isn't
     // deterministic, so retry once on the model that didn't give that reply,
     // if there's time left.
-    const timeLeft = GEMINI_TOTAL_BUDGET_MS - (Date.now() - geminiStarted)
+    const timeLeft = geminiBudget - (Date.now() - geminiStarted)
     if (reply && !reply.text && reply.why === 'RECITATION' && timeLeft > GEMINI_MIN_RETRY_BUDGET_MS) {
       const retryModel = otherModel(used.model ?? GEMINI_PRIMARY)
       log(`Gemini withheld reply (RECITATION) from ${used.model?.id}, retrying once on ${retryModel.id}`)
@@ -727,6 +855,8 @@ Deno.serve(async (req) => {
       preparation: ing.preparation ?? null,
       display_order: ing.display_order,
       weight_g: ing.weight_g ?? null,
+      // Only a video's amounts can be guesses (docs/adr/0036); other sources never set it.
+      amount_estimated: isVideo && ing.amount_estimated === true && ing.quantity != null,
     }))
 
     console.log(`[${executionId}] inserting ${ingredientRows.length} ingredients`)
@@ -890,6 +1020,7 @@ Deno.serve(async (req) => {
       if (linkPhotos.old.length > 0) await supabase.storage.from('recipe-pdfs').remove(linkPhotos.old)
     }
 
+    await dropVideo()
     console.log(`[${executionId}] done — recipe is ready`)
     return new Response('OK', { status: 200 })
   } catch (err) {

@@ -218,6 +218,18 @@ describe('cleanParsedRecipe', () => {
       expect(recipe.ingredients.map(i => i.weight_g)).toEqual(weights.map(() => null))
     })
 
+    it('keeps amount_estimated only when it is exactly true and the line has an amount (ADR 0036)', () => {
+      const { recipe } = clean({ ingredients: [
+        ingredient({ amount_estimated: true }),
+        ingredient({ amount_estimated: 'true', display_order: 2 }),
+        ingredient({ amount_estimated: 1, display_order: 3 }),
+        ingredient({ amount_estimated: false, display_order: 4 }),
+        ingredient({ amount_estimated: true, quantity: null, display_order: 5 }),
+        ingredient({ display_order: 6 }),
+      ] })
+      expect(recipe.ingredients.map(i => i.amount_estimated === true)).toEqual([true, false, false, false, false, false])
+    })
+
     it('drop entries without a usable name, and number display_order when it is missing', () => {
       const { recipe } = clean({ ingredients: [ingredient({ name: ' ' }), ingredient({ name: ' garlic ', display_order: undefined })] })
       expect(recipe.ingredients).toEqual([ingredient({ name: 'garlic', display_order: 1 })])
