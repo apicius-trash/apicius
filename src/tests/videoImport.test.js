@@ -53,12 +53,18 @@ describe('checkVideoFile', () => {
       .toEqual({ ok: false, message: 'That video is longer than 2 minutes. Trim it or save a shorter one.' })
   })
 
-  it('refuses a video whose length cannot be read', () => {
-    const msg = 'Could not read that video. Try saving it again as an MP4.'
-    expect(checkVideoFile({ ...ok, duration: NaN })).toEqual({ ok: false, message: msg })
-    expect(checkVideoFile({ ...ok, duration: undefined })).toEqual({ ok: false, message: msg })
-    expect(checkVideoFile({ ...ok, duration: 0 })).toEqual({ ok: false, message: msg })
-    expect(checkVideoFile({ ...ok, duration: Infinity })).toEqual({ ok: false, message: msg })
+  it('accepts a video whose length the browser cannot read, as long as the type and size are fine', () => {
+    // Some codecs (HEVC from a phone, say) or files without the length in the header cannot be read
+    // in the browser; the bucket still bounds the size.
+    for (const duration of [NaN, undefined, null, 0, -1, Infinity]) {
+      expect(checkVideoFile({ ...ok, duration })).toEqual({ ok: true })
+    }
+  })
+
+  it('still refuses a wrong type or size when the length cannot be read', () => {
+    expect(checkVideoFile({ ...ok, duration: NaN, type: 'video/avi' }).ok).toBe(false)
+    expect(checkVideoFile({ ...ok, duration: NaN, size: 51 * MB }).ok).toBe(false)
+    expect(checkVideoFile({ ...ok, duration: NaN, size: 0 }).ok).toBe(false)
   })
 
   it('copes with nothing at all', () => {

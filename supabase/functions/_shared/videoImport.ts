@@ -34,10 +34,10 @@ export function checkVideoFile(file: { type?: unknown; size?: unknown; duration?
   if (!EXTENSIONS[type]) return { ok: false, message: 'Use an MP4, MOV or WebM video.' }
   if (!(size > 0)) return { ok: false, message: 'That video file is empty.' }
   if (size > VIDEO_MAX_BYTES) return { ok: false, message: 'That video is over 50 MB. Trim it or save a shorter one.' }
-  if (!Number.isFinite(duration) || duration <= 0) {
-    return { ok: false, message: 'Could not read that video. Try saving it again as an MP4.' }
-  }
-  if (duration > VIDEO_MAX_SECONDS) {
+  // A length the browser cannot read (a codec it cannot play, such as HEVC from a phone, or no length
+  // in the file's header) is not a reason to refuse: the type and size are checked, and the bucket
+  // enforces the size. Only a length that was read can be too long.
+  if (Number.isFinite(duration) && duration > VIDEO_MAX_SECONDS) {
     return { ok: false, message: 'That video is longer than 2 minutes. Trim it or save a shorter one.' }
   }
   return { ok: true }
