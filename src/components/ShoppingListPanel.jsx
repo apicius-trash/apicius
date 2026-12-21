@@ -17,7 +17,7 @@ import { matchSummary } from '@/lib/ingredientMappings'
 import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 import { recipeDiet, swapIngredientsMap, swapLabel } from '@/lib/proteinSwap'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
-import { groupByAisle, inAisleOrder } from '@/lib/aisles'
+import { groupByAisle, remindersLines } from '@/lib/aisles'
 import { computeScaleFactorFromIngredient } from '@/lib/scaling'
 import { unitOptionsFor, unitOptionValueFor } from '@/lib/units'
 import { measureText, measureParts } from '@/lib/fractions'
@@ -269,14 +269,13 @@ export default function ShoppingListPanel({ shoppingList }) {
   }
 
   function handleCopyForReminders() {
-    // Same order as the list on screen: aisle by aisle, not one flat list.
-    const lines = inAisleOrder(sortedItems.filter(item => !isChecked(item)))
-      .map(item => {
-        const qty = getBuyQty(item)
-        const name = shoppingName(item.name)
-        if (qty === null) return name
-        return `${name} (${qtyWithUnit(qty, item.unit)})`
-      })
+    // Same layout as the list on screen: an aisle heading, then that aisle's items.
+    const lines = remindersLines(sortedItems.filter(item => !isChecked(item)), item => {
+      const qty = getBuyQty(item)
+      const name = shoppingName(item.name)
+      if (qty === null) return name
+      return `${name} (${qtyWithUnit(qty, item.unit)})`
+    })
 
     navigator.clipboard
       .writeText(lines.join('\n'))
