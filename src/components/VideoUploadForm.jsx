@@ -1,17 +1,21 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2, Plus, Video, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { CAPTION_MAX, CREATOR_MAX, checkVideoFile } from '../../supabase/functions/_shared/videoImport.ts'
-import { videoRecipeRow, videoTypeOf, videoUploadMessage } from '@/lib/videoUpload'
+import { clampFrameTime, defaultFrameTime, videoRecipeRow, videoTypeOf, videoUploadMessage } from '@/lib/videoUpload'
+import { coverPhotoPath } from '@/lib/recipeCover'
+import { captureFrame } from '@/lib/videoFrame'
 
 // "Upload a cooking video" (docs/adr/0036): add a recipe from a saved video or screen recording
 // (up to 2 minutes and 50 MB). The browser checks the file, uploads it to the private recipe-videos
 // bucket in your own folder, and saves a pending recipe row with from_video and video_path; the
 // webhook runs parse-recipe, which watches the video with Gemini and then deletes it. The caption
-// is held on the row for seconds and then cleared by parse-recipe.
+// is held on the row for seconds and then cleared by parse-recipe. When the browser can play the video,
+// a scrubber picks a still of the finished dish: it is drawn on a canvas here, uploaded as the recipe's
+// cover and saved with the row (the video itself is never kept).
 
 // The length comes from the file itself; NaN when this browser can't read it (or takes over 5 seconds).
 // An unreadable length does not stop the upload: only a length that was read can be too long.
@@ -37,6 +41,20 @@ export default function VideoUploadForm({ onClose, onAdded }) {
   const [caption, setCaption] = useState('')
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(null) // progress text
+  const [duration, setDuration] = useState(NaN) // seconds; NaN when this browser can't read it
+  const [previewUrl, setPreviewUrl] = useState(null)
+  const [frameAt, setFrameAt] = useState(0)
+  const [useFrame, setUseFrame] = useState(true)
+  const [previewOk, setPreviewOk] = useState(false) // the browser has a picture for the chosen frame
+  const videoRef = useRef(null)
+
+  // A local address for the chosen file, so the picker can show it; released when it changes.
+  useEffect(() => {
+    if (!file) { setPreviewUrl(null); return undefined }
+    const url = URL.createObjectURL(file)
+    setPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
 
   async function choose(e) {
     const chosen = e.target.files?.[0]
@@ -44,10 +62,21 @@ export default function VideoUploadForm({ onClose, onAdded }) {
     if (!chosen) return
     setFileError('')
     setFile(null)
+    setPreviewOk(false)
     const type = videoTypeOf(chosen)
-    const check = checkVideoFile({ type, size: chosen.size, duration: type ? await readDuration(chosen) : NaN })
+    const length = type ? await readDuration(chosen) : NaN
+    const check = checkVideoFile({ type, size: chosen.size, duration: length })
     if (!check.ok) { setFileError(check.message); return }
+    setDuration(length)
+    setFrameAt(defaultFrameTime(length) ?? 0)
+    setUseFrame(true)
     setFile(chosen)
+  }
+
+  function moveTo(value) {
+    const t = clampFrameTime(value, duration)
+    setFrameAt(t)
+    if (videoRef.current) videoRef.current.currentTime = t
   }
 
   async function submit(e) {
@@ -59,11 +88,27 @@ export default function VideoUploadForm({ onClose, onAdded }) {
       userId: me, recipeId: crypto.randomUUID(), type: videoTypeOf(file), name: file.name, creator, caption,
     })
     if (!made.ok) { setFormError(made.message); return }
-    const { row } = made
+    // The picked frame goes up first, as the recipe's cover. If it can't be made or uploaded the
+    // recipe is still added, just without a cover.
+    let coverPath = null
+    const coverBucket = supabase.storage.from('recipe-pdfs')
+    if (showPicker && useFrame) {
+      setBusy('Saving the cover photo…')
+      const blob = await captureFrame(videoRef.current).catch(() => null)
+      if (blob) {
+        const path = coverPhotoPath(me, crypto.randomUUID())
+        const { error: coverError } = await coverBucket.upload(path, blob, { contentType: 'image/jpeg' })
+        if (!coverError) coverPath = path
+      }
+    }
+    const { row } = videoRecipeRow({
+      userId: me, recipeId: made.row.id, type: videoTypeOf(file), name: file.name, creator, caption, coverPath,
+    })
     setBusy('Uploading the video…')
     const bucket = supabase.storage.from('recipe-videos')
     const { error: uploadError } = await bucket.upload(row.video_path, file, { contentType: videoTypeOf(file), upsert: false })
     if (uploadError) {
+      if (coverPath) await coverBucket.remove([coverPath])
       setBusy(null)
       toast.error(videoUploadMessage(uploadError.message))
       return
@@ -72,6 +117,7 @@ export default function VideoUploadForm({ onClose, onAdded }) {
     const { error } = await supabase.from('recipes').insert(row)
     if (error) {
       await bucket.remove([row.video_path])
+      if (coverPath) await coverBucket.remove([coverPath])
       setBusy(null)
       toast.error(videoUploadMessage(error.message))
       return
@@ -81,6 +127,8 @@ export default function VideoUploadForm({ onClose, onAdded }) {
     onAdded?.()
     onClose()
   }
+
+  const showPicker = Boolean(file && previewUrl && Number.isFinite(duration) && duration > 0 && previewOk)
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-16" onClick={busy ? undefined : onClose}>
@@ -100,7 +148,7 @@ export default function VideoUploadForm({ onClose, onAdded }) {
         <p className="text-[13px] text-muted-foreground">
           Choose a video you saved: an MP4, MOV or WebM of up to 2 minutes and 50 MB. Gemini watches and listens to it and writes
           the recipe. Amounts it has to guess are marked with a ~ so you can correct them. The video is deleted once the recipe
-          is made; only the recipe is kept.
+          is made; only the recipe and the still you pick for its cover are kept.
         </p>
 
         <input ref={inputRef} type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" className="hidden" onChange={choose} />
@@ -111,6 +159,44 @@ export default function VideoUploadForm({ onClose, onAdded }) {
           {file && <span className="min-w-0 truncate text-sm">{file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB</span>}
         </div>
         {fileError && <p className="text-sm text-destructive" role="alert">{fileError}</p>}
+
+        {file && previewUrl && Number.isFinite(duration) && duration > 0 && (
+          <div className="flex flex-col gap-2">
+            <video
+              ref={videoRef}
+              src={previewUrl}
+              muted
+              playsInline
+              preload="auto"
+              className={previewOk ? 'max-h-[320px] w-full rounded-xl bg-black object-contain' : 'hidden'}
+              onLoadedMetadata={(e) => { e.currentTarget.currentTime = frameAt }}
+              onLoadedData={(e) => setPreviewOk(e.currentTarget.videoWidth > 0)}
+              onError={() => setPreviewOk(false)}
+            />
+            {previewOk && (
+              <>
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                  Pick a still of the finished dish for the cover photo
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration}
+                    step={0.1}
+                    value={frameAt}
+                    onChange={(e) => moveTo(e.target.value)}
+                    disabled={Boolean(busy) || !useFrame}
+                    aria-label="Frame to use as the cover photo"
+                    className="w-full"
+                  />
+                </label>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={useFrame} onChange={(e) => setUseFrame(e.target.checked)} disabled={Boolean(busy)} className="h-4 w-4" />
+                  Use this frame as the cover photo
+                </label>
+              </>
+            )}
+          </div>
+        )}
 
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Creator (optional)

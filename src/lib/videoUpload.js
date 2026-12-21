@@ -2,6 +2,7 @@
 // is, the recipe row to save, and the plain message for an upload error. No browser APIs.
 
 import { checkVideoCreator, cleanCaption, videoStoragePath } from '../../supabase/functions/_shared/videoImport.ts'
+import { ownCoverFile } from './recipeCover'
 
 const TYPE_BY_EXTENSION = {
   mp4: 'video/mp4',
@@ -26,10 +27,29 @@ export function videoFilename(name) {
 }
 
 /**
+ * Where the frame picker opens, in seconds: 85% of the way through (the finished dish is usually near
+ * the end), at least half a second before the very end (often a fade or a logo). null when the length
+ * could not be read, so the form shows no picker.
+ */
+export function defaultFrameTime(duration) {
+  const length = Number(duration)
+  if (!Number.isFinite(length) || length <= 0) return null
+  return Math.max(0, Math.min(length * 0.85, length - 0.5))
+}
+
+/** A picked time kept inside the video: a number from 0 to its length; 0 for anything that is not a number. */
+export function clampFrameTime(time, duration) {
+  const t = typeof time === 'string' && time.trim() === '' ? NaN : Number(time)
+  if (!Number.isFinite(t)) return 0
+  const length = Number(duration)
+  return Math.max(0, Number.isFinite(length) ? Math.min(t, length) : t)
+}
+
+/**
  * The pending recipe row for an uploaded video: { ok: true, row } or { ok: false, message }.
  * The creator and caption are checked and tidied here; the database checks the creator again.
  */
-export function videoRecipeRow({ userId, recipeId, type, name, creator, caption }) {
+export function videoRecipeRow({ userId, recipeId, type, name, creator, caption, coverPath = null }) {
   const path = videoStoragePath(userId, recipeId, type)
   if (!path) return { ok: false, message: 'Use an MP4, MOV or WebM video.' }
   const who = checkVideoCreator(creator)
@@ -44,6 +64,8 @@ export function videoRecipeRow({ userId, recipeId, type, name, creator, caption 
       video_path: path,
       video_creator: who.creator,
       video_caption: cleanCaption(caption),
+      // The still picked as the cover (uploaded first); only ever from the uploader's own covers folder.
+      ...(ownCoverFile(coverPath, userId) ? { cover_path: coverPath } : {}),
       status: 'pending',
     },
   }

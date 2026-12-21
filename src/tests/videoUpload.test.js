@@ -1,7 +1,7 @@
 // The upload screen's pure steps for "Upload a cooking video" (docs/adr/0036): which type a file is,
 // the recipe row's file name and fields, and the plain message for an upload error.
 import { describe, it, expect } from 'vitest'
-import { videoTypeOf, videoFilename, videoRecipeRow, videoUploadMessage } from '@/lib/videoUpload'
+import { videoTypeOf, videoFilename, videoRecipeRow, videoUploadMessage, defaultFrameTime, clampFrameTime } from '@/lib/videoUpload'
 
 describe('videoTypeOf', () => {
   it('uses the type the browser gives when it is a supported one', () => {
@@ -69,6 +69,64 @@ describe('videoRecipeRow', () => {
 
   it('refuses a type that is not a video the app takes', () => {
     expect(videoRecipeRow({ ...base, type: '' })).toEqual({ ok: false, message: 'Use an MP4, MOV or WebM video.' })
+  })
+
+  it('has no cover_path unless a cover frame was uploaded', () => {
+    expect(videoRecipeRow(base).row).not.toHaveProperty('cover_path')
+    expect(videoRecipeRow({ ...base, coverPath: null }).row).not.toHaveProperty('cover_path')
+  })
+
+  it('carries the cover frame path when it is in the uploader\'s own covers folder', () => {
+    const coverPath = 'covers/u-1/0b0e8c6e-1c2a-4f6e-9a55-2f7c1d9a8e11.jpg'
+    expect(videoRecipeRow({ ...base, coverPath }).row.cover_path).toBe(coverPath)
+  })
+
+  it('leaves out a cover path that is not in the uploader\'s own covers folder', () => {
+    expect(videoRecipeRow({ ...base, coverPath: 'covers/someone-else/x.jpg' }).row).not.toHaveProperty('cover_path')
+    expect(videoRecipeRow({ ...base, coverPath: 'covers/u-1/../other/x.jpg' }).row).not.toHaveProperty('cover_path')
+    expect(videoRecipeRow({ ...base, coverPath: 'recipes/u-1/x.pdf' }).row).not.toHaveProperty('cover_path')
+  })
+})
+
+describe('defaultFrameTime', () => {
+  it('opens the picker near the end, where the finished dish usually is (85% of the length)', () => {
+    expect(defaultFrameTime(100)).toBe(85)
+    expect(defaultFrameTime(60)).toBe(51)
+  })
+
+  it('stays at least half a second before the very end, which is often a fade or a logo', () => {
+    expect(defaultFrameTime(2)).toBe(1.5)
+    expect(defaultFrameTime(1)).toBe(0.5)
+  })
+
+  it('is 0 for a clip shorter than half a second', () => {
+    expect(defaultFrameTime(0.4)).toBe(0)
+  })
+
+  it('is null when the length could not be read, so no picker is shown', () => {
+    expect(defaultFrameTime(NaN)).toBeNull()
+    expect(defaultFrameTime(0)).toBeNull()
+    expect(defaultFrameTime(-3)).toBeNull()
+    expect(defaultFrameTime(Infinity)).toBeNull()
+    expect(defaultFrameTime(undefined)).toBeNull()
+  })
+})
+
+describe('clampFrameTime', () => {
+  it('keeps a time inside the video', () => {
+    expect(clampFrameTime(12.5, 60)).toBe(12.5)
+    expect(clampFrameTime(-4, 60)).toBe(0)
+    expect(clampFrameTime(75, 60)).toBe(60)
+  })
+
+  it('reads a number typed as text', () => {
+    expect(clampFrameTime('12.5', 60)).toBe(12.5)
+  })
+
+  it('is 0 for anything that is not a number', () => {
+    expect(clampFrameTime('', 60)).toBe(0)
+    expect(clampFrameTime(NaN, 60)).toBe(0)
+    expect(clampFrameTime(undefined, 60)).toBe(0)
   })
 })
 
