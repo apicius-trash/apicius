@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { AISLES, aisleFor, groupByAisle, inAisleOrder } from '@/lib/aisles'
+import { AISLES, aisleFor, groupByAisle, remindersLines } from '@/lib/aisles'
 
 describe('AISLES', () => {
   it('lists the aisles in shop-walking order, with Household and Other last', () => {
@@ -110,36 +110,42 @@ describe('groupByAisle', () => {
   })
 })
 
-// "Copy for Reminders" copies the list in the order the shopping list shows it: aisle by aisle.
-describe('inAisleOrder', () => {
+// "Copy for Reminders" copies the list as the shopping list shows it: an aisle heading, then that aisle's items.
+describe('remindersLines', () => {
   const items = [
-    { name: 'feta cheese' },
-    { name: 'spinach' },
-    { name: 'mystery item' },
-    { name: 'garlic powder' },
-    { name: 'zucchini' },
+    { name: 'feta cheese', line: 'feta cheese (200 g)' },
+    { name: 'spinach', line: 'spinach' },
+    { name: 'mystery item', line: 'mystery item (1)' },
+    { name: 'garlic powder', line: 'garlic powder' },
+    { name: 'zucchini', line: 'zucchini (2)' },
   ]
+  const lineFor = (item) => item.line
 
-  it('lists the items aisle by aisle in the order of the shopping list, keeping item order within an aisle', () => {
-    expect(inAisleOrder(items).map(i => i.name)).toEqual(['spinach', 'zucchini', 'feta cheese', 'garlic powder', 'mystery item'])
+  it('puts each aisle heading before its items, aisle by aisle, keeping item order within an aisle', () => {
+    expect(remindersLines(items, lineFor)).toEqual([
+      'Produce', 'spinach', 'zucchini (2)',
+      'Dairy & eggs', 'feta cheese (200 g)',
+      'Herbs & spices', 'garlic powder',
+      'Other', 'mystery item (1)',
+    ])
   })
 
-  it('is the same order as groupByAisle shows', () => {
-    expect(inAisleOrder(items)).toEqual(groupByAisle(items).flatMap(g => g.items))
+  it('leaves out aisles with nothing to buy', () => {
+    expect(remindersLines([items[1]], lineFor)).toEqual(['Produce', 'spinach'])
+  })
+
+  it('uses the given way of reading a name to choose the aisle', () => {
+    const rows = [{ label: 'feta cheese' }, { label: 'spinach' }]
+    expect(remindersLines(rows, (r) => r.label, (r) => r.label)).toEqual(['Produce', 'spinach', 'Dairy & eggs', 'feta cheese'])
   })
 
   it('does not change the list it is given', () => {
     const copy = [...items]
-    inAisleOrder(items)
+    remindersLines(items, lineFor)
     expect(items).toEqual(copy)
   })
 
-  it('uses the given way of reading a name', () => {
-    const rows = [{ label: 'feta cheese' }, { label: 'spinach' }]
-    expect(inAisleOrder(rows, (r) => r.label).map(r => r.label)).toEqual(['spinach', 'feta cheese'])
-  })
-
   it('returns an empty list for no items', () => {
-    expect(inAisleOrder([])).toEqual([])
+    expect(remindersLines([], lineFor)).toEqual([])
   })
 })

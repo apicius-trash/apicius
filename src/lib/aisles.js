@@ -53,8 +53,8 @@ export function groupByAisle(items, getName = (item) => item.name) {
   return AISLES.filter((aisle) => buckets.get(aisle).length > 0).map((aisle) => ({ aisle, items: buckets.get(aisle) }))
 }
 
-// The items in the order the shopping list shows them: aisle by aisle, each aisle's items in
-// their own order. "Copy for Reminders" uses it so the pasted list keeps the screen's order.
-export function inAisleOrder(items, getName = (item) => item.name) {
-  return groupByAisle(items, getName).flatMap((group) => group.items)
+// The lines "Copy for Reminders" pastes: an aisle heading, then that aisle's items, aisle by aisle
+// (same order as the shopping list on screen). lineFor turns one item into its line of text.
+export function remindersLines(items, lineFor, getName = (item) => item.name) {
+  return groupByAisle(items, getName).flatMap((group) => [group.aisle, ...group.items.map(lineFor)])
 }
