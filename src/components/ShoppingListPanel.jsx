@@ -166,6 +166,7 @@ function SaveWeekButton() {
 export default function ShoppingListPanel({ shoppingList }) {
   // Shopping list lines follow the same volume / mass preference as the recipe view.
   const { unitPrefs } = useAuth()
+  const navigate = useNavigate()
   const ingredientMappings = useIngredientMappings()
   const {
     recipeSelections,
@@ -315,21 +316,28 @@ export default function ShoppingListPanel({ shoppingList }) {
     return (
       <article key={recipe_id} className="flex flex-col gap-3 rounded-[18px] border border-border bg-card p-3.5">
         <div className="flex items-center gap-3">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
-            {recipe?.cover_path && coverUrls[recipe.cover_path] ? (
-              <img src={coverUrls[recipe.cover_path]} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <FileText className="h-5 w-5 text-muted-foreground" />
-            )}
-          </div>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-base font-semibold leading-snug">{name}</span>
-            {swap && (
-              <span className="text-[13px] text-muted-foreground">
-                {swapLabel(swap.direction, swap_mode, recipeDiet(recipe)) ?? 'Swapped'}: {swap.title}
-              </span>
-            )}
-          </span>
+          <button
+            type="button"
+            aria-label={`Open ${name}`}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left hover:opacity-90"
+            onClick={() => navigate('/recipes', { state: { openRecipeId: recipe_id } })}
+          >
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
+              {recipe?.cover_path && coverUrls[recipe.cover_path] ? (
+                <img src={coverUrls[recipe.cover_path]} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <FileText className="h-5 w-5 text-muted-foreground" />
+              )}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-base font-semibold leading-snug">{name}</span>
+              {swap && (
+                <span className="text-[13px] text-muted-foreground">
+                  {swapLabel(swap.direction, swap_mode, recipeDiet(recipe)) ?? 'Swapped'}: {swap.title}
+                </span>
+              )}
+            </span>
+          </button>
           <button
             type="button"
             aria-label={`Remove ${name} from this week`}
