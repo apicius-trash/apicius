@@ -17,7 +17,7 @@ import { matchSummary } from '@/lib/ingredientMappings'
 import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 import { recipeDiet, swapIngredientsMap, swapLabel } from '@/lib/proteinSwap'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
-import { groupByAisle } from '@/lib/aisles'
+import { groupByAisle, inAisleOrder } from '@/lib/aisles'
 import { computeScaleFactorFromIngredient } from '@/lib/scaling'
 import { unitOptionsFor, unitOptionValueFor } from '@/lib/units'
 import { measureText, measureParts } from '@/lib/fractions'
@@ -269,8 +269,8 @@ export default function ShoppingListPanel({ shoppingList }) {
   }
 
   function handleCopyForReminders() {
-    const lines = sortedItems
-      .filter(item => !isChecked(item))
+    // Same order as the list on screen: aisle by aisle, not one flat list.
+    const lines = inAisleOrder(sortedItems.filter(item => !isChecked(item)))
       .map(item => {
         const qty = getBuyQty(item)
         const name = shoppingName(item.name)

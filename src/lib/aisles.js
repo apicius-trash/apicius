@@ -52,3 +52,9 @@ export function groupByAisle(items, getName = (item) => item.name) {
   for (const item of items) buckets.get(aisleFor(getName(item))).push(item)
   return AISLES.filter((aisle) => buckets.get(aisle).length > 0).map((aisle) => ({ aisle, items: buckets.get(aisle) }))
 }
+
+// The items in the order the shopping list shows them: aisle by aisle, each aisle's items in
+// their own order. "Copy for Reminders" uses it so the pasted list keeps the screen's order.
+export function inAisleOrder(items, getName = (item) => item.name) {
+  return groupByAisle(items, getName).flatMap((group) => group.items)
+}

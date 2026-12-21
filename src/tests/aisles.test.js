@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { AISLES, aisleFor, groupByAisle } from '@/lib/aisles'
+import { AISLES, aisleFor, groupByAisle, inAisleOrder } from '@/lib/aisles'
 
 describe('AISLES', () => {
   it('lists the aisles in shop-walking order, with Household and Other last', () => {
@@ -107,5 +107,39 @@ describe('groupByAisle', () => {
 
   it('returns an empty list for no items', () => {
     expect(groupByAisle([])).toEqual([])
+  })
+})
+
+// "Copy for Reminders" copies the list in the order the shopping list shows it: aisle by aisle.
+describe('inAisleOrder', () => {
+  const items = [
+    { name: 'feta cheese' },
+    { name: 'spinach' },
+    { name: 'mystery item' },
+    { name: 'garlic powder' },
+    { name: 'zucchini' },
+  ]
+
+  it('lists the items aisle by aisle in the order of the shopping list, keeping item order within an aisle', () => {
+    expect(inAisleOrder(items).map(i => i.name)).toEqual(['spinach', 'zucchini', 'feta cheese', 'garlic powder', 'mystery item'])
+  })
+
+  it('is the same order as groupByAisle shows', () => {
+    expect(inAisleOrder(items)).toEqual(groupByAisle(items).flatMap(g => g.items))
+  })
+
+  it('does not change the list it is given', () => {
+    const copy = [...items]
+    inAisleOrder(items)
+    expect(items).toEqual(copy)
+  })
+
+  it('uses the given way of reading a name', () => {
+    const rows = [{ label: 'feta cheese' }, { label: 'spinach' }]
+    expect(inAisleOrder(rows, (r) => r.label).map(r => r.label)).toEqual(['spinach', 'feta cheese'])
+  })
+
+  it('returns an empty list for no items', () => {
+    expect(inAisleOrder([])).toEqual([])
   })
 })
