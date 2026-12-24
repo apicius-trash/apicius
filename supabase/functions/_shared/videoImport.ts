@@ -142,10 +142,17 @@ export const VIDEO_PROMPT_PREFIX = `The source is a short cooking video, not a P
 
 `
 
-/** Added after the extraction instructions for a video: the flag for amounts that are only guessed. */
+/**
+ * Added after the extraction instructions for a video: the flag for amounts that are only guessed, and
+ * the rule that amounts the video never gives are estimated, not left blank (ADR 0036, 24 Dec 2026).
+ */
 export const VIDEO_FIELDS_PROMPT = `
 
 Also add one more field to EVERY object in "ingredients": "amount_estimated": true or false.
-- true only when the amount ("quantity" and "unit") is NOT said aloud and NOT written on screen or in the caption, and you are guessing it from what the video shows (for example a handful, a splash, a pour, a pinch, how full the spoon looks).
-- false when the amount is stated, in speech, on screen or in the caption, and always false when "quantity" is null.
-- Never guess just to fill a gap: if the video gives nothing to go on, leave "quantity" and "unit" null and set it to false.`
+- false when the amount ("quantity" and "unit") is stated: said aloud, written on screen or in the caption. Never change or replace an amount the video states.
+- true when the amount is NOT stated and you give one anyway, so the person can see it is a guess. Two ways to work one out:
+  1. From what the video shows (a handful, a splash, a pour, a pinch, how full the spoon looks).
+  2. When the video shows or names the ingredient but gives no amount at all, from what you know of the dish: give the typical amount for this dish for the number of servings, in a unit a cook would use (g, ml, tbsp, tsp, cup, or a count). Recognise the dish from its name, the ingredients and the method, and keep the proportions of the whole recipe sensible (for example, the liquid to cover the meat, the flour for the sauce).
+- Set "amount_estimated" to true for every amount you worked out this way, and keep it false for stated amounts. "quantity" is never null on an ingredient you estimate.
+- Leave "quantity" and "unit" null, with "amount_estimated" false, for salt, pepper, "to taste" and "as needed" seasonings, garnish, oil for greasing, and anything you cannot judge, even for a well-known dish.
+- Servings: use the number of servings the video states. If the video does not say how many people it serves, set "servings" to the number of people the finished dish shown would feed, and work every estimated amount out for that number.`

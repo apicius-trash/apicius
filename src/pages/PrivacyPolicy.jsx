@@ -79,7 +79,7 @@ export default function PrivacyPolicy() {
               sees the video. If your browser can play the video, you can pick one still from it as the recipe&apos;s cover photo; the
               still is made in your browser and kept like any other cover photo, and it is the only part of the video that is kept. If you type a caption, it is held for a few seconds so the server can read it with the video, and is
               then cleared; it is not kept. The creator name you may add (a name or handle, never a link) is kept with the recipe and
-              shown as &quot;Video by …&quot;. Amounts Gemini has to guess from what it sees are marked with a ~. You can add 5
+              shown as &quot;Video by …&quot;. Amounts the video never gives are estimated by Gemini, from what it sees or from what it knows of the dish, and marked with a ~. You can add 5
               videos a day.
             </p>
             <p className="mt-2">
