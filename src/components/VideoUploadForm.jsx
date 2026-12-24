@@ -45,16 +45,37 @@ export default function VideoUploadForm({ onClose, onAdded }) {
   const [previewUrl, setPreviewUrl] = useState(null)
   const [frameAt, setFrameAt] = useState(0)
   const [useFrame, setUseFrame] = useState(true)
-  const [previewOk, setPreviewOk] = useState(false) // the browser has a picture for the chosen frame
+  // Whether the browser can give a frame from the chosen video: idle (no video), checking, ready, unavailable.
+  const [pickerState, setPickerState] = useState('idle')
   const videoRef = useRef(null)
 
   // A local address for the chosen file, so the picker can show it; released when it changes.
   useEffect(() => {
-    if (!file) { setPreviewUrl(null); return undefined }
+    if (!file) { setPreviewUrl(null); setPickerState('idle'); return undefined }
     const url = URL.createObjectURL(file)
     setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
+    setPickerState('checking')
+    // A video that has shown nothing after 8 seconds is treated as one this browser can't draw.
+    const timer = setTimeout(() => setPickerState((state) => (state === 'checking' ? 'unavailable' : state)), 8000)
+    return () => { clearTimeout(timer); URL.revokeObjectURL(url) }
   }, [file])
+
+  // The preview video's own answers: it has a picture (and a length, if the first read missed it) or it has not.
+  function onMetadata(e) {
+    const video = e.currentTarget
+    if (!video.videoWidth) { setPickerState('unavailable'); return }
+    let start = frameAt
+    if (!(Number.isFinite(duration) && duration > 0)) {
+      if (!(Number.isFinite(video.duration) && video.duration > 0)) { setPickerState('unavailable'); return }
+      setDuration(video.duration)
+      start = defaultFrameTime(video.duration) ?? 0
+      setFrameAt(start)
+    }
+    video.currentTime = start
+  }
+  function onData(e) {
+    if (e.currentTarget.videoWidth > 0) setPickerState('ready')
+  }
 
   async function choose(e) {
     const chosen = e.target.files?.[0]
@@ -62,7 +83,6 @@ export default function VideoUploadForm({ onClose, onAdded }) {
     if (!chosen) return
     setFileError('')
     setFile(null)
-    setPreviewOk(false)
     const type = videoTypeOf(chosen)
     const length = type ? await readDuration(chosen) : NaN
     const check = checkVideoFile({ type, size: chosen.size, duration: length })
@@ -128,7 +148,7 @@ export default function VideoUploadForm({ onClose, onAdded }) {
     onClose()
   }
 
-  const showPicker = Boolean(file && previewUrl && Number.isFinite(duration) && duration > 0 && previewOk)
+  const showPicker = Boolean(file && previewUrl && pickerState === 'ready' && Number.isFinite(duration) && duration > 0)
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-16" onClick={busy ? undefined : onClose}>
@@ -160,7 +180,7 @@ export default function VideoUploadForm({ onClose, onAdded }) {
         </div>
         {fileError && <p className="text-sm text-destructive" role="alert">{fileError}</p>}
 
-        {file && previewUrl && Number.isFinite(duration) && duration > 0 && (
+        {file && previewUrl && (
           <div className="flex flex-col gap-2">
             <video
               ref={videoRef}
@@ -168,12 +188,23 @@ export default function VideoUploadForm({ onClose, onAdded }) {
               muted
               playsInline
               preload="auto"
-              className={previewOk ? 'max-h-[320px] w-full rounded-xl bg-black object-contain' : 'hidden'}
-              onLoadedMetadata={(e) => { e.currentTarget.currentTime = frameAt }}
-              onLoadedData={(e) => setPreviewOk(e.currentTarget.videoWidth > 0)}
-              onError={() => setPreviewOk(false)}
+              className={pickerState === 'unavailable' ? 'hidden' : 'max-h-[320px] min-h-24 w-full rounded-xl bg-black object-contain'}
+              onLoadedMetadata={onMetadata}
+              onLoadedData={onData}
+              onError={() => setPickerState('unavailable')}
             />
-            {previewOk && (
+            {pickerState === 'checking' && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                <Loader2 className="h-4 w-4 animate-spin" /> Checking for a cover photo…
+              </p>
+            )}
+            {pickerState === 'unavailable' && (
+              <p className="text-sm text-muted-foreground" role="status">
+                This browser can&apos;t show a frame from this video, so the recipe will have no cover photo. You can add one from the
+                recipe afterwards.
+              </p>
+            )}
+            {showPicker && (
               <>
                 <label className="flex flex-col gap-1.5 text-sm font-semibold">
                   Pick a still of the finished dish for the cover photo
