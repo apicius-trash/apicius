@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Camera, Check, ImageOff, Sparkles, Loader2, Lock, Map as MapIcon, MapPin, Trash2, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import CollapsibleCard from '@/components/CollapsibleCard'
 import { Button } from '@/components/ui/button'
 import { FOOD_PHOTO_LIMIT, photoPlan } from '@/lib/foodPhotos'
 import { readPhotoBatch, shrinkPhoto } from '@/lib/photoShrink'
@@ -289,22 +289,26 @@ export default function FoodPhotosCard({ groups = [] }) {
   const pinned = batch?.items.filter(i => i.place).length ?? 0
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-        <CardTitle className="text-[28px]">Food photos{photos.length ? ` · ${photos.length}` : ''}</CardTitle>
-        {step === 'idle' && (
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="h-10 rounded-full px-4 font-semibold">
-              <Link to="/social/map"><MapIcon className="h-4 w-4" /> Open map</Link>
-            </Button>
-            <Button type="button" onClick={() => inputRef.current?.click()} className="h-10 rounded-full px-4 font-semibold">
-              <Camera className="h-4 w-4" /> Add photos
-            </Button>
-          </div>
-        )}
-        <input ref={inputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.zip,application/zip" className="hidden" onChange={choose} />
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <CollapsibleCard
+      title={`Food photos${photos.length ? ` · ${photos.length}` : ''}`}
+      forced={step !== 'idle' || dishProgress != null || editing != null}
+      contentClassName="space-y-4"
+      actions={(
+        <>
+          {step === 'idle' && (
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" className="h-10 rounded-full px-4 font-semibold">
+                <Link to="/social/map"><MapIcon className="h-4 w-4" /> Open map</Link>
+              </Button>
+              <Button type="button" onClick={() => inputRef.current?.click()} className="h-10 rounded-full px-4 font-semibold">
+                <Camera className="h-4 w-4" /> Add photos
+              </Button>
+            </div>
+          )}
+          <input ref={inputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.zip,application/zip" className="hidden" onChange={choose} />
+        </>
+      )}
+    >
         {step === 'idle' && photos.length > 0 && <BulkUploadHelp />}
         {step === 'idle' && (dishProgress ? (
           <p className="flex items-center gap-2 rounded-[14px] bg-muted px-3 py-3 text-sm" role="status">
@@ -473,7 +477,6 @@ export default function FoodPhotosCard({ groups = [] }) {
             return true
           }}
         />
-      </CardContent>
-    </Card>
+    </CollapsibleCard>
   )
 }

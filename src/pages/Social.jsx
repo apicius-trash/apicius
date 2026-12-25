@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { Check, Copy, FileText, Loader2, Mail, Plus, Search, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import CollapsibleCard from '@/components/CollapsibleCard'
 import { Button } from '@/components/ui/button'
 import { useSocial } from '@/hooks/useSocial'
 import { useGroups } from '@/hooks/useGroups'
@@ -185,9 +185,7 @@ function SharedWithYou({ shoppingList }) {
   const minutes = (r) => (r.cook_time_minutes ?? 0) + (r.prep_time_minutes ?? 0)
 
   return (
-    <Card>
-      <CardHeader><CardTitle className="text-[28px]">Shared with you{shares.length ? ` · ${shares.length}` : ''}</CardTitle></CardHeader>
-      <CardContent>
+    <CollapsibleCard title={`Shared with you${shares.length ? ` · ${shares.length}` : ''}`} waiting={newIds?.length ?? 0}>
         {loading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : shares.length === 0 ? (
@@ -247,8 +245,7 @@ function SharedWithYou({ shoppingList }) {
             })}
           </ul>
         )}
-      </CardContent>
-    </Card>
+    </CollapsibleCard>
   )
 }
 
@@ -316,9 +313,7 @@ export default function Social() {
           <CommentAlertsCard />
           <SharedWithYou shoppingList={shoppingList} />
           {incoming.length > 0 && (
-            <Card>
-              <CardHeader><CardTitle className="text-[22px]">Friend requests · {incoming.length}</CardTitle></CardHeader>
-              <CardContent>
+            <CollapsibleCard title={`Friend requests · ${incoming.length}`} titleClassName="text-[22px]" waiting={incoming.length}>
                 <ul className="divide-y divide-border">
                   {incoming.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -337,13 +332,10 @@ export default function Social() {
                     </li>
                   ))}
                 </ul>
-              </CardContent>
-            </Card>
+            </CollapsibleCard>
           )}
 
-          <Card id="friends" className="scroll-mt-4">
-            <CardHeader><CardTitle className="text-[28px]">Friends{friends.length ? ` · ${friends.length}` : ''}</CardTitle></CardHeader>
-            <CardContent>
+          <CollapsibleCard id="friends" className="scroll-mt-4" title={`Friends${friends.length ? ` · ${friends.length}` : ''}`}>
               {loading ? (
                 <p className="text-sm text-muted-foreground">Loading…</p>
               ) : friends.length === 0 ? (
@@ -383,8 +375,7 @@ export default function Social() {
                   Waiting for an answer: {outgoing.map((p) => p.display_name).join(', ')}
                 </p>
               )}
-            </CardContent>
-          </Card>
+          </CollapsibleCard>
 
           <GroupsCard groups={groups} friends={friends} />
 
@@ -392,9 +383,7 @@ export default function Social() {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-7">
-          <Card>
-            <CardHeader><CardTitle className="text-[22px]">Invite a friend</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
+          <CollapsibleCard title="Invite a friend" titleClassName="text-[22px]" contentClassName="space-y-4">
               <EmailForm
                 label="Their email (the one they use with Google)"
                 button="Invite"
@@ -432,15 +421,11 @@ export default function Social() {
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+          </CollapsibleCard>
 
-          <Card>
-            <CardHeader><CardTitle className="text-[22px]">Add a friend</CardTitle></CardHeader>
-            <CardContent>
+          <CollapsibleCard title="Add a friend" titleClassName="text-[22px]">
               <FindPeopleForm onEmail={addFriend} onChanged={() => social.reload()} />
-            </CardContent>
-          </Card>
+          </CollapsibleCard>
         </aside>
       </div>
     </div>
