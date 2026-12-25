@@ -51,7 +51,7 @@ export default function AppShell() {
 
   return (
     <div className="h-dvh flex flex-col bg-background text-foreground">
-      <header className="shrink-0 border-b border-border bg-header text-header-foreground">
+      <header className="shrink-0 border-b border-border bg-header pt-[env(safe-area-inset-top)] text-header-foreground">
         <div className="mx-auto flex max-w-[1200px] items-center gap-2 sm:gap-3 lg:gap-4 px-4 lg:px-6 py-3">
           <Link to="/recipes" state={HOME} className="flex min-w-0 items-center gap-2.5 text-header-title hover:opacity-80 transition-opacity">
             <ApiciusMark className="h-[34px] w-auto shrink-0" />
