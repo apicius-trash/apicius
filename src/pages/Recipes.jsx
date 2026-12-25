@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import RecipeCatalogue from '@/components/RecipeCatalogue'
@@ -9,6 +9,7 @@ import WeekRecipes from '@/components/WeekRecipes'
 import { useWeekRecipes } from '@/hooks/useWeekRecipes'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { savedPickFor, weekRecipeLabel } from '@/lib/weekRecipes'
+import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 
 const segment = (active) =>
   `h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
@@ -24,7 +25,11 @@ export default function Recipes() {
   const [ingredientQuery, setIngredientQuery] = useState('')
   const [selectedIngredients, setSelectedIngredients] = useState([])
   const { suggestions: ingredientSuggestions, loading: suggestionsLoading } = useIngredientSuggestions(ingredientQuery)
-  const { matches: ingredientMatches } = useIngredientFilter(selectedIngredients)
+  // 'all': the recipe must contain every chip. 'have': the chips are what I have; recipes ranked by fewest missing.
+  const [ingredientMode, setIngredientMode] = useState('all')
+  const { mappings } = useIngredientMappings()
+  const pantryKeys = useMemo(() => mappings.filter(m => m.pantry).map(m => m.ingredient_key).sort(), [mappings])
+  const { matches: ingredientMatches, ranks: ingredientRanks } = useIngredientFilter(selectedIngredients, { mode: ingredientMode, pantryKeys })
 
   function handleSelectIngredient(term) {
     setSelectedIngredients(prev => prev.includes(term) ? prev : [...prev, term])
@@ -106,6 +111,8 @@ export default function Recipes() {
                 selected={selectedIngredients}
                 onSelect={handleSelectIngredient}
                 onRemove={handleRemoveIngredient}
+                mode={ingredientMode}
+                onModeChange={setIngredientMode}
               />
             </div>
           </section>
@@ -122,6 +129,7 @@ export default function Recipes() {
             swappedIds={shoppingList.recipeSelections.filter(r => r.swap_id).map(r => r.recipe_id)}
             onToggle={shoppingList.toggleRecipe}
             ingredientMatches={ingredientMatches}
+            ingredientRanks={ingredientRanks}
             ingredientTerms={selectedIngredients}
             searchText={ingredientQuery}
           />

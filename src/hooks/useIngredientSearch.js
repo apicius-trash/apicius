@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
+import { rankByMissing } from '@/lib/ingredientRank'
 
 const MAX_SUGGESTIONS = 8
 
@@ -53,18 +54,35 @@ export function useIngredientSuggestions(query) {
   return { suggestions, loading }
 }
 
+/** All rows of a query, a page at a time (the server returns at most 1000 rows per request). */
+async function fetchAllRows(makeQuery, pages = 6) {
+  const out = []
+  for (let page = 0; page < pages; page++) {
+    const { data, error } = await makeQuery().range(page * 1000, page * 1000 + 999)
+    if (error || !data) return { data: null, error: error ?? new Error('no data') }
+    out.push(...data)
+    if (data.length < 1000) break
+  }
+  return { data: out, error: null }
+}
+
 /**
- * Given a list of selected ingredient chips, finds recipes that contain
- * EVERY selected ingredient (AND match), keyed by recipe id.
+ * Given a list of selected ingredient chips, finds recipes keyed by recipe id.
+ * mode 'all' (default): recipes that contain EVERY chip (AND match).
+ * mode 'have' (25 Dec 2026): the chips are what I have; recipes using ANY chip, ranked by fewest missing
+ * ingredients (src/lib/ingredientRank.js); pantryKeys are the household's "always at home" ingredients.
+ * Returns { matches, ranks, loading }; ranks is a Map(recipe id → { missing, missingCount, position }) in 'have' mode, else null.
  */
-export function useIngredientFilter(selected) {
+export function useIngredientFilter(selected, { mode = 'all', pantryKeys = [] } = {}) {
   const [matches, setMatches] = useState(null)
+  const [ranks, setRanks] = useState(null)
   const [loading, setLoading] = useState(false)
-  const key = selected.join('|')
+  const key = `${mode}|${selected.join('|')}|${mode === 'have' ? pantryKeys.join('|') : ''}`
 
   useEffect(() => {
     if (selected.length === 0) {
       setMatches(null)
+      setRanks(null)
       setLoading(false)
       return
     }
@@ -78,16 +96,16 @@ export function useIngredientFilter(selected) {
         `name.ilike.%${term}%`,
       ])
 
-      const { data, error } = await supabase
-        .from('ingredients')
-        .select('recipe_id, canonical_name, name')
-        .or(orParts.join(','))
-        .limit(1000)
+      const { data, error } = await fetchAllRows(
+        () => supabase.from('ingredients').select('recipe_id, canonical_name, name').or(orParts.join(',')).order('id'),
+        mode === 'have' ? 6 : 1,
+      )
 
       if (cancelled) return
 
       if (error || !data) {
         setMatches(null)
+        setRanks(null)
         setLoading(false)
         return
       }
@@ -109,6 +127,26 @@ export function useIngredientFilter(selected) {
         recipeChipSets.set(row.recipe_id, existing)
       }
 
+      if (mode === 'have') {
+        // Every ingredient of each recipe that uses at least one chip, to see what is missing.
+        const ids = [...recipeChipSets.keys()]
+        const rows = []
+        for (let i = 0; i < ids.length; i += 40) {
+          const { data: part, error: partError } = await fetchAllRows(
+            () => supabase.from('ingredients').select('recipe_id, canonical_name, name').in('recipe_id', ids.slice(i, i + 40)).order('id'),
+            2,
+          )
+          if (cancelled) return
+          if (partError || !part) { setMatches(null); setRanks(null); setLoading(false); return }
+          rows.push(...part)
+        }
+        const ranked = rankByMissing(rows, selected, pantryKeys)
+        setMatches(new Map(ranked.map(r => [r.recipe_id, r.have])))
+        setRanks(new Map(ranked.map((r, position) => [r.recipe_id, { missing: r.missing, missingCount: r.missingCount, position }])))
+        setLoading(false)
+        return
+      }
+
       // AND match: keep only recipes that matched every selected chip.
       const result = new Map()
       for (const [recipeId, chipSet] of recipeChipSets) {
@@ -118,6 +156,7 @@ export function useIngredientFilter(selected) {
       }
 
       setMatches(result)
+      setRanks(null)
       setLoading(false)
     })()
 
@@ -125,5 +164,5 @@ export function useIngredientFilter(selected) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  return { matches, loading }
+  return { matches, ranks, loading }
 }

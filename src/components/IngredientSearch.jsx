@@ -9,6 +9,8 @@ export default function IngredientSearchBar({
   selected,
   onSelect,
   onRemove,
+  mode = 'all',
+  onModeChange,
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
@@ -77,6 +79,29 @@ export default function IngredientSearchBar({
             className="h-10 min-w-0 flex-[1_1_220px] bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
           />
         </div>
+        {selected.length > 0 && onModeChange && (
+          <div role="radiogroup" aria-label="What the ingredients mean" className="mt-2.5 flex flex-wrap items-center gap-2 text-sm">
+            {[
+              ['all', 'Must contain', 'Only recipes that use every ingredient'],
+              ['have', 'What I have', 'Recipes that use any of them, fewest missing ingredients first'],
+            ].map(([key, label, hint]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={mode === key}
+                title={hint}
+                onClick={() => onModeChange(key)}
+                className={`h-9 rounded-full border px-3.5 font-semibold transition-colors ${
+                  mode === key ? 'border-foreground bg-foreground text-background' : 'border-input text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="text-muted-foreground">{mode === 'have' ? 'Fewest missing first' : 'Uses every ingredient'}</span>
+          </div>
+        )}
         {open && availableSuggestions.length > 0 && (
           <ul className="absolute z-10 mt-1 w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-md max-h-60 overflow-y-auto py-1">
             {availableSuggestions.map(term => (
