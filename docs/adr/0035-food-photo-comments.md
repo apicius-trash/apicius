@@ -1,6 +1,6 @@
 # 0035. Food map: comments on photos
 
-- Status: Proposed (Chris decided what it does, 18 Dec 2026; design below written 18 Dec 2026; David to review)
+- Status: Accepted (Chris decided what it does, 18 Dec 2026; design below written 18 Dec 2026; David agreed 25 Dec 2026)
 - Date: 2026-12-18
 - Deciders: Chris
 - Related: ADR 0011 (groups and recipe comments), ADR 0012 (food map), ADR 0017 (upload checks, reports), migrations `20261126000003_group_comments`, `20261204000001_public_comments`, `20261204000002_comment_alerts`, `20261209000006_report_photos_and_comments`

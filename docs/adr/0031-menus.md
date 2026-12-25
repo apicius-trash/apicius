@@ -1,6 +1,6 @@
 # 0031. Menus: a named set of recipes, shared with a link
 
-- Status: Proposed (Chris decided 17 Dec 2026; David to review)
+- Status: Accepted (Chris decided 17 Dec 2026; David agreed 25 Dec 2026)
 - Date: 2026-12-17
 - Deciders: Chris
 - Related: ADR 0001 (households), ADR 0018 (courses), ADR 0020 (share links, reused here), ADR 0029 (swap options on links), ADR 0032 (link previews), `docs/database.md`

@@ -1,6 +1,6 @@
 # 0032. Name and photo in the preview of a share link (recipes and menus)
 
-- Status: Proposed (Chris decided 17 Dec 2026; David to review)
+- Status: Accepted (Chris decided 17 Dec 2026; David agreed 25 Dec 2026)
 - Date: 2026-12-17
 - Deciders: Chris
 - Related: ADR 0020 (share links), ADR 0029 (swap options on links), ADR 0031 (menus; menu links, added 17 Dec), `vercel.json`, `supabase/functions/shared-recipe/index.ts`, `supabase/functions/_shared/sharedRecipe.ts`
