@@ -61,7 +61,8 @@ function LineText({ line }) {
 
 // `startGuests` (optional) starts the guest count there instead of where it was left, e.g. from the link's address.
 // `bare` leaves out the page padding when the plan sits inside another page (the link page's shell).
-export default function CookPlan({ menuName, guests, startGuests = null, recipes, prefs, storageKey, top, bare = false }) {
+// `onOpenRecipe(recipeId)` adds an "Open recipe" button to each recipe's steps (the household's page only; the link page has none).
+export default function CookPlan({ menuName, guests, startGuests = null, recipes, prefs, storageKey, top, bare = false, onOpenRecipe = null }) {
   const [saved, setSaved] = useSaved(storageKey, { guests: String(guests), serve: '', courses: {}, ticked: [] },
     startGuests ? { guests: String(startGuests) } : undefined)
   const check = checkGuests(saved.guests)
@@ -158,6 +159,12 @@ export default function CookPlan({ menuName, guests, startGuests = null, recipes
                 {r.course && <span className="ml-2 text-xs font-medium text-muted-foreground">{r.course}</span>}
                 {progress.total > 0 && <span className="ml-2 text-xs font-medium text-muted-foreground">{progress.done} / {progress.total}</span>}
               </summary>
+              {onOpenRecipe && (
+                <button type="button" onClick={() => onOpenRecipe(r.id)}
+                  className="mt-2 text-sm font-semibold text-primary-text underline underline-offset-2">
+                  Open recipe
+                </button>
+              )}
               {r.note && <p className="mt-1 text-xs text-muted-foreground">Cooked as: {r.note}</p>}
               <div className="mt-2 flex flex-col">
                 {steps.length === 0 ? <p className="text-sm text-muted-foreground">This recipe has no steps.</p> : steps.map((step, n) => (

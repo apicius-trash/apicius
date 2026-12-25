@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, ChefHat, Copy, Link2, Loader2, Plus, ShoppingBasket, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChefHat, Copy, FileText, Link2, Loader2, Plus, ShoppingBasket, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { COURSES } from '../../supabase/functions/_shared/courses.ts'
-import { useMenu, useMenuLink, useMenuSwaps, usePickerRecipes, saveMenu, deleteMenu } from '@/hooks/useMenus'
+import { useMenu, useMenuLink, useMenuSwaps, useCoverUrls, usePickerRecipes, saveMenu, deleteMenu } from '@/hooks/useMenus'
 import {
   MENU_LIMITS, checkMenuName, checkMenuNote, checkGuests, addMenuEntry, removeMenuEntry, moveMenuEntry,
   setEntryCourse, menuPicks,
@@ -32,6 +32,7 @@ function MenuForm({ id }) {
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
+  const coverUrls = useCoverUrls(recipes)
 
   // Fill the form once when a saved menu has loaded.
   const { menu, loading, error } = loaded
@@ -152,9 +153,14 @@ function MenuForm({ id }) {
               const choices = swapChoices(recipes[e.recipe_id], swapsByRecipe[e.recipe_id])
               return (
                 <li key={e.recipe_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
-                  <button type="button" onClick={() => openRecipe(e.recipe_id)}
-                    className="min-w-0 flex-1 basis-48 truncate text-left text-[15px] font-semibold hover:underline focus-visible:underline">
-                    {recipes[e.recipe_id]?.name ?? 'Recipe'}
+                  <button type="button" onClick={() => openRecipe(e.recipe_id)} aria-label={`Open ${recipes[e.recipe_id]?.name ?? 'recipe'}`}
+                    className="flex min-w-0 flex-1 basis-48 items-center gap-3 text-left hover:opacity-90">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
+                      {coverUrls[recipes[e.recipe_id]?.cover_path]
+                        ? <img src={coverUrls[recipes[e.recipe_id].cover_path]} alt="" className="h-full w-full object-cover" />
+                        : <FileText className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+                    </span>
+                    <span className="min-w-0 truncate text-[15px] font-semibold">{recipes[e.recipe_id]?.name ?? 'Recipe'}</span>
                   </button>
                   <select aria-label="Course" value={e.course ?? ''} onChange={ev => course(e.recipe_id, ev.target.value)}
                     className="h-10 rounded-xl border border-input bg-background px-2 text-sm">

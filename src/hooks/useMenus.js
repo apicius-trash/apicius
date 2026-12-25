@@ -46,7 +46,7 @@ export function useMenu(id) {
       if (!m) { setError('This menu no longer exists.'); setLoading(false); return }
       const ids = (rows ?? []).map(r => r.recipe_id)
       const { data: recs } = ids.length
-        ? await supabase.from('recipes').select('id, name, course, servings, status, diet, protein_source').in('id', ids)
+        ? await supabase.from('recipes').select('id, name, course, servings, status, diet, protein_source, cover_path').in('id', ids)
         : { data: [] }
       if (cancelled) return
       setMenu(m)
@@ -58,6 +58,24 @@ export function useMenu(id) {
   }, [id])
 
   return { menu, entries, setEntries, recipes, setRecipes, loading, error }
+}
+
+/** Photo links for the recipes' covers, { [cover_path]: signed link }. Fills in as the links arrive. */
+export function useCoverUrls(recipes) {
+  const key = [...new Set(Object.values(recipes ?? {}).map(r => r?.cover_path).filter(Boolean))].sort().join('|')
+  const [urls, setUrls] = useState({})
+  useEffect(() => {
+    if (!key) return undefined
+    let cancelled = false
+    supabase.storage.from('recipe-pdfs').createSignedUrls(key.split('|'), 3600).then(({ data }) => {
+      if (cancelled) return
+      const next = {}
+      for (const entry of data ?? []) if (entry.signedUrl) next[entry.path] = entry.signedUrl
+      setUrls(prev => ({ ...prev, ...next }))
+    })
+    return () => { cancelled = true }
+  }, [key])
+  return urls
 }
 
 /** The saved swap options of these recipes, { [recipe_id]: [row] } (docs/adr/0033). Empty until loaded. */
@@ -85,7 +103,7 @@ export function usePickerRecipes(enabled) {
   useEffect(() => {
     if (!enabled || recipes) return
     let cancelled = false
-    supabase.from('recipes').select('id, name, course, servings, status, diet, protein_source').eq('status', 'ready').order('name').limit(2000)
+    supabase.from('recipes').select('id, name, course, servings, status, diet, protein_source, cover_path').eq('status', 'ready').order('name').limit(2000)
       .then(({ data }) => { if (!cancelled) setRecipes(data ?? []) })
     return () => { cancelled = true }
   }, [enabled, recipes])
