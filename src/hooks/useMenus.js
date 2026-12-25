@@ -40,7 +40,7 @@ export function useMenu(id) {
     ;(async () => {
       const { data: m, error: e1 } = await supabase.from('menus').select('name, note, guests').eq('id', id).maybeSingle()
       const { data: rows, error: e2 } = await supabase.from('menu_recipes')
-        .select('recipe_id, course, position, swap_id, swap_mode').eq('menu_id', id).order('position')
+        .select('recipe_id, course, position, swap_id, swap_mode, servings').eq('menu_id', id).order('position')
       if (cancelled) return
       if (e1 || e2) { setError('Could not load this menu. Try again.'); setLoading(false); return }
       if (!m) { setError('This menu no longer exists.'); setLoading(false); return }
@@ -177,7 +177,7 @@ export function useMenuCook(id) {
       const fail = (error) => { if (!cancelled) setState({ menu: null, recipes: [], loading: false, error }) }
       const { data: menu, error: e1 } = await supabase.from('menus').select('name, guests').eq('id', id).maybeSingle()
       const { data: entries, error: e2 } = await supabase.from('menu_recipes')
-        .select('recipe_id, course, position, swap_id, swap_mode').eq('menu_id', id).order('position')
+        .select('recipe_id, course, position, swap_id, swap_mode, servings').eq('menu_id', id).order('position')
       if (e1 || e2) return fail('Could not load this menu. Try again.')
       if (!menu) return fail('This menu no longer exists.')
       const ids = (entries ?? []).map(e => e.recipe_id)
@@ -200,7 +200,7 @@ export function useMenuCook(id) {
         const rows = (ingredients.data ?? []).filter(i => i.recipe_id === recipe.id)
           .sort((a, b) => (a.display_order ?? 1e9) - (b.display_order ?? 1e9))
         return [{
-          ...cookRecipe({ recipe: { ...recipe, course: e.course ?? recipe.course }, ingredients: rows, swap, mode }),
+          ...cookRecipe({ recipe: { ...recipe, course: e.course ?? recipe.course }, ingredients: rows, swap, mode, menuServings: e.servings ?? null }),
           note: swapNote(swap, mode, recipe),
         }]
       })

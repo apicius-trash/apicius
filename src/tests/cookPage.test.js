@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  cookRecipe, cookSteps, swapNote, timelineFor, timelineRows, toggleTick, tickProgress, tickIds, publicCookRecipes,
+  cookRecipe, cookSteps, swapNote, timelineFor, timelineRows, toggleTick, tickProgress, tickIds, publicCookRecipes, dishGuests, guestMap,
 } from '@/lib/cookPage'
 
 // The cook page of a menu (docs/adr/0033): applying each recipe's swap, scaling steps, the timeline as rows, ticks.
@@ -223,5 +223,33 @@ describe('publicCookRecipes', () => {
     const copy = JSON.parse(JSON.stringify(input))
     publicCookRecipes(input)
     expect(input).toEqual(copy)
+  })
+})
+
+describe('cookRecipe keeps the menu\'s servings for the dish', () => {
+  const recipe = { id: 'r1', name: 'Stew', servings: 4, steps: ['Cook.'] }
+  it('carries menuServings as menu_servings', () => {
+    expect(cookRecipe({ recipe, ingredients: [], menuServings: 6 }).menu_servings).toBe(6)
+  })
+  it('is null when the dish has none', () => {
+    expect(cookRecipe({ recipe, ingredients: [] }).menu_servings).toBeNull()
+  })
+})
+
+describe('dishGuests and guestMap (one number of servings per dish in the cook plan)', () => {
+  const recipes = [{ id: 'a', menu_servings: 6 }, { id: 'b', menu_servings: null }, { id: 'c' }]
+  it('prefers what was typed in the plan, then the menu\'s number for the dish, then the plan\'s Serves', () => {
+    expect(dishGuests(recipes[0], { a: '10' }, 4)).toBe(10)
+    expect(dishGuests(recipes[0], {}, 4)).toBe(6)
+    expect(dishGuests(recipes[1], {}, 4)).toBe(4)
+    expect(dishGuests(recipes[2], undefined, 4)).toBe(4)
+  })
+  it('ignores a typed number that is not a whole number from 1 to 100', () => {
+    expect(dishGuests(recipes[0], { a: 'abc' }, 4)).toBe(6)
+    expect(dishGuests(recipes[1], { b: '0' }, 4)).toBe(4)
+    expect(dishGuests(recipes[1], { b: '' }, 4)).toBe(4)
+  })
+  it('gives every dish its number by recipe id', () => {
+    expect(guestMap(recipes, { c: '2' }, 4)).toEqual({ a: 6, b: 4, c: 2 })
   })
 })

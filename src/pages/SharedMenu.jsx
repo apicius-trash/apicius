@@ -113,20 +113,24 @@ function MenuView({ token, menu, daysLeft }) {
 }
 
 function MenuRecipePage({ token, item }) {
-  const { state, menu, recipe, daysLeft } = useSharedMenu(token, item)
+  const { state, menu, recipe, servings, daysLeft } = useSharedMenu(token, item)
   return (
     <PublicShell label="Shared menu">
       {state === 'loading' && <PublicLoading what="recipe" />}
       {(state === 'unavailable' || (state === 'ok' && !recipe)) && <PublicUnavailable />}
       {state === 'error' && <PublicError what="recipe" />}
-      {state === 'ok' && recipe && <MenuRecipe token={token} menu={menu} recipe={recipe} daysLeft={daysLeft} />}
+      {state === 'ok' && recipe && <MenuRecipe token={token} menu={menu} recipe={recipe} servings={servings} daysLeft={daysLeft} />}
     </PublicShell>
   )
 }
 
-function MenuRecipe({ token, menu, recipe, daysLeft }) {
-  const [guests] = useGuests(menu.guests ?? null)
-  const back = `/m/${token}${guests && guests !== menu.guests ? `?guests=${guests}` : ''}`
+// A dish starts at its own number of servings on the menu (`servings`), else the menu's; a number the visitor chose on the
+// menu page (?guests=) applies to every dish.
+function MenuRecipe({ token, menu, recipe, servings, daysLeft }) {
+  const [params] = useSearchParams()
+  const asked = checkGuests(params.get('guests'))
+  const [guests] = useGuests(servings ?? menu.guests ?? null)
+  const back = `/m/${token}${asked.ok ? `?guests=${asked.guests}` : ''}`
   return (
     <div className="flex flex-col gap-4">
       <Link to={back} className="inline-flex items-center gap-1 self-start text-sm font-semibold text-primary-text underline underline-offset-2">

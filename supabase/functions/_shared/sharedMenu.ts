@@ -65,17 +65,23 @@ export interface MenuRecipeInput {
   recipe: Record<string, any>
   ingredients: Record<string, any>[] | null | undefined
   swapRows: unknown
-  choice: { swap_id?: unknown; swap_mode?: unknown } | null | undefined
+  choice: { swap_id?: unknown; swap_mode?: unknown; servings?: unknown } | null | undefined
   coverUrl?: string | null
 }
 
-/** One recipe of a menu for a visitor: its number on the menu, course, the public recipe and the chosen swap. */
+/** A dish's own number of servings when it is a whole number from 1 to 100, else null. */
+function dishServings(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100 ? value : null
+}
+
+/** One recipe of a menu for a visitor: its number on the menu, course, the public recipe, the chosen swap and the dish's own servings (null = the menu's). */
 export function publicMenuRecipe(input: MenuRecipeInput) {
   return {
     n: input.position,
     course: COURSES.includes(input.course as string) ? input.course : null,
     recipe: publicRecipeView(input.recipe, input.ingredients, input.coverUrl ?? null, input.swapRows),
     swap: chosenSwap(input.choice, input.swapRows),
+    servings: dishServings(input.choice?.servings),
   }
 }
 

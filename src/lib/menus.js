@@ -86,8 +86,29 @@ export function setEntryCourse(entries, recipeId, course) {
 export function menuPicks(entries, guests) {
   return [...(entries ?? [])].sort(byPosition).map((e) => ({
     recipe_id: e.recipe_id,
-    servings: guests,
+    servings: entryServings(e, guests),
     swap_id: e.swap_id ?? null,
     swap_mode: e.swap_id ? (e.swap_mode === 'half' ? 'half' : 'all') : null,
   }))
+}
+
+/** A dish's own number of servings when it has a usable one (a whole number from 1 to 100), else the menu's `guests`. */
+export function entryServings(entry, guests) {
+  const own = entry?.servings
+  return Number.isInteger(own) && own >= MENU_LIMITS.guestsMin && own <= MENU_LIMITS.guestsMax ? own : guests
+}
+
+/**
+ * → { ok: true, entries } with this dish's own servings set from a number or its text; an empty box (or null) clears
+ * it so the dish follows the menu's number again. → { ok: false, message } for anything but a whole number from 1 to 100.
+ */
+export function setEntryServings(entries, recipeId, raw) {
+  const blank = raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '')
+  let servings = null
+  if (!blank) {
+    const check = checkGuests(raw)
+    if (!check.ok) return check
+    servings = check.guests
+  }
+  return { ok: true, entries: (entries ?? []).map((e) => (e.recipe_id === recipeId ? { ...e, servings } : e)) }
 }

@@ -119,8 +119,18 @@ describe('publicMenuRecipe', () => {
   })
   it('has the same fields in every case, and a swap of null when none is chosen', () => {
     const r = publicMenuRecipe({ ...entry, choice: {} })
-    expect(Object.keys(r).sort()).toEqual(['course', 'n', 'recipe', 'swap'])
+    expect(Object.keys(r).sort()).toEqual(['course', 'n', 'recipe', 'servings', 'swap'])
     expect(r.swap).toBeNull()
+  })
+  it('gives the dish\'s own servings, or null when it follows the menu\'s number', () => {
+    expect(publicMenuRecipe({ ...entry, choice: { servings: 6 } }).servings).toBe(6)
+    expect(publicMenuRecipe({ ...entry, choice: {} }).servings).toBeNull()
+    expect(publicMenuRecipe({ ...entry, choice: null }).servings).toBeNull()
+  })
+  it('ignores a servings number that is not a whole number from 1 to 100', () => {
+    for (const bad of [0, 101, 2.5, '6', null, undefined]) {
+      expect(publicMenuRecipe({ ...entry, choice: { servings: bad } }).servings).toBeNull()
+    }
   })
   it('leaves out the cover unless one is given', () => {
     expect(publicMenuRecipe(entry).recipe.cover_url).toBeNull()

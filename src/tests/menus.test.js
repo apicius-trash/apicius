@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   MENU_LIMITS, checkMenuName, checkMenuNote, checkGuests, groupMenuByCourse,
-  addMenuEntry, removeMenuEntry, moveMenuEntry, setEntryCourse, menuPicks,
+  addMenuEntry, removeMenuEntry, moveMenuEntry, setEntryCourse, menuPicks, entryServings, setEntryServings,
 } from '@/lib/menus'
 
 const entry = (recipe_id, course, position) => ({ recipe_id, course, position })
@@ -164,5 +164,51 @@ describe('menuPicks (what "Add to shopping list" puts in the household picks)', 
   })
   it('is empty for an empty menu', () => {
     expect(menuPicks([], 4)).toEqual([])
+  })
+})
+
+describe('entryServings (a dish\'s own servings, else the menu\'s)', () => {
+  it('uses the dish number when it has one', () => {
+    expect(entryServings({ recipe_id: 'a', servings: 6 }, 4)).toBe(6)
+  })
+  it('uses the menu number when the dish has none', () => {
+    expect(entryServings({ recipe_id: 'a' }, 4)).toBe(4)
+    expect(entryServings({ recipe_id: 'a', servings: null }, 4)).toBe(4)
+  })
+  it('ignores a number that is not usable', () => {
+    expect(entryServings({ recipe_id: 'a', servings: 0 }, 4)).toBe(4)
+    expect(entryServings({ recipe_id: 'a', servings: 2.5 }, 4)).toBe(4)
+    expect(entryServings({ recipe_id: 'a', servings: '6' }, 4)).toBe(4)
+  })
+})
+
+describe('setEntryServings', () => {
+  const list = [entry('a', 'Mains', 1), entry('b', 'Sides', 2)]
+  it('sets one dish and leaves the others alone', () => {
+    const result = setEntryServings(list, 'b', 8)
+    expect(result.ok).toBe(true)
+    expect(result.entries.find(e => e.recipe_id === 'b').servings).toBe(8)
+    expect(result.entries.find(e => e.recipe_id === 'a').servings).toBeUndefined()
+  })
+  it('takes the number as typed text', () => {
+    expect(setEntryServings(list, 'a', ' 6 ').entries[0].servings).toBe(6)
+  })
+  it('clears the dish number when the box is emptied', () => {
+    const set = setEntryServings(list, 'a', 6).entries
+    expect(setEntryServings(set, 'a', '').entries[0].servings).toBeNull()
+  })
+  it('refuses anything but a whole number from 1 to 100', () => {
+    for (const bad of [0, 101, 2.5, 'abc', -3]) {
+      const result = setEntryServings(list, 'a', bad)
+      expect(result.ok).toBe(false)
+      expect(result.message).toMatch(/whole number/)
+    }
+  })
+})
+
+describe('menuPicks with a servings number per dish', () => {
+  it('scales a dish to its own number and the others to the menu\'s', () => {
+    const picks = menuPicks([{ recipe_id: 'a', course: 'Mains', position: 1, servings: 6 }, entry('b', 'Sides', 2)], 4)
+    expect(picks.map(p => [p.recipe_id, p.servings])).toEqual([['a', 6], ['b', 4]])
   })
 })

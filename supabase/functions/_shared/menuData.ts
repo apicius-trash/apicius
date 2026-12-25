@@ -7,13 +7,14 @@ export interface VisibleEntry {
   course: string | null
   swap_id: string | null
   swap_mode: string | null
+  servings: number | null
   recipe: Record<string, any>
 }
 
 /** The menu's entries whose recipe can be shown: ready, owner not suspended. In menu order. */
 export async function visibleMenuEntries(admin: any, menuId: string): Promise<VisibleEntry[]> {
   const { data: entries } = await admin.from('menu_recipes')
-    .select('recipe_id, course, position, swap_id, swap_mode').eq('menu_id', menuId).order('position')
+    .select('recipe_id, course, position, swap_id, swap_mode, servings').eq('menu_id', menuId).order('position')
   if (!entries || entries.length === 0) return []
   const { data: recipes } = await admin.from('recipes').select('*').in('id', entries.map((e: any) => e.recipe_id))
   const rows: Record<string, any>[] = recipes ?? []
@@ -26,7 +27,7 @@ export async function visibleMenuEntries(admin: any, menuId: string): Promise<Vi
   return entries.flatMap((e: any) => {
     const recipe = byId.get(e.recipe_id)
     return recipe && recipe.status === 'ready' && !suspendedIds.has(recipe.uploaded_by)
-      ? [{ position: e.position, course: e.course ?? null, swap_id: e.swap_id ?? null, swap_mode: e.swap_mode ?? null, recipe }]
+      ? [{ position: e.position, course: e.course ?? null, swap_id: e.swap_id ?? null, swap_mode: e.swap_mode ?? null, servings: e.servings ?? null, recipe }]
       : []
   })
 }

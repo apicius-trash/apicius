@@ -7,7 +7,7 @@ import { COURSES } from '../../supabase/functions/_shared/courses.ts'
 import { useMenu, useMenuLink, useMenuSwaps, useCoverUrls, usePickerRecipes, saveMenu, deleteMenu } from '@/hooks/useMenus'
 import {
   MENU_LIMITS, checkMenuName, checkMenuNote, checkGuests, addMenuEntry, removeMenuEntry, moveMenuEntry,
-  setEntryCourse, menuPicks,
+  setEntryCourse, setEntryServings, entryServings, menuPicks,
 } from '@/lib/menus'
 import { swapChoices, entrySwapValue, setEntrySwap } from '@/lib/menuSwaps'
 import { menuLinkAddress, pickableRecipes, splitMenuPicks } from '@/lib/menuUi'
@@ -33,6 +33,7 @@ function MenuForm({ id }) {
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
   const coverUrls = useCoverUrls(recipes)
+  const [dishText, setDishText] = useState({}) // what is being typed in a dish's servings box, by recipe id
 
   // Fill the form once when a saved menu has loaded.
   const { menu, loading, error } = loaded
@@ -60,6 +61,28 @@ function MenuForm({ id }) {
   function course(recipeId, value) {
     const result = setEntryCourse(entries, recipeId, value || null)
     if (result.ok) { setEntries(result.entries); setDirty(true) }
+  }
+
+  // A dish's own servings box: typing a good number sets it, emptying the box returns the dish to the menu's number.
+  function dishServings(recipeId, text) {
+    setDishText(t => ({ ...t, [recipeId]: text }))
+    const result = setEntryServings(entries, recipeId, text)
+    if (result.ok) { setEntries(result.entries); setDirty(true) }
+  }
+
+  // "Cook this menu" uses the saved menu, so unsaved changes are saved first.
+  async function cook() {
+    if (dirty) {
+      if (!nameCheck.ok) { toast.error(nameCheck.message); return }
+      if (!noteCheck.ok) { toast.error(noteCheck.message); return }
+      if (!guestsCheck.ok) { toast.error(guestsCheck.message); return }
+      setBusy(true)
+      const result = await saveMenu({ id, name: nameCheck.name, note: noteCheck.note, guests: guestsCheck.guests, entries })
+      setBusy(false)
+      if (result.message) { toast.error(result.message); return }
+      setDirty(false)
+    }
+    navigate(`/menus/${id}/cook`)
   }
 
   function swap(recipeId, value) { setEntries(setEntrySwap(entries, recipeId, value)); setDirty(true) }
@@ -162,6 +185,14 @@ function MenuForm({ id }) {
                     </span>
                     <span className="min-w-0 truncate text-[15px] font-semibold">{recipes[e.recipe_id]?.name ?? 'Recipe'}</span>
                   </button>
+                  <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    Serves
+                    <input aria-label={`Servings for ${recipes[e.recipe_id]?.name ?? 'recipe'}`} inputMode="numeric"
+                      value={dishText[e.recipe_id] ?? String(entryServings(e, guestsCheck.ok ? guestsCheck.guests : 4))}
+                      onChange={ev => dishServings(e.recipe_id, ev.target.value)}
+                      onBlur={() => setDishText(t => { const { [e.recipe_id]: _gone, ...rest } = t; return rest })}
+                      className={`h-10 w-16 rounded-xl border bg-background px-2 text-center text-sm text-foreground outline-none focus:ring-2 focus:ring-ring ${e.servings ? 'border-primary' : 'border-input'}`} />
+                  </label>
                   <select aria-label="Course" value={e.course ?? ''} onChange={ev => course(e.recipe_id, ev.target.value)}
                     className="h-10 rounded-xl border border-input bg-background px-2 text-sm">
                     <option value="">No course</option>
@@ -191,8 +222,8 @@ function MenuForm({ id }) {
           <ShoppingBasket className="h-4 w-4" /> Add to shopping list
         </Button>
         {id && (
-          <Button asChild variant="outline" className="h-11 rounded-full px-5 font-semibold">
-            <Link to={`/menus/${id}/cook`}><ChefHat className="h-4 w-4" /> Cook this menu</Link>
+          <Button variant="outline" onClick={cook} disabled={busy || ordered.length === 0} className="h-11 rounded-full px-5 font-semibold">
+            <ChefHat className="h-4 w-4" /> Cook this menu
           </Button>
         )}
         {id && (

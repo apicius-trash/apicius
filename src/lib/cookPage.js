@@ -4,12 +4,14 @@
 import { applySwap, recipeDiet, swapLabel } from './proteinSwap'
 import { computeScaleFactorFromServings, scaleStepText } from './scaling'
 import { cookTimeline, parseClock, formatClock, normalizePrep } from './cookPlan'
+import { checkGuests } from './menus'
 
 /**
  * One recipe as the plan needs it: its swap applied (swap is a saved option row or null; mode 'all' or 'half').
- * → { id, name, course, servings, prep_time_minutes, cook_time_minutes, ingredients, steps }.
+ * → { id, name, course, servings, menu_servings, prep_time_minutes, cook_time_minutes, ingredients, steps }.
+ * `menu_servings` is the dish's own number of servings on the menu (null = the menu's).
  */
-export function cookRecipe({ recipe, ingredients, swap, mode }) {
+export function cookRecipe({ recipe, ingredients, swap, mode, menuServings = null }) {
   const swapped = applySwap({
     ingredients: ingredients ?? [], steps: recipe?.steps ?? [], swap: swap ?? null, mode, diet: recipeDiet(recipe),
   })
@@ -18,6 +20,7 @@ export function cookRecipe({ recipe, ingredients, swap, mode }) {
     name: recipe.name ?? null,
     course: recipe.course ?? null,
     servings: recipe.servings ?? null,
+    menu_servings: Number.isInteger(menuServings) ? menuServings : null,
     prep_time_minutes: recipe.prep_time_minutes ?? null,
     cook_time_minutes: recipe.cook_time_minutes ?? null,
     ingredients: swapped.ingredients ?? [],
@@ -111,8 +114,24 @@ export function publicCookRecipes(entries) {
     const id = `n${entry.n}`
     const ingredients = (recipe.ingredients ?? []).map((ingredient, i) => ({ ...ingredient, display_order: i + 1 }))
     return {
-      ...cookRecipe({ recipe: { ...recipe, id, course: entry.course ?? null }, ingredients, swap: option, mode }),
+      ...cookRecipe({ recipe: { ...recipe, id, course: entry.course ?? null }, ingredients, swap: option, mode, menuServings: entry.servings ?? null }),
       note: swapNote(option, mode, recipe),
     }
   })
+}
+
+/**
+ * The number of servings one dish is cooked for in the plan: what was typed for it there (`overrides`, by recipe id, as
+ * text), else its own number on the menu, else the plan's Serves number (`overall`).
+ */
+export function dishGuests(recipe, overrides, overall) {
+  const typed = checkGuests(overrides?.[recipe?.id])
+  if (typed.ok) return typed.guests
+  const own = recipe?.menu_servings
+  return Number.isInteger(own) && checkGuests(own).ok ? own : overall
+}
+
+/** { [recipe id]: servings } for every dish in the plan (see dishGuests). */
+export function guestMap(recipes, overrides, overall) {
+  return Object.fromEntries((recipes ?? []).map((r) => [r.id, dishGuests(r, overrides, overall)]))
 }

@@ -83,8 +83,8 @@ describe('menuItems (what save_menu receives)', () => {
   it('gives recipe, course, swap and mode in menu order', () => {
     const items = menuItems([entry('b', 2, { swap_id: 's1', swap_mode: 'half' }), entry('a', 1)])
     expect(items).toEqual([
-      { recipe_id: 'a', course: 'Mains', swap_id: null, swap_mode: null },
-      { recipe_id: 'b', course: 'Mains', swap_id: 's1', swap_mode: 'half' },
+      { recipe_id: 'a', course: 'Mains', swap_id: null, swap_mode: null, servings: null },
+      { recipe_id: 'b', course: 'Mains', swap_id: 's1', swap_mode: 'half', servings: null },
     ])
   })
   it('sends no mode without a swap, and all for a swap without a mode', () => {
@@ -94,5 +94,12 @@ describe('menuItems (what save_menu receives)', () => {
   })
   it('sends a missing course as null', () => {
     expect(menuItems([{ recipe_id: 'a', position: 1 }])[0].course).toBeNull()
+  })
+})
+
+describe('menuItems carries each dish\'s servings', () => {
+  it('sends the number when a dish has one and null when it uses the menu\'s', () => {
+    const items = menuItems([entry('b', 2), entry('a', 1, { servings: 6 })])
+    expect(items.map(i => [i.recipe_id, i.servings])).toEqual([['a', 6], ['b', null]])
   })
 })
