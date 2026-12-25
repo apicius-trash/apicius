@@ -268,8 +268,15 @@ export function alertBadgeCount(shares, comments, requests = 0, accepted = 0) {
   return Math.min(99, [shares, comments, requests, accepted].reduce((sum, n) => sum + (Number(n) || 0), 0))
 }
 
-/** One "New friends" line (6 Dec 2026) from my_friend_alerts(): kind 'accepted' | 'joined'. */
+/**
+ * One "New friends" line (6 Dec 2026) from my_friend_alerts(): kind 'accepted' | 'joined' | 'requested'.
+ * 'requested' (25 Dec 2026): someone asked for an invite from my recipe or menu link; names the link, never the address.
+ */
 export function friendAlertText(alert) {
+  if (alert?.kind === 'requested') {
+    const label = typeof alert.link_label === 'string' ? alert.link_label.trim() : ''
+    return label ? `Someone asked for an invite from your ${label} link` : 'Someone asked for an invite from your link'
+  }
   const who = alert?.friend_name || 'Someone'
   return alert?.kind === 'joined' ? `${who} joined Apicius from your invite` : `${who} accepted your friend request`
 }

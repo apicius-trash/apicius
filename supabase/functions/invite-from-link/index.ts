@@ -58,10 +58,12 @@ Deno.serve(async (req) => {
 
   // Who made the link, if it works: a recipe link or a menu link.
   let inviter: string | null = null
+  let via: 'recipe' | 'menu' = 'recipe'
+  let label: string | null = null
   const { data: link } = await admin.from('recipe_links')
     .select('created_by, recipe_id, expires_at, revoked_at').eq('token', body.token).maybeSingle()
   if (link) {
-    const { data: recipe } = await admin.from('recipes').select('status, uploaded_by').eq('id', link.recipe_id).maybeSingle()
+    const { data: recipe } = await admin.from('recipes').select('status, uploaded_by, name').eq('id', link.recipe_id).maybeSingle()
     let ownerSuspended = false
     if (recipe) {
       const { data: suspension } = await admin.from('suspensions').select('user_id').eq('user_id', recipe.uploaded_by).maybeSingle()
@@ -71,6 +73,7 @@ Deno.serve(async (req) => {
       return json(404, { state: 'unavailable' })
     }
     inviter = link.created_by
+    label = recipe?.name ?? null
   } else {
     const { data: menuLink } = await admin.from('menu_links')
       .select('created_by, menu_id, expires_at, revoked_at').eq('token', body.token).maybeSingle()
@@ -78,9 +81,12 @@ Deno.serve(async (req) => {
     const visible = await visibleMenuEntries(admin, menuLink.menu_id)
     if (menuLinkState(menuLink, visible.length, Date.now()) !== 'ok') return json(404, { state: 'unavailable' })
     inviter = menuLink.created_by
+    via = 'menu'
+    const { data: menu } = await admin.from('menus').select('name').eq('id', menuLink.menu_id).maybeSingle()
+    label = menu?.name ?? null
   }
 
-  const { data: outcome, error: inviteError } = await admin.rpc('create_invite_for', { p_inviter: inviter, p_email: body.email })
+  const { data: outcome, error: inviteError } = await admin.rpc('create_invite_for', { p_inviter: inviter, p_email: body.email, p_via: via, p_label: label })
   if (inviteError) { console.error('invite-from-link invite failed', inviteError.message); return json(502, { error: 'failed' }) }
 
   // Only a fresh or never-emailed invite sends an email.

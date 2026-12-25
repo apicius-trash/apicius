@@ -461,6 +461,14 @@ describe('friendAlertText (new friends, 6 Dec)', () => {
   it('falls back to "Someone"', () => {
     expect(friendAlertText({ friend_name: null, kind: 'accepted' })).toBe('Someone accepted your friend request')
   })
+  it('names the link someone asked for an invite from, never the address (25 Dec)', () => {
+    expect(friendAlertText({ kind: 'requested', link_label: 'Carbonnade' }))
+      .toBe('Someone asked for an invite from your Carbonnade link')
+  })
+  it('says "your link" when the link has no name', () => {
+    expect(friendAlertText({ kind: 'requested', link_label: null })).toBe('Someone asked for an invite from your link')
+    expect(friendAlertText({ kind: 'requested', link_label: '   ' })).toBe('Someone asked for an invite from your link')
+  })
 })
 
 describe('friendButtonView (friend request from a recipe, 4 Dec)', () => {
