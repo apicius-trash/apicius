@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 // are waiting for the person: above zero, the card starts open. `forced` keeps it open while something is in progress.
 // `actions` (buttons beside the title) show only while the card is open. What the person opened is not remembered.
 export default function CollapsibleCard({
-  title, titleClassName = 'text-[28px]', waiting = 0, forced = false, actions = null, className, contentClassName, id, children,
+  title, titleClassName = 'text-xl', waiting = 0, forced = false, actions = null, className, contentClassName, id, children,
 }) {
   const [choice, setChoice] = useState(null)
   const open = cardIsOpen({ choice, waiting, forced })
