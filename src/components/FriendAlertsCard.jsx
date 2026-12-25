@@ -16,7 +16,7 @@ export default function FriendAlertsCard() {
     <CollapsibleCard title="New friends" waiting={alerts.filter(a => a.is_new).length}>
         <ul className="divide-y divide-border">
           {alerts.map(a => (
-            <li key={a.friend_id}>
+            <li key={a.alert_key}>
               <button type="button" onClick={toFriends} className="flex w-full items-start gap-3 py-3 text-left hover:bg-accent/40">
                 <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="min-w-0 flex-1">

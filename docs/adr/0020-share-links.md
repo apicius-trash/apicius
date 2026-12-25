@@ -32,6 +32,7 @@ Sharing a recipe works only between members (ADR 0008). People want to send a re
 - Visitors' addresses are processed only to rate limit; nothing about visitors is stored beyond a typed email that becomes an invite.
 - No new processor.
 - 25 Dec 2026: the sharer's first name now shows in the join box (see Alternatives considered). This is something about a person on a public page, so David and Chris should decide whether it needs everyone to accept the terms again (TERMS_VERSION in `src/lib/terms.js`); it was left as it is.
+- 25 Dec 2026: the sharer is told in the app when someone asks for an invite from a recipe or menu link (decided by Chris, no email). The request shows in the Social tab's "New friends" card as "Someone asked for an invite from your <name> link", for 30 days, and goes when the person joins (the "joined" alert takes over) or the invite is revoked. It names the recipe or menu, never the address. `invites.requested_via` ('recipe' or 'menu') and `invites.requested_label` (the name at that moment, up to 80 characters) hold it; only the sharer can see them. Nothing new about visitors is stored beyond the name of the thing they were looking at, and the terms version does not change.
 - 17 Dec 2026: ADR 0029 adds the recipe's saved protein swap options to the public view (the whitelist in point 8 grows by `diet` and those options). Nothing about people is added, so the terms version does not change.
 
 ## Alternatives considered
