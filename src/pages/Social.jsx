@@ -313,7 +313,7 @@ export default function Social() {
           <CommentAlertsCard />
           <SharedWithYou shoppingList={shoppingList} />
           {incoming.length > 0 && (
-            <CollapsibleCard title={`Friend requests · ${incoming.length}`} titleClassName="text-[22px]" waiting={incoming.length}>
+            <CollapsibleCard title={`Friend requests · ${incoming.length}`} waiting={incoming.length}>
                 <ul className="divide-y divide-border">
                   {incoming.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -383,7 +383,7 @@ export default function Social() {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-7">
-          <CollapsibleCard title="Invite a friend" titleClassName="text-[22px]" contentClassName="space-y-4">
+          <CollapsibleCard title="Invite a friend" contentClassName="space-y-4">
               <EmailForm
                 label="Their email (the one they use with Google)"
                 button="Invite"
@@ -423,7 +423,7 @@ export default function Social() {
               )}
           </CollapsibleCard>
 
-          <CollapsibleCard title="Add a friend" titleClassName="text-[22px]">
+          <CollapsibleCard title="Add a friend">
               <FindPeopleForm onEmail={addFriend} onChanged={() => social.reload()} />
           </CollapsibleCard>
         </aside>

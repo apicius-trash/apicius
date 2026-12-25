@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import CollapsibleCard from '@/components/CollapsibleCard'
 import { useCommentAlerts } from '@/hooks/useCommentAlerts'
 import { commentAlertView } from '@/lib/photoComments'
 
@@ -13,11 +13,7 @@ export default function CommentAlertsCard() {
   const alerts = useCommentAlerts()
   if (!alerts?.length) return null
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-[22px]">Comments on your recipes and photos</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <CollapsibleCard title="Comments on your recipes and photos" waiting={alerts.filter(a => a.is_new).length}>
         <ul className="divide-y divide-border">
           {alerts.map(a => {
             const t = commentAlertView(a)
@@ -39,7 +35,6 @@ export default function CommentAlertsCard() {
             )
           })}
         </ul>
-      </CardContent>
-    </Card>
+    </CollapsibleCard>
   )
 }

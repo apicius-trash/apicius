@@ -1,5 +1,5 @@
 import { UserCheck } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import CollapsibleCard from '@/components/CollapsibleCard'
 import { useFriendAlerts } from '@/hooks/useFriendAlerts'
 import { friendAlertText } from '@/lib/social'
 
@@ -13,11 +13,7 @@ export default function FriendAlertsCard() {
   if (!alerts?.length) return null
   const toFriends = () => document.getElementById('friends')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-[22px]">New friends</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <CollapsibleCard title="New friends" waiting={alerts.filter(a => a.is_new).length}>
         <ul className="divide-y divide-border">
           {alerts.map(a => (
             <li key={a.friend_id}>
@@ -34,7 +30,6 @@ export default function FriendAlertsCard() {
             </li>
           ))}
         </ul>
-      </CardContent>
-    </Card>
+    </CollapsibleCard>
   )
 }
