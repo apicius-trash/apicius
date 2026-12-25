@@ -33,12 +33,12 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0027](0027-vegan-swaps.md) | Vegan swaps: meat, vegetarian and vegan, for everyone or any two half and half; the stricter diet decides shared ingredients such as stock | Proposed |
 | [0028](0028-recipe-step-editing.md) | Editing recipe steps: reword, add, remove and reorder, with step photos following their step; swap options are reset | Proposed |
 | [0029](0029-swap-options-on-share-links.md) | Protein and vegan swap options on a shared link: visitors switch between saved options, the sharer can create missing ones | Proposed |
-| [0031](0031-menus.md) | Menus: a named, ordered set of recipes owned by the household, scaled by a guest count and shared with a link | Proposed |
-| [0032](0032-link-previews.md) | Name and photo in the preview of a share link (recipes, and menus with a collage): a Vercel function fills in the page's preview tags and serves a small stable image | Proposed |
-| [0033](0033-menu-cook-plan.md) | Cooking a whole menu: one combined prep list, a measure-out list, an optional timeline to a serving time and the steps per recipe, with a swap per recipe, in the app and on the link page | Proposed |
+| [0031](0031-menus.md) | Menus: a named, ordered set of recipes owned by the household, scaled by a guest count and shared with a link | Accepted |
+| [0032](0032-link-previews.md) | Name and photo in the preview of a share link (recipes, and menus with a collage): a Vercel function fills in the page's preview tags and serves a small stable image | Accepted |
+| [0033](0033-menu-cook-plan.md) | Cooking a whole menu: one combined prep list, a measure-out list, an optional timeline to a serving time and the steps per recipe, with a swap per recipe, in the app and on the link page | Accepted |
 | [0034](0034-food-photo-several-dishes.md) | Food map: a photo of several plates gets one dish per plate (first plate stays on the photo, the others in a new table) | Accepted |
-| [0035](0035-food-photo-comments.md) | Food map: comments on photos (one flat list, edit, report, in-app alert) | Proposed |
-| [0036](0036-recipe-from-video.md) | Recipes from an uploaded cooking video: Gemini reads the video, guessed amounts show as estimates, the video is deleted after parsing | Proposed |
+| [0035](0035-food-photo-comments.md) | Food map: comments on photos (one flat list, edit, report, in-app alert) | Accepted |
+| [0036](0036-recipe-from-video.md) | Recipes from an uploaded cooking video: Gemini reads the video, guessed amounts show as estimates, the video is deleted after parsing | Accepted |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
