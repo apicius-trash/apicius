@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizePrep, prepPlan, parseClock, formatClock, cookTimeline } from '@/lib/cookPlan'
+import { normalizePrep, prepPlan, parseClock, formatClock, cookTimeline, dishesToShow } from '@/lib/cookPlan'
 
 describe('normalizePrep', () => {
   it('lowercases and squeezes spaces', () => {
@@ -167,5 +167,42 @@ describe('prepPlan with a number of servings per dish', () => {
   it('still takes one number for every dish', () => {
     const { prep } = prepPlan([stew, rice], 8)
     expect(prep.find(l => l.name === 'Onion').amountText).toBe('8')
+  })
+})
+
+// Filter the prep and measure-out lists by dish (25 Dec 2026): pick one or several dishes, see only what they need.
+describe('dishesToShow', () => {
+  const soup = { id: 's', name: 'Soup', servings: 4, ingredients: [
+    { name: 'Onion', quantity: 2, unit: null, preparation: 'finely diced' },
+    { name: 'Olive oil', quantity: 2, unit: 'tbsp', preparation: '' },
+  ] }
+  const pasta = { id: 'p', name: 'Pasta', servings: 2, ingredients: [
+    { name: 'Onion', quantity: 1, unit: null, preparation: 'finely diced' },
+    { name: 'Garlic', quantity: 2, unit: 'clove', preparation: 'minced' },
+  ] }
+  const pie = { id: 'x', name: 'Pie', servings: 6, ingredients: [{ name: 'Flour', quantity: 200, unit: 'g', preparation: '' }] }
+  const menu = [soup, pasta, pie]
+
+  it('gives every dish when none is picked', () => {
+    expect(dishesToShow(menu, [])).toBe(menu)
+  })
+
+  it('gives only the picked dishes, in menu order', () => {
+    expect(dishesToShow(menu, ['x', 's']).map(r => r.id)).toEqual(['s', 'x'])
+  })
+
+  it('ignores a picked id that is not on the menu', () => {
+    expect(dishesToShow(menu, ['gone', 'p']).map(r => r.id)).toEqual(['p'])
+  })
+
+  it('gives every dish when none of the picked ids is on the menu', () => {
+    expect(dishesToShow(menu, ['gone'])).toBe(menu)
+  })
+
+  it('makes a prep list with only the picked dish\'s lines and amounts', () => {
+    const { prep, measure } = prepPlan(dishesToShow(menu, ['p']), 2)
+    expect(prep.map(l => l.name)).toEqual(['Garlic', 'Onion'])
+    expect(prep.find(l => l.name === 'Onion').amountText).toBe('1')
+    expect(measure).toEqual([])
   })
 })

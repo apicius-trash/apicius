@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Clock } from 'lucide-react'
-import { prepPlan } from '@/lib/cookPlan'
+import { prepPlan, dishesToShow } from '@/lib/cookPlan'
+import { toggleRecipe, pruneFilter } from '@/lib/shoppingFilter'
 import { checkGuests } from '@/lib/menus'
 import { cookSteps, timelineFor, timelineRows, toggleTick, tickProgress, tickIds, dishGuests, guestMap } from '@/lib/cookPage'
 import { formatTemperatureText } from '@/lib/units'
@@ -24,6 +25,10 @@ function useSaved(storageKey, initial, override) {
   }, [storageKey, value])
   return [value, setValue]
 }
+
+const chip = 'flex h-9 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors'
+const chipOn = 'border-secondary bg-secondary text-secondary-foreground'
+const chipOff = 'border-input bg-card text-foreground hover:bg-accent'
 
 function Check({ id, ticked, onToggle, children }) {
   const on = ticked.includes(id)
@@ -68,7 +73,9 @@ export default function CookPlan({ menuName, guests, startGuests = null, recipes
   const check = checkGuests(saved.guests)
   const guestCount = check.ok ? check.guests : guests
   const perDish = useMemo(() => guestMap(recipes, saved.dishGuests, guestCount), [recipes, saved.dishGuests, guestCount])
-  const plan = useMemo(() => prepPlan(recipes, perDish, prefs), [recipes, perDish, prefs])
+  const [pickedDishes, setPickedDishes] = useState([])   // dishes the prep and measure-out lists are filtered to; none = all
+  const pickedIds = useMemo(() => pruneFilter(pickedDishes, recipes.map(r => r.id)), [pickedDishes, recipes])
+  const plan = useMemo(() => prepPlan(dishesToShow(recipes, pickedIds), perDish, prefs), [recipes, pickedIds, perDish, prefs])
   const timeline = useMemo(() => timelineFor(recipes, saved.serve, saved.courses), [recipes, saved.serve, saved.courses])
   const { rows, unscheduled } = timelineRows(timeline)
   const courses = [...new Set(recipes.map(r => r.course).filter(Boolean))]
@@ -156,6 +163,25 @@ export default function CookPlan({ menuName, guests, startGuests = null, recipes
             {unscheduled.length > 0 && ` No cooking time: ${unscheduled.join(', ')}.`}
           </p>
         </Section>
+      )}
+
+      {recipes.length > 1 && (
+        <div role="group" aria-label="Show ingredients for" className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-muted-foreground">Ingredients for</span>
+          <button type="button" aria-pressed={pickedIds.length === 0} onClick={() => setPickedDishes([])}
+            className={`${chip} ${pickedIds.length === 0 ? chipOn : chipOff}`}>
+            All dishes
+          </button>
+          {recipes.map(r => {
+            const on = pickedIds.includes(r.id)
+            return (
+              <button key={r.id} type="button" aria-pressed={on} onClick={() => setPickedDishes(toggleRecipe(pickedIds, r.id))}
+                className={`${chip} max-w-[14rem] truncate ${on ? chipOn : chipOff}`}>
+                {r.name}
+              </button>
+            )
+          })}
+        </div>
       )}
 
       <Section title="Prep list" progress={tickProgress(saved.ticked, plan.prep.map(tickIds.prep))}>

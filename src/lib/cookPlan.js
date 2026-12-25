@@ -97,3 +97,10 @@ export function cookTimeline(recipes, serve, courseServe = {}) {
   const prep = minutes > 0 ? { startAt: endAt - minutes, endAt, minutes } : null
   return { starts, prep, unscheduled }
 }
+
+/** The dishes whose ingredients the prep and measure-out lists show: the picked ones in menu order, or every dish when none is picked. */
+export function dishesToShow(recipes, pickedIds) {
+  const picked = new Set(pickedIds ?? [])
+  const shown = (recipes ?? []).filter(r => picked.has(r.id))
+  return shown.length ? shown : recipes
+}
