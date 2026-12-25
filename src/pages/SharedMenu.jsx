@@ -4,7 +4,7 @@ import { ChefHat, ChevronLeft } from 'lucide-react'
 import { useSharedMenu, useSharedMenuCook } from '@/hooks/useSharedMenu'
 import CookPlan from '@/components/CookPlan'
 import { segment } from '@/components/ScaleControls'
-import { RecipeView, PublicShell, PublicLoading, PublicUnavailable, PublicError } from '@/pages/SharedRecipe'
+import { RecipeView, JoinForm, PublicShell, PublicLoading, PublicUnavailable, PublicError } from '@/pages/SharedRecipe'
 import { checkGuests, groupMenuByCourse } from '@/lib/menus'
 import { sharedTimes, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
@@ -105,6 +105,7 @@ function MenuView({ token, menu, daysLeft }) {
         ))}
       </div>
 
+      <JoinForm token={token} what="menu" />
       <p className="text-xs text-muted-foreground">
         This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.
       </p>
@@ -176,6 +177,7 @@ function MenuCook({ token, menu, recipes, daysLeft }) {
       </div>
       <CookPlan bare menuName={menu.name} guests={menu.guests ?? 4} startGuests={asked.ok ? asked.guests : null}
         recipes={recipes} prefs={prefs} storageKey={`apicius-cook-link-${token.slice(0, 16)}`} />
+      <JoinForm token={token} what="menu" />
       <p className="text-xs text-muted-foreground">This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.</p>
     </div>
   )

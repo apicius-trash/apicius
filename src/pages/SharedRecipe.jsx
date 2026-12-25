@@ -215,7 +215,8 @@ export function RecipeView({ recipe, daysLeft, token, servings = null }) {
 }
 
 // Enter an email to get an invite from the person who shared (the same invite they could send by hand).
-function JoinForm({ token }) {
+// `what` is what was shared ('recipe' or 'menu'); the link's token can be either (the invite-from-link function takes both).
+export function JoinForm({ token, what = 'recipe' }) {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -237,7 +238,7 @@ function JoinForm({ token }) {
     <section className="rounded-[18px] border border-border bg-banner p-5">
       <h2 className="text-lg font-bold">Want your own recipe collection?</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Apicius is a free recipe app for friends, by invitation. Enter your email and the person who shared this recipe will invite you.
+        Apicius is a free recipe app for friends, by invitation. Enter your email and the person who shared this {what} will invite you.
       </p>
       {done ? (
         <p className="mt-3 text-sm font-medium" role="status">{done}</p>
