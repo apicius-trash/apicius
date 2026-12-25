@@ -1,6 +1,6 @@
 # 0036. Recipes from an uploaded cooking video
 
-- Status: Proposed (Chris decided what it does, 20 Dec 2026; design written 20 Dec 2026; David to review)
+- Status: Accepted (Chris decided what it does, 20 Dec 2026; design written 20 Dec 2026; David agreed 25 Dec 2026)
 - Date: 2026-12-20
 - Deciders: Chris
 - Related: ADR 0016 (prompt injection, plain text), ADR 0017 (upload checks), ADR 0026 (weight estimates), `supabase/functions/parse-recipe/index.ts`, `supabase/functions/_shared/recipeLink.ts`
@@ -51,6 +51,8 @@ Chris's decisions (20 Dec 2026):
 - Is a 50 MB upload to Gemini from an Edge Function acceptable (time and memory), or should the spike come before this ADR is accepted?
 - Is 5 video imports per person per day a sensible start?
 - The creator is a name or handle only, because of the plain-text rule in ADR 0016. Would you rather allow a link, checked as `source_url` is?
+
+Answered 25 Dec 2026: David agreed to all three as built (50 MB upload from the Edge Function, 5 video imports per person per day, creator shown as a name or handle only).
 
 ## Notes
 

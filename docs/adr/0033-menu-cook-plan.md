@@ -1,6 +1,6 @@
 # 0033. Cooking a whole menu: one prep list, a timeline and the steps
 
-- Status: Proposed (Chris decided what it does, where and the three open questions, 17 Dec 2026; David to review)
+- Status: Accepted (Chris decided what it does, where and the three open questions, 17 Dec 2026; David agreed 25 Dec 2026)
 - Date: 2026-12-17
 - Deciders: Chris
 - Related: ADR 0031 (menus), ADR 0019 (ingredient order and prep notes), ADR 0025 (ingredient colors in steps), `src/lib/ingredientMerge.js`, `src/lib/scaling.js`, `supabase/functions/shared-menu/index.ts`
