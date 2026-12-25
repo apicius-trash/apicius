@@ -32,6 +32,16 @@ export function linkState(link: LinkRow | null | undefined, recipe: LinkedRecipe
   return 'ok'
 }
 
+/**
+ * The name the link page shows for the person who shared (25 Dec 2026): the first word of their profile name, at most
+ * 30 characters; null when there is none. Never the whole name.
+ */
+export function sharerFirstName(displayName: unknown): string | null {
+  if (typeof displayName !== 'string') return null
+  const first = displayName.trim().split(/\s+/)[0] ?? ''
+  return first ? first.slice(0, 30) : null
+}
+
 export function daysLeft(expiresAt: string, now: number): number {
   const expires = Date.parse(expiresAt)
   if (!(expires > now)) return 0

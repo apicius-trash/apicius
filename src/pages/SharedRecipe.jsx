@@ -17,7 +17,7 @@ import { WeightSwitch, WeightNote, hasWeights } from '@/components/IngredientWei
 import SharedSwapPicker from '@/components/SharedSwapPicker'
 import { applySwap, offeredSwapMenu, recipeDiet, sharedSwapChoice } from '@/lib/proteinSwap'
 import { videoCreatorLabel } from '../../supabase/functions/_shared/videoImport.ts'
-import { sharedIngredientLine, sharedTimes, joinFailureMessage, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
+import { sharedIngredientLine, sharedTimes, joinFailureMessage, joinWording, unitPrefsFor, unitSystemFor } from '@/lib/shareLink'
 
 const NUTRITION = [
   ['calories_kcal', 'Calories', 'kcal'], ['fat_g', 'Fat', 'g'], ['saturated_fat_g', 'Saturated fat', 'g'],
@@ -25,18 +25,18 @@ const NUTRITION = [
   ['protein_g', 'Protein', 'g'], ['salt_g', 'Salt', 'g'],
 ]
 
-// The public page for a share link (docs/adr/0020): one recipe, read-only, no login, no name of the sharer.
+// The public page for a share link (docs/adr/0020): one recipe, read-only, no login. Only the sharer's first name shows, in the join box.
 // The address is the only thing that opens it. Search engines are told to stay away.
 export default function SharedRecipe() {
   const { token } = useParams()
-  const { state, recipe, daysLeft } = useSharedRecipe(token)
+  const { state, recipe, sharedBy, daysLeft } = useSharedRecipe(token)
 
   return (
     <PublicShell label="Shared by a friend">
       {state === 'loading' && <PublicLoading what="recipe" />}
       {state === 'unavailable' && <PublicUnavailable />}
       {state === 'error' && <PublicError what="recipe" />}
-      {state === 'ok' && <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} />}
+      {state === 'ok' && <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} sharedBy={sharedBy} />}
     </PublicShell>
   )
 }
@@ -95,7 +95,7 @@ export function PublicError({ what }) {
 }
 
 // `servings`: start scaled to this many (a menu's guest count); without it the recipe starts as written.
-export function RecipeView({ recipe, daysLeft, token, servings = null }) {
+export function RecipeView({ recipe, daysLeft, token, servings = null, sharedBy = null }) {
   const times = sharedTimes(recipe.prep_time_minutes, recipe.cook_time_minutes)
   const facts = [times, recipe.servings ? `Serves ${recipe.servings}` : '', recipe.difficulty, recipe.cuisine].filter(Boolean)
   const nutrition = NUTRITION.filter(([key]) => recipe.nutrition?.[key] != null)
@@ -206,7 +206,7 @@ export function RecipeView({ recipe, daysLeft, token, servings = null }) {
         </section>
       )}
 
-      <JoinForm token={token} />
+      <JoinForm token={token} sharedBy={sharedBy} />
       <p className="text-xs text-muted-foreground">
         This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.
       </p>
@@ -215,8 +215,10 @@ export function RecipeView({ recipe, daysLeft, token, servings = null }) {
 }
 
 // Enter an email to get an invite from the person who shared (the same invite they could send by hand).
-// `what` is what was shared ('recipe' or 'menu'); the link's token can be either (the invite-from-link function takes both).
-export function JoinForm({ token, what = 'recipe' }) {
+// The link's token can be a recipe's or a menu's (the invite-from-link function takes both); `sharedBy` is the sharer's
+// first name, for the wording (src/lib/shareLink.js joinWording).
+export function JoinForm({ token, sharedBy = null }) {
+  const words = joinWording(sharedBy)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -236,10 +238,8 @@ export function JoinForm({ token, what = 'recipe' }) {
 
   return (
     <section className="rounded-[18px] border border-border bg-banner p-5">
-      <h2 className="text-lg font-bold">Want your own recipe collection?</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Apicius is a free recipe app for friends, by invitation. Enter your email and the person who shared this {what} will invite you.
-      </p>
+      <h2 className="text-lg font-bold">{words.headline}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{words.line}</p>
       {done ? (
         <p className="mt-3 text-sm font-medium" role="status">{done}</p>
       ) : (
@@ -255,7 +255,7 @@ export function JoinForm({ token, what = 'recipe' }) {
             className="h-11 flex-1"
           />
           <Button type="submit" disabled={busy} className="h-11 rounded-full px-5 font-semibold">
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Ask for an invite
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} {words.button}
           </Button>
         </form>
       )}

@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   LINK_DAYS, LINK_DAILY_LIMIT, JOIN_REPLY, isLinkToken, linkUrl, linkState, daysLeft, publicRecipeView, publicSwapOptions,
-  RATE_LIMITS, viewPurpose,
+  RATE_LIMITS, viewPurpose, sharerFirstName,
 } from '../../supabase/functions/_shared/sharedRecipe.ts'
 
 const token = 'a'.repeat(64)
@@ -275,5 +275,28 @@ describe('viewPurpose (the Vercel preview function reads links for chat previews
   it('previews get their own, higher limit per address, because they all come from Vercel', () => {
     expect(RATE_LIMITS.preview.max).toBeGreaterThan(RATE_LIMITS.view.max)
     expect(RATE_LIMITS.preview.seconds).toBe(60)
+  })
+})
+
+// The join box on a link page names the person who shared (25 Dec 2026): their first name only, never the whole name.
+describe('sharerFirstName', () => {
+  it('gives the first name of a full name', () => {
+    expect(sharerFirstName('Anna van Dijk')).toBe('Anna')
+  })
+
+  it('tidies spaces', () => {
+    expect(sharerFirstName('  Anna   Smith ')).toBe('Anna')
+  })
+
+  it('gives null when there is no name', () => {
+    expect(sharerFirstName('')).toBe(null)
+    expect(sharerFirstName('   ')).toBe(null)
+    expect(sharerFirstName(null)).toBe(null)
+    expect(sharerFirstName(undefined)).toBe(null)
+    expect(sharerFirstName(42)).toBe(null)
+  })
+
+  it('keeps a very long first word short', () => {
+    expect(sharerFirstName('A'.repeat(50))).toHaveLength(30)
   })
 })

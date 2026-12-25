@@ -31,11 +31,12 @@ Sharing a recipe works only between members (ADR 0008). People want to send a re
 - Ended links are deleted 30 days after they end (nightly job), so the privacy policy can say how long they are kept.
 - Visitors' addresses are processed only to rate limit; nothing about visitors is stored beyond a typed email that becomes an invite.
 - No new processor.
+- 25 Dec 2026: the sharer's first name now shows in the join box (see Alternatives considered). This is something about a person on a public page, so David and Chris should decide whether it needs everyone to accept the terms again (TERMS_VERSION in `src/lib/terms.js`); it was left as it is.
 - 17 Dec 2026: ADR 0029 adds the recipe's saved protein swap options to the public view (the whitelist in point 8 grows by `diet` and those options). Nothing about people is added, so the terms version does not change.
 
 ## Alternatives considered
 
-- **Show the sharer's name** ("Shared by Chris"): rejected (Chris, 12 Dec); the page says "a friend".
+- **Show the sharer's name** ("Shared by Chris"): rejected (Chris, 12 Dec); the page says "a friend". **Reversed in part 25 Dec 2026** (Chris): the join box shows the sharer's **first name only** ("Everyone here was brought by a friend. Anna is part of Apicius… Ask Anna to bring you in."), and "your friend" when they have no name. It is the first word of the profile name, sent by shared-recipe and shared-menu as `shared_by` (not for chat previews, which still show no name). The privacy policy says so. The terms version was not changed.
 - **Cover only when the sharer uploaded it**: rejected (Chris, 12 Dec); the cover always shows.
 - **Only the sharer's own uploads**, or **no cookbook-photo recipes**: rejected (Chris, 12 Dec) in favour of any recipe the sharer can open.
 - **A preview mode of the whole app with sample data**: more to build and keep current; the recipe page plus Join is enough for now.

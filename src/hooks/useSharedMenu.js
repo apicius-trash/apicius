@@ -14,7 +14,7 @@ export function useSharedMenu(token, item = null) {
     post('shared-menu', item == null ? { token } : { token, item })
       .then(({ status, data }) => {
         if (cancelled) return
-        if (status === 200 && data?.state === 'ok') setResult({ state: 'ok', menu: data.menu, recipe: data.recipe ?? null, servings: data.servings ?? null, daysLeft: data.days_left })
+        if (status === 200 && data?.state === 'ok') setResult({ state: 'ok', menu: data.menu, recipe: data.recipe ?? null, servings: data.servings ?? null, sharedBy: data.shared_by ?? null, daysLeft: data.days_left })
         else setResult({ state: status === 404 ? 'unavailable' : 'error', menu: null, recipe: null, servings: null, daysLeft: 0 })
       })
       .catch(() => { if (!cancelled) setResult({ state: 'error', menu: null, recipe: null, servings: null, daysLeft: 0 }) })
@@ -38,7 +38,7 @@ export function useSharedMenuCook(token) {
       .then(({ status, data }) => {
         if (cancelled) return
         if (status === 200 && data?.state === 'ok') {
-          setResult({ state: 'ok', menu: data.menu, recipes: publicCookRecipes(data.recipes), daysLeft: data.days_left })
+          setResult({ state: 'ok', menu: data.menu, recipes: publicCookRecipes(data.recipes), sharedBy: data.shared_by ?? null, daysLeft: data.days_left })
         } else setResult({ state: status === 404 ? 'unavailable' : 'error', menu: null, recipes: [], daysLeft: 0 })
       })
       .catch(() => { if (!cancelled) setResult({ state: 'error', menu: null, recipes: [], daysLeft: 0 }) })

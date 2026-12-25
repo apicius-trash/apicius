@@ -17,7 +17,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
-  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, daysLeft, publicRecipeView, viewPurpose,
+  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, daysLeft, publicRecipeView, viewPurpose, sharerFirstName,
 } from '../_shared/sharedRecipe.ts'
 import { publicMenuView, menuLinkState, publicMenuRecipe, publicCookView, MAX_COOK_RECIPES } from '../_shared/sharedMenu.ts'
 import { visibleMenuEntries, coverUrls } from '../_shared/menuData.ts'
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
   if (!isLinkToken(token)) return unavailable()
 
   const { data: link, error: linkError } = await admin.from('menu_links')
-    .select('menu_id, expires_at, revoked_at').eq('token', token).maybeSingle()
+    .select('menu_id, created_by, expires_at, revoked_at').eq('token', token).maybeSingle()
   if (linkError) { console.error('shared-menu link lookup failed', linkError.message); return json(502, { error: 'failed' }) }
   if (!link) return unavailable()
 
@@ -68,6 +68,13 @@ Deno.serve(async (req) => {
   const now = Date.now()
   if (menuLinkState(link, visible.length, now) !== 'ok') return unavailable()
   const left = daysLeft(link.expires_at, now)
+
+  // The sharer's first name, for the join box on the page (not needed for chat previews).
+  let sharedBy: string | null = null
+  if (purpose === 'view') {
+    const { data: sharer } = await admin.from('profiles').select('display_name').eq('id', link.created_by).maybeSingle()
+    sharedBy = sharerFirstName(sharer?.display_name)
+  }
 
   // One recipe of the menu, by its position on the menu.
   if (item !== undefined && item !== null) {
@@ -84,7 +91,7 @@ Deno.serve(async (req) => {
     const shown = publicMenuRecipe({
       position: entry.position, course: entry.course, recipe, ingredients, swapRows: swaps, choice: entry, coverUrl: covers.get(recipe.id) ?? null,
     })
-    return json(200, { state: 'ok', menu: { name, guests }, recipe: shown.recipe, swap: shown.swap, servings: shown.servings, days_left: left })
+    return json(200, { state: 'ok', menu: { name, guests }, recipe: shown.recipe, swap: shown.swap, servings: shown.servings, shared_by: sharedBy, days_left: left })
   }
 
   // Every recipe, for the cook page: no covers, and one lookup of ingredients and swaps for all of them.
@@ -105,11 +112,11 @@ Deno.serve(async (req) => {
       swapRows: (swaps ?? []).filter((s: { recipe_id: string }) => s.recipe_id === e.recipe.id),
       choice: e,
     }))
-    return json(200, { state: 'ok', ...publicCookView(menu, recipes), days_left: left })
+    return json(200, { state: 'ok', ...publicCookView(menu, recipes), shared_by: sharedBy, days_left: left })
   }
 
   // The menu page.
   const covers = await coverUrls(admin, visible.map((e) => e.recipe))
   const items = visible.map((e) => ({ position: e.position, course: e.course, recipe: e.recipe, coverUrl: covers.get(e.recipe.id) ?? null }))
-  return json(200, { state: 'ok', menu: publicMenuView(menu, items), days_left: left })
+  return json(200, { state: 'ok', menu: publicMenuView(menu, items), shared_by: sharedBy, days_left: left })
 })

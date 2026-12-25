@@ -67,6 +67,20 @@ export function shareLinkErrorMessage(raw) {
   return code ? LINK_ERRORS[code] : 'Something went wrong. Try again.'
 }
 
+/**
+ * The join box on a recipe or menu link page (25 Dec 2026): invite-only as a selling point, naming the person who shared
+ * (their first name; "your friend" when there is none). → { headline, line, button }
+ */
+export function joinWording(sharedBy) {
+  const name = typeof sharedBy === 'string' ? sharedBy.trim() : ''
+  const about = 'an invite-only community for people who love to cook, eat and travel.'
+  return {
+    headline: 'Everyone here was brought by a friend.',
+    line: name ? `${name} is part of Apicius, ${about} Ask ${name} to bring you in.` : `Your friend is part of Apicius, ${about} Ask them to bring you in.`,
+    button: name ? `Ask ${name} for an invite` : 'Ask for an invite',
+  }
+}
+
 /** Why the join form on the link page failed, from the HTTP status. */
 export function joinFailureMessage(status) {
   if (status === 429) return 'Too many tries. Please try again later.'
