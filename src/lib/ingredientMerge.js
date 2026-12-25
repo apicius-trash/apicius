@@ -247,6 +247,7 @@ export function mergeIngredients(recipeSelections, ingredientsMap, recipesMap, p
       group.computedQty = scaledQty != null && group.computedQty != null ? group.computedQty + scaledQty : null
 
       group.contributions.push({
+        recipeId: recipe_id,
         recipeName: recipe?.name ?? recipe_id,
         scaledQty,
         baseQty,
