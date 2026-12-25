@@ -18,6 +18,7 @@ import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 import { recipeDiet, swapIngredientsMap, swapLabel } from '@/lib/proteinSwap'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { groupByAisle, remindersLines } from '@/lib/aisles'
+import { toggleRecipe, pruneFilter, itemsForRecipes, shareOfBuyQty } from '@/lib/shoppingFilter'
 import { computeScaleFactorFromIngredient } from '@/lib/scaling'
 import { unitOptionsFor, unitOptionValueFor } from '@/lib/units'
 import { measureText, measureParts } from '@/lib/fractions'
@@ -181,6 +182,7 @@ export default function ShoppingListPanel({ shoppingList }) {
   const [ingredientsMap, setIngredientsMap] = useState({})
   const [editingKey, setEditingKey] = useState(null)
   const [coverUrls, setCoverUrls] = useState({})
+  const [pickedIds, setPickedIds] = useState([])   // recipes the list is filtered to; none = the whole list
 
   useEffect(() => {
     const ids = recipeSelections.map(r => r.recipe_id)
@@ -228,16 +230,29 @@ export default function ShoppingListPanel({ shoppingList }) {
     [recipeSelections, swappedIngredientsMap, recipesMap, unitPrefs]
   )
 
+  const filterIds = useMemo(
+    () => pruneFilter(pickedIds, recipeSelections.map(r => r.recipe_id)),
+    [pickedIds, recipeSelections]
+  )
+  const filtering = filterIds.length > 0
+  const shownItems = useMemo(() => itemsForRecipes(mergedItems, filterIds), [mergedItems, filterIds])
+
   const adjustedMap = useMemo(
     () => new Map(adjustedItems.map(a => [a.key, a.buy_qty])),
     [adjustedItems]
   )
 
+  // The whole line's amount, also for a filtered line (whose computedQty is the picked recipes' share).
+  const fullQtyOf = (item) => (item.filtered ? item.fullQty : item.computedQty)
+
   function getBuyQty(item) {
-    if (!adjustedMap.has(item.key)) return item.computedQty
-    const stored = adjustedMap.get(item.key)
-    if (item.computedQty !== null && stored > item.computedQty) return item.computedQty
-    return stored
+    const full = fullQtyOf(item)
+    let buy = full
+    if (adjustedMap.has(item.key)) {
+      const stored = adjustedMap.get(item.key)
+      buy = full !== null && stored > full ? full : stored
+    }
+    return shareOfBuyQty(buy, item)
   }
 
   function isChecked(item) {
@@ -245,19 +260,19 @@ export default function ShoppingListPanel({ shoppingList }) {
   }
 
   const sortedItems = useMemo(() => {
-    const unchecked = mergedItems.filter(item => !isChecked(item))
-    const checked = mergedItems.filter(item => isChecked(item))
+    const unchecked = shownItems.filter(item => !isChecked(item))
+    const checked = shownItems.filter(item => isChecked(item))
     return [...unchecked, ...checked]
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mergedItems, adjustedMap])
+  }, [shownItems, adjustedMap])
 
   const hasChecked = adjustedItems.some(a => a.buy_qty === 0)
 
   function handleCheckToggle(item) {
     if (isChecked(item)) {
-      setAdjustedQty(item.key, item.computedQty, item.computedQty)
+      setAdjustedQty(item.key, fullQtyOf(item), fullQtyOf(item))
     } else {
-      setAdjustedQty(item.key, 0, item.computedQty)
+      setAdjustedQty(item.key, 0, fullQtyOf(item))
       setEditingKey(null)
     }
   }
@@ -288,7 +303,7 @@ export default function ShoppingListPanel({ shoppingList }) {
   // breast and "2" spiced breasts) are shown together; the line is listed once, at its first
   // member still to buy, and ticking it ticks every member.
   const sameIngredient = new Map(
-    groupSameIngredient(mergedItems).filter(g => g.items.length > 1).flatMap(g => g.items.map(it => [it.key, g]))
+    groupSameIngredient(shownItems).filter(g => g.items.length > 1).flatMap(g => g.items.map(it => [it.key, g]))
   )
   const isHiddenMember = (item) => {
     const g = sameIngredient.get(item.key)
@@ -300,9 +315,12 @@ export default function ShoppingListPanel({ shoppingList }) {
   // "3 of 12 matched": items still to buy that the AH order sends as products (or skips
   // as always at home); the rest go to AH as text. Only for households with AH set up.
   const matches = ingredientMappings.available
-    ? matchSummary(sortedItems.filter(item => !isChecked(item)), ingredientMappings.mappings)
+    ? matchSummary(mergedItems.filter(item => !isChecked(item)), ingredientMappings.mappings)
     : null
 
+  const chip = 'flex h-9 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors'
+  const chipOn = 'border-secondary bg-secondary text-secondary-foreground'
+  const chipOff = 'border-input bg-card text-foreground hover:bg-accent'
   const mini = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-input bg-card text-foreground hover:bg-accent transition-colors'
 
   function renderRecipe({ recipe_id, servings, swap_id, swap_mode }) {
@@ -393,7 +411,7 @@ export default function ShoppingListPanel({ shoppingList }) {
           type="button"
           aria-pressed="false"
           aria-label={`Already have ${group.name}`}
-          onClick={() => { members.forEach(m => setAdjustedQty(m.key, 0, m.computedQty)); setEditingKey(null) }}
+          onClick={() => { members.forEach(m => setAdjustedQty(m.key, 0, fullQtyOf(m))); setEditingKey(null) }}
           className="h-7 w-7 shrink-0 rounded-lg border-2 border-input hover:border-secondary transition-colors"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -505,14 +523,16 @@ export default function ShoppingListPanel({ shoppingList }) {
                   </div>
                 </TooltipContent>
               </Tooltip>
-              <button
-                type="button"
-                className={mini}
-                aria-label={`Change how much ${item.name} to buy`}
-                onClick={() => setEditingKey(item.key)}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
+              {!item.filtered && (
+                <button
+                  type="button"
+                  className={mini}
+                  aria-label={`Change how much ${item.name} to buy`}
+                  onClick={() => setEditingKey(item.key)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
             </>
           )
         )}
@@ -569,8 +589,38 @@ export default function ShoppingListPanel({ shoppingList }) {
             </>
           )}
         </div>
+        {recipeSelections.length > 1 && (
+          <div role="group" aria-label="Show ingredients for" className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={!filtering}
+              onClick={() => setPickedIds([])}
+              className={`${chip} ${!filtering ? chipOn : chipOff}`}
+            >
+              All recipes
+            </button>
+            {recipeSelections.map(({ recipe_id }) => {
+              const on = filterIds.includes(recipe_id)
+              return (
+                <button
+                  key={recipe_id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setPickedIds(toggleRecipe(filterIds, recipe_id))}
+                  className={`${chip} max-w-[14rem] truncate ${on ? chipOn : chipOff}`}
+                >
+                  {recipesMap[recipe_id]?.name ?? '…'}
+                </button>
+              )
+            })}
+          </div>
+        )}
         {hasRecipes && (
-          <p className="-mt-2 text-sm text-muted-foreground">Tick what you already have; ticked items aren&apos;t copied or sent.</p>
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {filtering
+              ? `Showing what ${filterIds.length === 1 ? 'this recipe needs' : `these ${filterIds.length} recipes need`}. Ticking a line ticks it on the whole list; only what is shown is copied.`
+              : 'Tick what you already have; ticked items aren\'t copied or sent.'}
+          </p>
         )}
 
         <TooltipProvider>
@@ -591,7 +641,7 @@ export default function ShoppingListPanel({ shoppingList }) {
                 <h3 className="flex-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   Already have · {checkedItems.length}
                 </h3>
-                {hasChecked && (
+                {hasChecked && !filtering && (
                   <button
                     type="button"
                     onClick={clearChecked}
