@@ -76,6 +76,12 @@ function MenuForm({ id }) {
     if (!id) navigate(`/menus/${result.id}`, { replace: true })
   }
 
+  // Opens a recipe of this menu. Unsaved changes would be lost, so it asks first.
+  function openRecipe(recipeId) {
+    if (dirty && !window.confirm('You have unsaved changes to this menu. Open the recipe and discard them?')) return
+    navigate('/recipes', { state: { openRecipeId: recipeId } })
+  }
+
   async function removeMenu() {
     if (!window.confirm('Delete this menu? Its link stops working.')) return
     const message = await deleteMenu(id)
@@ -146,7 +152,10 @@ function MenuForm({ id }) {
               const choices = swapChoices(recipes[e.recipe_id], swapsByRecipe[e.recipe_id])
               return (
                 <li key={e.recipe_id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
-                  <span className="min-w-0 flex-1 basis-48 truncate text-[15px] font-semibold">{recipes[e.recipe_id]?.name ?? 'Recipe'}</span>
+                  <button type="button" onClick={() => openRecipe(e.recipe_id)}
+                    className="min-w-0 flex-1 basis-48 truncate text-left text-[15px] font-semibold hover:underline focus-visible:underline">
+                    {recipes[e.recipe_id]?.name ?? 'Recipe'}
+                  </button>
                   <select aria-label="Course" value={e.course ?? ''} onChange={ev => course(e.recipe_id, ev.target.value)}
                     className="h-10 rounded-xl border border-input bg-background px-2 text-sm">
                     <option value="">No course</option>
