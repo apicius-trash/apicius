@@ -24,7 +24,7 @@ export function useSharedRecipe(token) {
     post('shared-recipe', { token })
       .then(({ status, data }) => {
         if (cancelled) return
-        if (status === 200 && data?.state === 'ok') setResult({ state: 'ok', recipe: data.recipe, daysLeft: data.days_left })
+        if (status === 200 && data?.state === 'ok') setResult({ state: 'ok', recipe: data.recipe, sharedBy: data.shared_by ?? null, daysLeft: data.days_left })
         else if (status === 404 || status === 429) setResult({ state: status === 429 ? 'error' : 'unavailable', recipe: null, daysLeft: 0 })
         else setResult({ state: 'error', recipe: null, daysLeft: 0 })
       })

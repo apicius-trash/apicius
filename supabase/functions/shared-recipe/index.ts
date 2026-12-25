@@ -1,17 +1,17 @@
 // Public data for a share link (docs/adr/0020). No login: deployed with --no-verify-jwt.
 //
-// POST { token } → { state: 'ok', recipe, days_left } or { state: 'unavailable' }
+// POST { token } → { state: 'ok', recipe, shared_by, days_left } or { state: 'unavailable' }
 //
 // The token is the only thing that opens a recipe. A wrong, revoked or expired token, a recipe that is
 // not ready (held, flagged, still being read) and a suspended owner all answer the same 404 with
 // { state: 'unavailable' }. The recipe goes through publicRecipeView (a whitelist: no ids, files, uploader
-// or other people) and the cover is a one-hour signed link. The recipe's saved swap options go with it (ADR 0029). Each address may open 60 links a minute.
+// or other people; the one exception is shared_by, the sharer's first name for the join box) and the cover is a one-hour signed link. The recipe's saved swap options go with it (ADR 0029). Each address may open 60 links a minute.
 // The Vercel function behind chat previews (ADR 0032) sends { token, purpose: 'preview' } and has its own limit (600 a minute).
 // Logs hold no tokens, addresses or recipe names.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
 import {
-  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, linkState, daysLeft, publicRecipeView, viewPurpose,
+  RATE_LIMITS, PUBLIC_HEADERS, clientAddress, rateKey, isLinkToken, linkState, daysLeft, publicRecipeView, viewPurpose, sharerFirstName,
 } from '../_shared/sharedRecipe.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   if (!isLinkToken(token)) return unavailable()
 
   const { data: link, error: linkError } = await admin.from('recipe_links')
-    .select('recipe_id, expires_at, revoked_at').eq('token', token).maybeSingle()
+    .select('recipe_id, created_by, expires_at, revoked_at').eq('token', token).maybeSingle()
   if (linkError) { console.error('shared-recipe link lookup failed', linkError.message); return json(502, { error: 'failed' }) }
   if (!link) return unavailable()
 
@@ -88,5 +88,12 @@ Deno.serve(async (req) => {
     coverUrl = signed?.signedUrl ?? null
   }
 
-  return json(200, { state: 'ok', recipe: publicRecipeView(recipe, ingredients, coverUrl, swaps), days_left: daysLeft(link.expires_at, now) })
+  // The sharer's first name, for the join box on the page (not needed for chat previews).
+  let sharedBy: string | null = null
+  if (purpose === 'view') {
+    const { data: sharer } = await admin.from('profiles').select('display_name').eq('id', link.created_by).maybeSingle()
+    sharedBy = sharerFirstName(sharer?.display_name)
+  }
+
+  return json(200, { state: 'ok', recipe: publicRecipeView(recipe, ingredients, coverUrl, swaps), shared_by: sharedBy, days_left: daysLeft(link.expires_at, now) })
 })

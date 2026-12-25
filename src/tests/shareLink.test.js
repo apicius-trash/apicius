@@ -1,7 +1,7 @@
 // Share links (docs/adr/0020): wording and formatting for the public page and the Link part of the Share panel.
 import { describe, it, expect } from 'vitest'
 import {
-  shareLinkAddress, linkExpiryText, sharedIngredientLine, sharedTimes, shareLinkErrorMessage, joinFailureMessage,
+  shareLinkAddress, linkExpiryText, sharedIngredientLine, sharedTimes, shareLinkErrorMessage, joinFailureMessage, joinWording,
 } from '@/lib/shareLink'
 
 const token = 'c'.repeat(64)
@@ -87,5 +87,29 @@ describe('joinFailureMessage', () => {
     expect(joinFailureMessage(400)).toMatch(/email address/i)
     expect(joinFailureMessage(500)).toBe('Something went wrong. Try again.')
     expect(joinFailureMessage(undefined)).toBe('Something went wrong. Try again.')
+  })
+})
+
+// The join box on a recipe or menu link page (25 Dec 2026): invite-only as a feature, naming the person who shared.
+describe('joinWording', () => {
+  it('names the person who shared', () => {
+    expect(joinWording('Anna')).toEqual({
+      headline: 'Everyone here was brought by a friend.',
+      line: 'Anna is part of Apicius, an invite-only community for people who love to cook, eat and travel. Ask Anna to bring you in.',
+      button: 'Ask Anna for an invite',
+    })
+  })
+
+  it('says "your friend" when the sharer has no name', () => {
+    expect(joinWording(null)).toEqual({
+      headline: 'Everyone here was brought by a friend.',
+      line: 'Your friend is part of Apicius, an invite-only community for people who love to cook, eat and travel. Ask them to bring you in.',
+      button: 'Ask for an invite',
+    })
+  })
+
+  it('treats a blank name as no name', () => {
+    expect(joinWording('   ')).toEqual(joinWording(null))
+    expect(joinWording(undefined)).toEqual(joinWording(null))
   })
 })

@@ -28,18 +28,18 @@ function useGuests(fallback) {
 }
 
 function MenuPage({ token }) {
-  const { state, menu, daysLeft } = useSharedMenu(token)
+  const { state, menu, sharedBy, daysLeft } = useSharedMenu(token)
   return (
     <PublicShell label="Shared menu">
       {state === 'loading' && <PublicLoading what="menu" />}
       {state === 'unavailable' && <PublicUnavailable />}
       {state === 'error' && <PublicError what="menu" />}
-      {state === 'ok' && <MenuView token={token} menu={menu} daysLeft={daysLeft} />}
+      {state === 'ok' && <MenuView token={token} menu={menu} sharedBy={sharedBy} daysLeft={daysLeft} />}
     </PublicShell>
   )
 }
 
-function MenuView({ token, menu, daysLeft }) {
+function MenuView({ token, menu, sharedBy, daysLeft }) {
   const [guests, setGuests] = useGuests(menu.guests ?? 4)
   const [draft, setDraft] = useState(null) // what the visitor is typing, before it is a valid number
   const typed = draft ?? String(guests)
@@ -105,7 +105,7 @@ function MenuView({ token, menu, daysLeft }) {
         ))}
       </div>
 
-      <JoinForm token={token} what="menu" />
+      <JoinForm token={token} sharedBy={sharedBy} />
       <p className="text-xs text-muted-foreground">
         This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.
       </p>
@@ -114,20 +114,20 @@ function MenuView({ token, menu, daysLeft }) {
 }
 
 function MenuRecipePage({ token, item }) {
-  const { state, menu, recipe, servings, daysLeft } = useSharedMenu(token, item)
+  const { state, menu, recipe, servings, sharedBy, daysLeft } = useSharedMenu(token, item)
   return (
     <PublicShell label="Shared menu">
       {state === 'loading' && <PublicLoading what="recipe" />}
       {(state === 'unavailable' || (state === 'ok' && !recipe)) && <PublicUnavailable />}
       {state === 'error' && <PublicError what="recipe" />}
-      {state === 'ok' && recipe && <MenuRecipe token={token} menu={menu} recipe={recipe} servings={servings} daysLeft={daysLeft} />}
+      {state === 'ok' && recipe && <MenuRecipe token={token} menu={menu} recipe={recipe} servings={servings} sharedBy={sharedBy} daysLeft={daysLeft} />}
     </PublicShell>
   )
 }
 
 // A dish starts at its own number of servings on the menu (`servings`), else the menu's; a number the visitor chose on the
 // menu page (?guests=) applies to every dish.
-function MenuRecipe({ token, menu, recipe, servings, daysLeft }) {
+function MenuRecipe({ token, menu, recipe, servings, sharedBy, daysLeft }) {
   const [params] = useSearchParams()
   const asked = checkGuests(params.get('guests'))
   const [guests] = useGuests(servings ?? menu.guests ?? null)
@@ -137,7 +137,7 @@ function MenuRecipe({ token, menu, recipe, servings, daysLeft }) {
       <Link to={back} className="inline-flex items-center gap-1 self-start text-sm font-semibold text-primary-text underline underline-offset-2">
         <ChevronLeft className="h-4 w-4" aria-hidden="true" /> {menu.name}
       </Link>
-      <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} servings={guests} />
+      <RecipeView recipe={recipe} daysLeft={daysLeft} token={token} servings={guests} sharedBy={sharedBy} />
     </div>
   )
 }
@@ -145,18 +145,18 @@ function MenuRecipe({ token, menu, recipe, servings, daysLeft }) {
 // /m/:token/cook: the plan for cooking the whole menu, with the menu's swaps applied. Units start from the browser
 // language and can be switched; the ticks and times stay in this browser.
 function MenuCookPage({ token }) {
-  const { state, menu, recipes, daysLeft } = useSharedMenuCook(token)
+  const { state, menu, recipes, sharedBy, daysLeft } = useSharedMenuCook(token)
   return (
     <PublicShell label="Shared menu">
       {state === 'loading' && <PublicLoading what="menu" />}
       {(state === 'unavailable' || (state === 'ok' && recipes.length === 0)) && <PublicUnavailable />}
       {state === 'error' && <PublicError what="menu" />}
-      {state === 'ok' && recipes.length > 0 && <MenuCook token={token} menu={menu} recipes={recipes} daysLeft={daysLeft} />}
+      {state === 'ok' && recipes.length > 0 && <MenuCook token={token} menu={menu} recipes={recipes} sharedBy={sharedBy} daysLeft={daysLeft} />}
     </PublicShell>
   )
 }
 
-function MenuCook({ token, menu, recipes, daysLeft }) {
+function MenuCook({ token, menu, recipes, sharedBy, daysLeft }) {
   const [params] = useSearchParams()
   const asked = checkGuests(params.get('guests'))
   const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))
@@ -177,7 +177,7 @@ function MenuCook({ token, menu, recipes, daysLeft }) {
       </div>
       <CookPlan bare menuName={menu.name} guests={menu.guests ?? 4} startGuests={asked.ok ? asked.guests : null}
         recipes={recipes} prefs={prefs} storageKey={`apicius-cook-link-${token.slice(0, 16)}`} />
-      <JoinForm token={token} what="menu" />
+      <JoinForm token={token} sharedBy={sharedBy} />
       <p className="text-xs text-muted-foreground">This link works for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.</p>
     </div>
   )

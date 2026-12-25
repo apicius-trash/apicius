@@ -186,7 +186,7 @@ export default function PrivacyPolicy() {
               name, cover photo, times, servings, ingredients, steps and nutrition, and the protein swap options saved for it
               (vegetarian, vegan or half and half) that Gemini wrote about the recipe, which hold nothing about people. A
               visitor switches between them in their own browser and nothing is stored. They never see the original PDF,
-              other photos, comments or your name.
+              other photos or comments. The box that invites them to join shows only your first name.
             </p>
             <p className="mt-2">
               When someone opens a link page, our hosts (Vercel and Supabase) see their IP address, like any website.
@@ -224,7 +224,7 @@ export default function PrivacyPolicy() {
               A menu link works like a recipe share link (see Share links): a secret code, the menu, who made it and when it was made,
               ends or was stopped; 30 days; deleted 30 days after it ends or is stopped, and with the menu or your account.
               Anyone with it, without signing in, sees the menu&apos;s name, note, guest count and its recipes in the same way as a recipe
-              link, and can open each one. They never see your name, your household or the other recipes. Visitors, the request
+              link, and can open each one. They see only your first name, in the box that invites them to join, and never your household or the other recipes. Visitors, the request
               counts and asking for an invitation from the page are handled as for recipe links; the invitation comes from the person who made
               the link. Deleting a menu removes its link at once.
             </p>
