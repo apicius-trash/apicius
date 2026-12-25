@@ -87,6 +87,30 @@ describe('aisleFor', () => {
   })
 })
 
+// A cut or fish written without the animal ("ribs", not "pork ribs") is still Meat & fish (25 Dec 2026: "ribs" landed in Other).
+describe('aisleFor: cuts and fish named on their own', () => {
+  const words = [
+    'ribs', 'brisket', 'roast', 'chops', 'loin', 'tenderloin', 'ribeye', 'sirloin', 'fillets', 'thighs', 'drumsticks',
+    'wings', 'breasts', 'shank', 'oxtail', 'venison', 'rabbit', 'mutton', 'meatballs', 'pepperoni', 'kielbasa',
+    'trout', 'sea bass', 'bass', 'halibut', 'snapper', 'swordfish', 'herring', 'mackerel', 'sardines', 'anchovies',
+    'squid', 'calamari', 'octopus', 'lobster', 'oysters', 'clams',
+  ]
+  it.each(words)('puts %s in Meat & fish', (word) => {
+    expect(aisleFor(word)).toBe('Meat & fish')
+  })
+
+  it('still puts words that only share a part of them where they were', () => {
+    expect(aisleFor('celery ribs')).toBe('Produce')
+    expect(aisleFor('celery rib, sliced')).toBe('Produce')
+    expect(aisleFor('goat cheese')).toBe('Dairy & eggs')
+    expect(aisleFor('anchovy paste')).toBe('Pantry')
+    expect(aisleFor('roasted red peppers')).toBe('Produce')
+    expect(aisleFor('chopped tomatoes')).toBe('Produce')
+    expect(aisleFor('oyster mushrooms')).toBe('Produce')
+    expect(aisleFor('fish sauce')).toBe('Pantry')
+  })
+})
+
 describe('groupByAisle', () => {
   const items = [
     { name: 'spinach' },
