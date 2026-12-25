@@ -144,3 +144,28 @@ describe('cookTimeline', () => {
     expect(cookTimeline([], SERVE)).toEqual({ starts: [], prep: null, unscheduled: [] })
   })
 })
+
+describe('prepPlan with a number of servings per dish', () => {
+  const stew = { id: 's', name: 'Stew', servings: 4, ingredients: [{ name: 'Onion', quantity: 2, unit: null, preparation: 'diced' }] }
+  const rice = { id: 'r', name: 'Rice', servings: 2, ingredients: [{ name: 'Onion', quantity: 1, unit: null, preparation: 'diced' }] }
+  it('scales each dish to its own number', () => {
+    const { prep } = prepPlan([stew, rice], { s: 8, r: 2 })
+    const onion = prep.find(l => l.name === 'Onion')
+    expect(onion.from).toEqual([
+      { recipeName: 'Stew', amountText: '4' },
+      { recipeName: 'Rice', amountText: '1' },
+    ])
+    expect(onion.amountText).toBe('5')
+  })
+  it('keeps a dish as written when its number is missing from the map', () => {
+    const { prep } = prepPlan([stew, rice], { s: 8 })
+    expect(prep.find(l => l.name === 'Onion').from).toEqual([
+      { recipeName: 'Stew', amountText: '4' },
+      { recipeName: 'Rice', amountText: '1' },
+    ])
+  })
+  it('still takes one number for every dish', () => {
+    const { prep } = prepPlan([stew, rice], 8)
+    expect(prep.find(l => l.name === 'Onion').amountText).toBe('8')
+  })
+})

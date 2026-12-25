@@ -10,9 +10,12 @@ export function normalizePrep(text) {
 
 const aisleRank = (name) => AISLES.indexOf(aisleFor(name))
 
+// `guests` is one number for every recipe, or { [recipe id]: number }; a recipe missing from the map is not scaled.
+const guestsFor = (guests, recipe) => (typeof guests === 'number' ? guests : (guests?.[recipe.id] ?? recipe.servings))
+
 // One merged line per ingredient for the ingredients of every recipe that have exactly this prep note.
 function linesFor(recipes, guests, prep, prefs) {
-  const selections = recipes.map(r => ({ recipe_id: r.id, servings: guests }))
+  const selections = recipes.map(r => ({ recipe_id: r.id, servings: guestsFor(guests, r) }))
   const ingredientsMap = Object.fromEntries(recipes.map(r => [
     r.id, (r.ingredients ?? []).filter(i => normalizePrep(i.preparation) === prep),
   ]))
@@ -35,7 +38,7 @@ function linesFor(recipes, guests, prep, prefs) {
 const byAisleThenName = (a, b) => aisleRank(a.name) - aisleRank(b.name) || a.name.localeCompare(b.name)
 
 /**
- * The prep list for a menu, scaled to `guests`. recipes: [{ id, name, servings, ingredients: [{ name, quantity, unit,
+ * The prep list for a menu, scaled to `guests` (one number, or a number per recipe id). recipes: [{ id, name, servings, ingredients: [{ name, quantity, unit,
  * preparation }] }] (swaps already applied). → { prep, measure }: `prep` has one line per ingredient and prep note
  * ("Onion", "finely diced", "8", from each recipe), `measure` one line per ingredient with no prep note.
  * Both are in shopping-aisle order. Different wordings of a prep note stay separate lines.

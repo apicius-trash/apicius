@@ -52,3 +52,18 @@ All seven steps are done (17 Dec 2026): `src/lib/cookPlan.js` (prep list, timeli
 - **Asking Gemini for a full cooking schedule:** per-step times and oven use are not stored, so it would be invented. Not for v1; it needs structured step data first.
 - **Merging prep wordings by code:** too fragile; a wrong merge tells the cook to cut the wrong amount.
 - **Saving ticks in the database for the household:** useful, but a table, RLS and sync for a one-evening checklist; later if wanted.
+
+## Note: servings per dish (25 Dec 2026)
+
+One "Serves" number for the whole menu was too blunt: a big main and a small side are not cooked for the same number of
+people. Each recipe on a menu can now have its own number of servings (`menu_recipes.servings`, 1 to 100, NULL = the
+menu's guests; migration 20261225000001, set through `save_menu`).
+
+- **Menu page:** each dish row has a Serves box that shows the menu's number until set. Emptying it returns the dish to the
+  menu's number, and changing the menu's Serves moves every dish that has no number of its own.
+- **Shopping list button, cook plan, link page:** each dish is scaled to its own number (`entryServings`, `menuPicks`,
+  `prepPlan` with a number per recipe, `dishGuests`). On the link page a recipe starts at its dish number; a `?guests=` the
+  visitor chose still applies to every dish that has no number of its own.
+- **Cook plan:** a "Servings per dish" section lets you change a dish for this cooking. Those numbers stay on the device
+  (like the ticks); they are not written back to the menu.
+- **Cook this menu** saves the menu first when it has unsaved changes, so the plan shows what is on screen.

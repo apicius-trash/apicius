@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Clock } from 'lucide-react'
 import { prepPlan } from '@/lib/cookPlan'
 import { checkGuests } from '@/lib/menus'
-import { cookSteps, timelineFor, timelineRows, toggleTick, tickProgress, tickIds } from '@/lib/cookPage'
+import { cookSteps, timelineFor, timelineRows, toggleTick, tickProgress, tickIds, dishGuests, guestMap } from '@/lib/cookPage'
 import { formatTemperatureText } from '@/lib/units'
 
 // "Cook this menu" (docs/adr/0033): one prep list for every recipe, a timeline back from a serving time, then each
@@ -63,15 +63,17 @@ function LineText({ line }) {
 // `bare` leaves out the page padding when the plan sits inside another page (the link page's shell).
 // `onOpenRecipe(recipeId)` adds an "Open recipe" button to each recipe's steps (the household's page only; the link page has none).
 export default function CookPlan({ menuName, guests, startGuests = null, recipes, prefs, storageKey, top, bare = false, onOpenRecipe = null }) {
-  const [saved, setSaved] = useSaved(storageKey, { guests: String(guests), serve: '', courses: {}, ticked: [] },
+  const [saved, setSaved] = useSaved(storageKey, { guests: String(guests), serve: '', courses: {}, ticked: [], dishGuests: {} },
     startGuests ? { guests: String(startGuests) } : undefined)
   const check = checkGuests(saved.guests)
   const guestCount = check.ok ? check.guests : guests
-  const plan = useMemo(() => prepPlan(recipes, guestCount, prefs), [recipes, guestCount, prefs])
+  const perDish = useMemo(() => guestMap(recipes, saved.dishGuests, guestCount), [recipes, saved.dishGuests, guestCount])
+  const plan = useMemo(() => prepPlan(recipes, perDish, prefs), [recipes, perDish, prefs])
   const timeline = useMemo(() => timelineFor(recipes, saved.serve, saved.courses), [recipes, saved.serve, saved.courses])
   const { rows, unscheduled } = timelineRows(timeline)
   const courses = [...new Set(recipes.map(r => r.course).filter(Boolean))]
   const update = (patch) => setSaved(s => ({ ...s, ...patch }))
+  const setDish = (id, text) => setSaved(s => ({ ...s, dishGuests: { ...s.dishGuests, [id]: text } }))
   const toggle = (id) => setSaved(s => ({ ...s, ticked: toggleTick(s.ticked, id) }))
 
   return (
@@ -87,7 +89,7 @@ export default function CookPlan({ menuName, guests, startGuests = null, recipes
       <div className="flex flex-col gap-4 rounded-[18px] border border-border bg-card p-5">
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="cook-guests" className="text-sm font-medium">Serves</label>
+            <label htmlFor="cook-guests" className="text-sm font-medium">{recipes.length > 1 ? 'Serves (every dish)' : 'Serves'}</label>
             <input id="cook-guests" inputMode="numeric" value={saved.guests} onChange={e => update({ guests: e.target.value })}
               className="h-11 w-24 rounded-xl border border-input bg-background px-3 text-base outline-none focus:ring-2 focus:ring-ring" />
           </div>
@@ -114,6 +116,30 @@ export default function CookPlan({ menuName, guests, startGuests = null, recipes
           </details>
         )}
       </div>
+
+      {recipes.length > 1 && (
+        <Section title="Servings per dish">
+          <div className="flex flex-col gap-2 rounded-[18px] border border-border bg-card p-4">
+            {recipes.map(r => {
+              const typed = saved.dishGuests?.[r.id]
+              const bad = typed !== undefined && typed !== '' && !checkGuests(typed).ok
+              return (
+                <div key={r.id} className="flex items-center gap-3">
+                  <label htmlFor={`cook-dish-${r.id}`} className="min-w-0 flex-1 truncate text-[15px]">{r.name}</label>
+                  <input id={`cook-dish-${r.id}`} inputMode="numeric" value={typed ?? String(dishGuests(r, {}, guestCount))}
+                    onChange={e => setDish(r.id, e.target.value)}
+                    onBlur={() => { if (typed === '' || bad) setSaved(s => { const { [r.id]: _gone, ...rest } = s.dishGuests ?? {}; return { ...s, dishGuests: rest } }) }}
+                    aria-invalid={bad || undefined}
+                    className={`h-10 w-20 rounded-xl border bg-background px-2 text-center text-base outline-none focus:ring-2 focus:ring-ring ${bad ? 'border-destructive' : 'border-input'}`} />
+                </div>
+              )
+            })}
+            <p className="text-xs text-muted-foreground">
+              A dish starts at its number on the menu, or at Serves above. Change one here for this cooking; it stays on this device.
+            </p>
+          </div>
+        </Section>
+      )}
 
       {rows.length > 0 && (
         <Section title="Timeline">
@@ -150,7 +176,7 @@ export default function CookPlan({ menuName, guests, startGuests = null, recipes
 
       <Section title="Cooking steps">
         {recipes.map((r, i) => {
-          const steps = cookSteps(r, guestCount, prefs)
+          const steps = cookSteps(r, perDish[r.id], prefs)
           const progress = tickProgress(saved.ticked, steps.map((_, n) => tickIds.step(r.id, n)))
           return (
             <details key={r.id} open={i === 0} className="rounded-[18px] border border-border bg-card p-4">

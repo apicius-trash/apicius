@@ -54,12 +54,13 @@ export function setEntrySwap(entries, recipeId, value) {
   return list.map((e) => (e.recipe_id === recipeId ? { ...e, swap_id, swap_mode } : e))
 }
 
-/** What save_menu receives: every entry in menu order with its course and swap (a swap without a mode means all). */
+/** What save_menu receives: every entry in menu order with its course, swap (a swap without a mode means all) and its own servings (null = the menu's). */
 export function menuItems(entries) {
   return [...(entries ?? [])].sort((a, b) => a.position - b.position).map((e) => ({
     recipe_id: e.recipe_id,
     course: e.course ?? null,
     swap_id: e.swap_id ?? null,
     swap_mode: e.swap_id ? (e.swap_mode === 'half' ? 'half' : 'all') : null,
+    servings: Number.isInteger(e.servings) ? e.servings : null,
   }))
 }

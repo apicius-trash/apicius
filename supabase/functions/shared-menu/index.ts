@@ -1,8 +1,9 @@
 // Public data for a menu link (docs/adr/0031). No login: deployed with --no-verify-jwt.
 //
 // POST { token }          → { state: 'ok', menu, days_left } or { state: 'unavailable' }
-// POST { token, item: n } → { state: 'ok', menu: { name, guests }, recipe, swap, days_left } for the recipe at position n
-// POST { token, cook: true } → { state: 'ok', menu: { name, guests }, recipes: [{ n, course, recipe, swap }], days_left }
+// POST { token, item: n } → { state: 'ok', menu: { name, guests }, recipe, swap, servings, days_left } for the recipe at position n
+//                           (`servings` is the dish's own number on the menu, or null = the menu's guests)
+// POST { token, cook: true } → { state: 'ok', menu: { name, guests }, recipes: [{ n, course, recipe, swap, servings }], days_left }
 //                              every recipe for the cook page (docs/adr/0033), at most 30, no covers
 // `swap` is the option the menu chose for that recipe, as { index, mode } into recipe.swaps, or null for as written.
 //
@@ -83,7 +84,7 @@ Deno.serve(async (req) => {
     const shown = publicMenuRecipe({
       position: entry.position, course: entry.course, recipe, ingredients, swapRows: swaps, choice: entry, coverUrl: covers.get(recipe.id) ?? null,
     })
-    return json(200, { state: 'ok', menu: { name, guests }, recipe: shown.recipe, swap: shown.swap, days_left: left })
+    return json(200, { state: 'ok', menu: { name, guests }, recipe: shown.recipe, swap: shown.swap, servings: shown.servings, days_left: left })
   }
 
   // Every recipe, for the cook page: no covers, and one lookup of ingredients and swaps for all of them.
