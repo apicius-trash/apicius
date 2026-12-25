@@ -237,4 +237,32 @@ describe('the video prompts', () => {
     expect(VIDEO_FIELDS_PROMPT).toContain('"amount_estimated"')
     expect(VIDEO_FIELDS_PROMPT).toMatch(/guess/i)
   })
+
+  // 24 Dec 2026: amounts the video never gives are estimated, not left blank (docs/adr/0036).
+  it('no longer tell Gemini to leave an amount blank just because the video does not give it', () => {
+    expect(VIDEO_FIELDS_PROMPT).not.toMatch(/never guess just to fill a gap/i)
+    expect(VIDEO_FIELDS_PROMPT).not.toMatch(/gives nothing to go on/i)
+  })
+
+  it('ask for a typical amount for the dish, worked out for the recipe\'s servings, marked as an estimate', () => {
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/typical amount/i)
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/what you know of (the|this) dish/i)
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/servings/i)
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/"amount_estimated" to true/i)
+  })
+
+  it('say to estimate the servings from the dish when the video does not say', () => {
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/does not say how many (people|servings)/i)
+  })
+
+  it('never change an amount the video states', () => {
+    expect(VIDEO_FIELDS_PROMPT).toContain('Never change or replace an amount the video states')
+  })
+
+  it('leave salt, pepper, "to taste" and garnish without an amount', () => {
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/salt/i)
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/pepper/i)
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/to taste/i)
+    expect(VIDEO_FIELDS_PROMPT).toMatch(/garnish/i)
+  })
 })
