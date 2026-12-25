@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useGroupFeed } from '@/hooks/useGroupFeed'
 import { Check, ChevronDown, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import CollapsibleCard from '@/components/CollapsibleCard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import PersonLink from '@/components/PersonLink'
@@ -228,9 +228,7 @@ export default function GroupsCard({ groups: g, friends }) {
   const newOnes = groups.filter(x => !x.seen && !x.mine)
 
   return (
-    <Card>
-      <CardHeader><CardTitle className="text-[28px]">Groups{groups.length ? ` · ${groups.length}` : ''}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+    <CollapsibleCard title={`Groups${groups.length ? ` · ${groups.length}` : ''}`} waiting={newOnes.length} contentClassName="space-y-4">
         {error && <p className="text-sm text-destructive">{error}</p>}
         {newOnes.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-primary/40 bg-primary/10 px-4 py-3">
@@ -256,7 +254,6 @@ export default function GroupsCard({ groups: g, friends }) {
         ) : (
           <p className="text-[13px] text-muted-foreground">You can make up to {GROUP_LIMITS.groupsPerPerson} groups.</p>
         )}
-      </CardContent>
-    </Card>
+    </CollapsibleCard>
   )
 }
