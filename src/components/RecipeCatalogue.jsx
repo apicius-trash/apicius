@@ -17,6 +17,7 @@ import { coursesInUse, filterByCourse } from '@/lib/courses'
 import { searchWords, matchesRecipeText } from '@/lib/recipeSearch'
 import { recipeCardMeta, catalogueHeading, weekListNote } from '@/lib/recipeCard'
 import { cookedCardLabel } from '@/lib/cookDetection'
+import { missingLabel } from '@/lib/ingredientRank'
 import { reparseCheck } from '@/lib/recipeEdit'
 import { useCookStats } from '@/hooks/useCookStats'
 import { STATUS_POLL_MS, isInProgress, inProgressIdsToCheck, mergeStatusUpdates, recipeCardState } from '@/lib/recipeStatus'
@@ -201,7 +202,7 @@ function ReviewCard({ recipe, canDecide, held }) {
   )
 }
 
-export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientTerms = [], searchText = '' }) {
+export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientRanks = null, ingredientTerms = [], searchText = '' }) {
   const { session, adminMode } = useAuth()
   const [recipes, setRecipes] = useState([])
   const [profiles, setProfiles] = useState({})
@@ -588,9 +589,13 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   const readyAfterEquipment = afterEquipment.filter(r => r.status === 'ready')
   const courseOptions = [...new Set([...coursesInUse(readyAfterEquipment), ...courseFilter])]
   const courseMatches = new Set(filterByCourse(readyAfterEquipment, courseFilter).map(r => r.id))
-  const displayRecipes = courseFilter.length
+  const afterCourse = courseFilter.length
     ? afterEquipment.filter(r => r.status !== 'ready' || courseMatches.has(r.id))
     : afterEquipment
+  // "What I have" mode (25 Dec 2026): ready recipes come best first (fewest missing ingredients).
+  const displayRecipes = ingredientRanks
+    ? [...afterCourse].sort((a, b) => (ingredientRanks.get(a.id)?.position ?? -1) - (ingredientRanks.get(b.id)?.position ?? -1))
+    : afterCourse
   function toggleCourse(label) {
     setCourseFilter(prev => (prev.includes(label) ? prev.filter(l => l !== label) : [...prev, label]))
   }
@@ -936,6 +941,11 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                 {by && <p className="text-sm text-muted-foreground">by {by}</p>}
                 {recipe.is_copy && <span className="self-start rounded-full bg-secondary/15 px-2 py-0.5 text-[12px] font-semibold text-secondary">Edited copy</span>}
                 {cooked && <p className="text-sm text-muted-foreground">{cooked}</p>}
+                {ingredientRanks?.get(recipe.id) && (
+                  <p className={`text-sm ${ingredientRanks.get(recipe.id).missingCount === 0 ? 'font-semibold text-secondary' : 'text-muted-foreground'}`}>
+                    {missingLabel(ingredientRanks.get(recipe.id).missing)}
+                  </p>
+                )}
                 {isSelected && swappedIds.includes(recipe.id) && (
                   <span className="self-start rounded-full bg-primary/15 px-2 py-0.5 text-[12px] font-semibold text-primary-text">Swapped protein</span>
                 )}

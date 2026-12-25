@@ -83,7 +83,7 @@ spike/               # standalone experiments, not part of the app
 ## Known limitations
 
 - **Shared preview database:** PRs apply migrations to one shared preview project before they merge, so it can drift from production and one PR can block another's migrations. See [Preview drift](docs/architecture.md#preview-drift).
-- **Ingredient search is exact, not semantic:** you pick real ingredient names as chips, and recipes must contain all of them. Search by meaning (embeddings) is deferred.
+- **Ingredient search is exact, not semantic:** you pick real ingredient names as chips. "Must contain" keeps only recipes with all of them; "What I have" (25 Dec 2026) treats the chips as what is in the kitchen and ranks recipes using any of them by fewest missing ingredients (`src/lib/ingredientRank.js`; your "Always at home" ingredients and salt, pepper, oil and water never count as missing). Search by meaning (embeddings) is deferred.
 
 ## Backlog
 
