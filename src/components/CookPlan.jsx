@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Clock } from 'lucide-react'
-import { prepPlan, dishesToShow } from '@/lib/cookPlan'
+import { prepPlan, dishesToShow, fromRecipes } from '@/lib/cookPlan'
 import { toggleRecipe, pruneFilter } from '@/lib/shoppingFilter'
 import { checkGuests } from '@/lib/menus'
 import { cookSteps, timelineFor, timelineRows, toggleTick, tickProgress, tickIds, dishGuests, guestMap } from '@/lib/cookPage'
@@ -57,6 +57,7 @@ function LineText({ line }) {
     <>
       <span className="font-semibold">{[line.amountText, line.name].filter(Boolean).join(' ')}</span>
       {line.preparation ? `, ${line.preparation}` : ''}
+      {fromRecipes(line.from) && <span className="text-muted-foreground"> {fromRecipes(line.from)}</span>}
       {line.from.length > 1 && (
         <span className="block text-xs text-muted-foreground">{line.from.map(f => [f.recipeName, f.amountText].filter(Boolean).join(' ')).join(', ')}</span>
       )}

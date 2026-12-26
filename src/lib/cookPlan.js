@@ -35,6 +35,16 @@ function linesFor(recipes, guests, prep, prefs) {
   })
 }
 
+/** "(All-Purpose Gravy)" or "(Mashed Potatoes, Green Beans)": the recipes a prep or measure line is for, once each; '' when none has a name. */
+export function fromRecipes(from) {
+  const names = []
+  for (const f of from ?? []) {
+    const name = typeof f?.recipeName === 'string' ? f.recipeName.trim() : ''
+    if (name && !names.includes(name)) names.push(name)
+  }
+  return names.length ? `(${names.join(', ')})` : ''
+}
+
 const byAisleThenName = (a, b) => aisleRank(a.name) - aisleRank(b.name) || a.name.localeCompare(b.name)
 
 /**
