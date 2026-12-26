@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizePrep, prepPlan, parseClock, formatClock, cookTimeline, dishesToShow } from '@/lib/cookPlan'
+import { normalizePrep, prepPlan, parseClock, formatClock, cookTimeline, dishesToShow, fromRecipes } from '@/lib/cookPlan'
 
 describe('normalizePrep', () => {
   it('lowercases and squeezes spaces', () => {
@@ -204,5 +204,24 @@ describe('dishesToShow', () => {
     expect(prep.map(l => l.name)).toEqual(['Garlic', 'Onion'])
     expect(prep.find(l => l.name === 'Onion').amountText).toBe('1')
     expect(measure).toEqual([])
+  })
+})
+
+describe('fromRecipes (which recipe a prep or measure line is for, 26 Dec)', () => {
+  it('names the one recipe in parentheses', () => {
+    expect(fromRecipes([{ recipeName: 'All-Purpose Gravy', amountText: '1' }])).toBe('(All-Purpose Gravy)')
+  })
+  it('names every recipe of a merged line, once each, in order', () => {
+    const from = [
+      { recipeName: 'Mashed Potatoes', amountText: '1 tbsp' },
+      { recipeName: 'Simple Boiled Green Beans', amountText: '1 tbsp' },
+      { recipeName: 'Mashed Potatoes', amountText: '2 tbsp' },
+    ]
+    expect(fromRecipes(from)).toBe('(Mashed Potatoes, Simple Boiled Green Beans)')
+  })
+  it('gives nothing when no recipe has a name', () => {
+    expect(fromRecipes([])).toBe('')
+    expect(fromRecipes(undefined)).toBe('')
+    expect(fromRecipes([{ recipeName: null, amountText: '1' }, { recipeName: '  ', amountText: null }])).toBe('')
   })
 })
