@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search, Loader2, X } from 'lucide-react'
+import { Search, Loader2, X, Camera } from 'lucide-react'
 
 export default function IngredientSearchBar({
   query,
@@ -11,10 +11,13 @@ export default function IngredientSearchBar({
   onRemove,
   mode = 'all',
   onModeChange,
+  onPantryPhotos,
+  pantryBusy = false,
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
+  const photoRef = useRef(null)
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -36,9 +39,33 @@ export default function IngredientSearchBar({
 
   return (
     <div ref={containerRef} className="flex flex-col gap-2.5">
-      <label htmlFor="ingredient-search" className="text-sm text-muted-foreground">
-        Search by recipe name or course, or add ingredients a recipe must use
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <label htmlFor="ingredient-search" className="text-sm text-muted-foreground">
+          Search by recipe name or course, or add ingredients a recipe must use
+        </label>
+        {onPantryPhotos && (
+          <>
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={e => { const files = [...e.target.files]; e.target.value = ''; onPantryPhotos(files) }}
+            />
+            <button
+              type="button"
+              disabled={pantryBusy}
+              onClick={() => photoRef.current?.click()}
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-input px-3.5 text-sm font-semibold hover:bg-accent disabled:opacity-60"
+              title="Take or choose up to 5 photos of your pantry, fridge or shelves. They are not kept."
+            >
+              {pantryBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Camera className="h-4 w-4" aria-hidden="true" />}
+              {pantryBusy ? 'Reading photos…' : 'Add from a photo'}
+            </button>
+          </>
+        )}
+      </div>
       <div className="relative">
         <div
           className="flex min-h-14 flex-wrap items-center gap-2.5 rounded-2xl border border-input bg-card py-2 pl-4 pr-3 focus-within:ring-2 focus-within:ring-ring cursor-text"
