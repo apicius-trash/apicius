@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import RecipeCatalogue from '@/components/RecipeCatalogue'
@@ -10,6 +10,9 @@ import { useWeekRecipes } from '@/hooks/useWeekRecipes'
 import { useSwapsById } from '@/hooks/useRecipeSwaps'
 import { savedPickFor, weekRecipeLabel } from '@/lib/weekRecipes'
 import { useIngredientMappings } from '@/hooks/useIngredientMappings'
+import { toast } from 'sonner'
+import { readPantryPhotos } from '@/hooks/usePantryPhoto'
+import { MAX_PICK, mergeChips, pantrySummary } from '@/lib/pantryPhoto'
 
 const segment = (active) =>
   `h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
@@ -30,6 +33,23 @@ export default function Recipes() {
   const { mappings } = useIngredientMappings()
   const pantryKeys = useMemo(() => mappings.filter(m => m.pantry).map(m => m.ingredient_key).sort(), [mappings])
   const { matches: ingredientMatches, ranks: ingredientRanks } = useIngredientFilter(selectedIngredients, { mode: ingredientMode, pantryKeys })
+
+  // Pantry photo (docs/adr/0037): the food Gemini sees becomes chips, and the filter shows what I can cook with them.
+  const [pantryBusy, setPantryBusy] = useState(false)
+  const chipsRef = useRef(selectedIngredients)
+  chipsRef.current = selectedIngredients
+  async function handlePantryPhotos(files) {
+    const picked = [...(files ?? [])]
+    if (picked.length === 0) return
+    setPantryBusy(true)
+    const result = await readPantryPhotos(picked)
+    setPantryBusy(false)
+    if (result.message) { toast.error(result.message); return }
+    const { chips, added } = mergeChips(chipsRef.current, result.items)
+    setSelectedIngredients(chips)
+    if (added.length > 0) setIngredientMode('have')
+    toast(`${pantrySummary({ found: result.items.length, added: added.length })}${picked.length > MAX_PICK ? ` Only the first ${MAX_PICK} photos were used.` : ''}`)
+  }
 
   function handleSelectIngredient(term) {
     setSelectedIngredients(prev => prev.includes(term) ? prev : [...prev, term])
@@ -113,6 +133,8 @@ export default function Recipes() {
                 onRemove={handleRemoveIngredient}
                 mode={ingredientMode}
                 onModeChange={setIngredientMode}
+                onPantryPhotos={handlePantryPhotos}
+                pantryBusy={pantryBusy}
               />
             </div>
           </section>
