@@ -1,6 +1,6 @@
 // Pantry photo (docs/adr/0037): the food in up to 5 photos of what is at home.
 //
-// POST { photos: [base64 JPEG, …] } → { items: ["pasta", "olive oil", …] }
+// POST { photos: [base64 JPEG, …] } → { items: ["pasta", …], details: [{ name, category, perishable }, …] }
 //
 // Signed-in people only. The browser has already shrunk each photo (no file metadata). Nothing is
 // stored: the photos go to Gemini with PANTRY_PROMPT (food only; nothing about the person) and are gone
@@ -10,7 +10,7 @@
 // the photos or the names.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.120.0'
-import { PANTRY_PROMPT, PER_USER_PER_DAY, checkPantryRequest, cleanPantryItems } from '../_shared/pantryPhoto.ts'
+import { PANTRY_PROMPT, PER_USER_PER_DAY, checkPantryRequest, cleanPantryDetails } from '../_shared/pantryPhoto.ts'
 import { blockedVerdict, safetySettings } from '../_shared/moderation.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -105,7 +105,8 @@ Deno.serve(async (req) => {
   const { reply, blocked } = await askGemini(request.photos)
   if (blocked) return fail(422, 'unreadable', "Couldn't read those photos. Try different ones.")
   if (reply === null) return fail(502, 'no_answer', "Couldn't read the photos right now. Try again.")
-  const items = cleanPantryItems(reply)
+  const details = cleanPantryDetails(reply)
+  const items = details.map(d => d.name)
   console.log(`pantry-photo: ${request.photos.length} photos, ${items.length} items in ${Date.now() - started} ms`)
-  return json(200, { items })
+  return json(200, { items, details })
 })
