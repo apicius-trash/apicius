@@ -30,12 +30,11 @@ function ChoiceRow({ label, options, value, onChange }) {
   )
 }
 
-export default function DishIdeas({ chips, choices, recipeCount, onPick }) {
+export default function DishIdeas({ chips, choices, prefs, onPrefsChange, recipeCount, onPick }) {
   const { dishes, sources, busy, error, ask } = useDishIdeas()
   const [picked, setPicked] = useState('')
-  const [cuisine, setCuisine] = useState(null)
-  const [maxMinutes, setMaxMinutes] = useState(null)
-  const [diet, setDiet] = useState(null)
+  const { cuisine, maxMinutes, diet } = prefs
+  const setPref = (key) => (value) => onPrefsChange({ ...prefs, [key]: value })
 
   function pick(dish) {
     setPicked(dish)
@@ -44,9 +43,9 @@ export default function DishIdeas({ chips, choices, recipeCount, onPick }) {
 
   return (
     <div className="flex max-w-[760px] flex-col gap-3">
-      <ChoiceRow label="Cuisine" options={CUISINE_OPTIONS} value={cuisine} onChange={setCuisine} />
-      <ChoiceRow label="Time to cook" options={TIME_OPTIONS} value={maxMinutes} onChange={setMaxMinutes} />
-      <ChoiceRow label="Diet" options={DIET_OPTIONS} value={diet} onChange={setDiet} />
+      <ChoiceRow label="Cuisine" options={CUISINE_OPTIONS} value={cuisine} onChange={setPref('cuisine')} />
+      <ChoiceRow label="Time to cook" options={TIME_OPTIONS} value={maxMinutes} onChange={setPref('maxMinutes')} />
+      <ChoiceRow label="Diet" options={DIET_OPTIONS} value={diet} onChange={setPref('diet')} />
       <div>
         <button
           type="button"
@@ -88,12 +87,14 @@ export default function DishIdeas({ chips, choices, recipeCount, onPick }) {
           )}
           {sources.length > 0 && (
             <>
-              <p className="text-sm text-muted-foreground">Find &quot;{picked}&quot; on a site used in Apicius:</p>
+              <p className="text-sm text-muted-foreground">
+                {recipeCount === 0 ? 'Find it online:' : <>Find &quot;{picked}&quot; on a site used in Apicius:</>}
+              </p>
               <div className="flex flex-wrap gap-2">
                 {sources.map(source => (
                   <a
                     key={source.label}
-                    href={sourceSearchUrl(picked, source)}
+                    href={sourceSearchUrl(picked, source, prefs)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex h-9 items-center gap-1.5 rounded-full border border-input px-3.5 text-sm font-semibold hover:bg-accent"

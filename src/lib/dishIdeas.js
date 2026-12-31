@@ -75,9 +75,16 @@ export function topSources(rows, limit = MAX_SOURCES) {
     .slice(0, limit)
 }
 
-/** A web search for the dish on that website only (or for the source's name when it has no website). */
-export function sourceSearchUrl(dish, source) {
-  const query = source?.host ? `${dish} recipe site:${source.host}` : `${dish} recipe "${source?.label ?? ''}"`
+/**
+ * A web search for the dish on that website only (or for the source's name when it has no website), with the chosen
+ * cuisine, diet and time limit ({ cuisine, diet, maxMinutes }) in the words.
+ */
+export function sourceSearchUrl(dish, source, { cuisine = null, diet = null, maxMinutes = null } = {}) {
+  const words = [dish, 'recipe']
+  if (isOption(CUISINE_OPTIONS, cuisine)) words.push(cuisine)
+  if (isOption(DIET_OPTIONS, diet)) words.push(diet)
+  if (isOption(TIME_OPTIONS, maxMinutes)) words.push(`under ${maxMinutes} minutes`)
+  const query = source?.host ? `${words.join(' ')} site:${source.host}` : `${words.join(' ')} "${source?.label ?? ''}"`
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`
 }
 

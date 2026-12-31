@@ -22,6 +22,7 @@ import { reparseCheck } from '@/lib/recipeEdit'
 import { useCookStats } from '@/hooks/useCookStats'
 import { STATUS_POLL_MS, isInProgress, inProgressIdsToCheck, mergeStatusUpdates, recipeCardState } from '@/lib/recipeStatus'
 import { proteinColor } from '@/lib/proteinColor'
+import { fitsDishChoices } from '@/lib/dishFilter'
 
 const VIEW_MODE_STORAGE_KEY = 'recipeCatalogueViewMode'
 const OWNER_FILTER_STORAGE_KEY = 'recipeCatalogueOwnerFilter'
@@ -203,7 +204,7 @@ function ReviewCard({ recipe, canDecide, held }) {
   )
 }
 
-export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientRanks = null, ingredientTerms = [], searchText = '', onCount }) {
+export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientRanks = null, ingredientTerms = [], searchText = '', dishChoices = null, onCount }) {
   const { session, adminMode } = useAuth()
   const [recipes, setRecipes] = useState([])
   const [profiles, setProfiles] = useState({})
@@ -593,10 +594,14 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   const afterCourse = courseFilter.length
     ? afterEquipment.filter(r => r.status !== 'ready' || courseMatches.has(r.id))
     : afterEquipment
+  // Time and diet chosen on "Get dish ideas" (ADR 0038, decision 10): ready recipes that do not fit are hidden.
+  const afterDish = dishChoices
+    ? afterCourse.filter(r => r.status !== 'ready' || fitsDishChoices(r, dishChoices))
+    : afterCourse
   // "What I have" mode (25 Dec 2026): ready recipes come best first (fewest missing ingredients).
   const displayRecipes = ingredientRanks
-    ? [...afterCourse].sort((a, b) => (ingredientRanks.get(a.id)?.position ?? -1) - (ingredientRanks.get(b.id)?.position ?? -1))
-    : afterCourse
+    ? [...afterDish].sort((a, b) => (ingredientRanks.get(a.id)?.position ?? -1) - (ingredientRanks.get(b.id)?.position ?? -1))
+    : afterDish
   function toggleCourse(label) {
     setCourseFilter(prev => (prev.includes(label) ? prev.filter(l => l !== label) : [...prev, label]))
   }
