@@ -13,6 +13,8 @@ import { useIngredientMappings } from '@/hooks/useIngredientMappings'
 import { toast } from 'sonner'
 import { readPantryPhotos } from '@/hooks/usePantryPhoto'
 import { MAX_PICK, mergeChips, pantrySummary } from '@/lib/pantryPhoto'
+import { mergeDetails, pruneChoices, planSummary } from '@/lib/pantryPlan'
+import PantryPlanSheet from '@/components/PantryPlanSheet'
 
 const segment = (active) =>
   `h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
@@ -32,7 +34,15 @@ export default function Recipes() {
   const [ingredientMode, setIngredientMode] = useState('all')
   const { mappings } = useIngredientMappings()
   const pantryKeys = useMemo(() => mappings.filter(m => m.pantry).map(m => m.ingredient_key).sort(), [mappings])
-  const { matches: ingredientMatches, ranks: ingredientRanks } = useIngredientFilter(selectedIngredients, { mode: ingredientMode, pantryKeys })
+  // Pantry planner (docs/adr/0037): what the photos showed, and the protein / use-up choices from the sheet.
+  const [pantryDetails, setPantryDetails] = useState([])
+  const [plan, setPlan] = useState(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetKey, setSheetKey] = useState(0)
+  const choices = useMemo(() => (plan ? pruneChoices(plan, selectedIngredients) : { proteins: [], useUp: [] }), [plan, selectedIngredients])
+  const { matches: ingredientMatches, ranks: ingredientRanks } = useIngredientFilter(selectedIngredients, {
+    mode: ingredientMode, pantryKeys, proteins: choices.proteins, useUp: choices.useUp,
+  })
 
   // Pantry photo (docs/adr/0037): the food Gemini sees becomes chips, and the filter shows what I can cook with them.
   const [pantryBusy, setPantryBusy] = useState(false)
@@ -49,7 +59,35 @@ export default function Recipes() {
     const { chips, added } = mergeChips(chipsRef.current, result.items)
     setSelectedIngredients(chips)
     if (added.length > 0) setIngredientMode('have')
+    if (result.details.length > 0) {
+      // The planning sheet: check the food, pick a protein, mark what to use up, add the rest.
+      setPantryDetails(prev => mergeDetails(prev, result.details))
+      setSheetKey(k => k + 1)
+      setSheetOpen(true)
+      return
+    }
     toast(`${pantrySummary({ found: result.items.length, added: added.length })}${picked.length > MAX_PICK ? ` Only the first ${MAX_PICK} photos were used.` : ''}`)
+  }
+
+  // Chips that came from photos (or the sheet) and are still chips: what the sheet shows.
+  const sheetItems = useMemo(() => {
+    const have = new Set(selectedIngredients.map(c => c.toLowerCase()))
+    return pantryDetails.filter(d => have.has(d.name.toLowerCase()))
+  }, [pantryDetails, selectedIngredients])
+
+  function applyPlan({ items, extras, proteins, useUp }) {
+    const kept = new Set(items.map(i => i.name.toLowerCase()))
+    const dropped = new Set(sheetItems.filter(i => !kept.has(i.name.toLowerCase())).map(i => i.name.toLowerCase()))
+    const base = chipsRef.current.filter(c => !dropped.has(c.toLowerCase()))
+    const { chips } = mergeChips(base, extras)
+    setSelectedIngredients(chips)
+    setPantryDetails(prev => mergeDetails(
+      prev.filter(d => !dropped.has(d.name.toLowerCase())),
+      extras.map(name => ({ name, category: 'other', perishable: false })),
+    ))
+    setPlan(pruneChoices({ proteins, useUp }, chips))
+    setIngredientMode('have')
+    setSheetOpen(false)
   }
 
   function handleSelectIngredient(term) {
@@ -139,7 +177,28 @@ export default function Recipes() {
                 recipeCount={recipeCount}
               />
             </div>
+            {tab !== 'week' && ingredientMode === 'have' && (planSummary(choices) || sheetItems.length > 0) && (
+              <div className="flex max-w-[760px] flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {planSummary(choices) && <p className="font-semibold">{planSummary(choices)}</p>}
+                {sheetItems.length > 0 && (
+                  <button type="button" className="font-semibold text-primary-text underline" onClick={() => { setSheetKey(k => k + 1); setSheetOpen(true) }}>
+                    {planSummary(choices) ? 'Change' : 'Plan from my photos'}
+                  </button>
+                )}
+              </div>
+            )}
           </section>
+
+          {sheetOpen && (
+            <PantryPlanSheet
+              key={sheetKey}
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              details={sheetItems}
+              choices={plan ? choices : null}
+              onApply={applyPlan}
+            />
+          )}
 
           {tab === 'week' && <WeekRecipes week={week} onOpen={openFromWeek} />}
 

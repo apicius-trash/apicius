@@ -19,10 +19,13 @@ const norm = (text) => (typeof text === 'string' ? text.toLowerCase().replace(/\
  * chips: what I have (typed terms); pantryKeys: the household's "always at home" ingredient keys.
  * Returns [{ recipe_id, have, missing, missingCount }], best first: fewest missing, then more of my
  * chips used, then recipe id. Recipes using none of the chips are left out.
+ * useUp (idea-pantry-planner): chips marked "use up soon"; among recipes with the same number missing, the ones using
+ * more of them come first, and each result lists the ones it uses (useUpUsed).
  */
-export function rankByMissing(rows, chips, pantryKeys = []) {
+export function rankByMissing(rows, chips, pantryKeys = [], useUp = []) {
   const terms = (chips ?? []).map(c => ({ chip: typeof c === 'string' ? c.trim() : '', low: norm(c) })).filter(t => t.low)
   if (terms.length === 0) return []
+  const useUpTerms = (useUp ?? []).map(u => ({ label: typeof u === 'string' ? u.trim() : '', low: norm(u) })).filter(t => t.low)
   const basics = new Set([...BUILT_IN_BASICS, ...(pantryKeys ?? [])].map(norm))
 
   const byRecipe = new Map()
@@ -54,10 +57,13 @@ export function rankByMissing(rows, chips, pantryKeys = []) {
     const missing = candidates.filter(c => !covered.has(c.key)).map(c => c.label)
     const chipsUsed = terms.filter(t => have.has(t.chip)).map(t => t.chip)
     if (chipsUsed.length === 0) continue
-    ranked.push({ recipe_id, have: chipsUsed, missing, missingCount: missing.length })
+    const useUpUsed = useUpTerms
+      .filter(t => list.some(r => [norm(r.canonical_name), norm(r.name)].some(f => f.includes(t.low))))
+      .map(t => t.label)
+    ranked.push({ recipe_id, have: chipsUsed, missing, missingCount: missing.length, useUpUsed })
   }
   return ranked.sort((a, b) =>
-    a.missingCount - b.missingCount || b.have.length - a.have.length || String(a.recipe_id).localeCompare(String(b.recipe_id)))
+    a.missingCount - b.missingCount || b.useUpUsed.length - a.useUpUsed.length || b.have.length - a.have.length || String(a.recipe_id).localeCompare(String(b.recipe_id)))
 }
 
 /** "Missing 2: lemon, cream"; up to three names, then "+N more"; "You have everything" when none. */
@@ -66,4 +72,27 @@ export function missingLabel(missing) {
   if (list.length === 0) return 'You have everything'
   const shown = list.slice(0, 3).join(', ')
   return `Missing ${list.length}: ${shown}${list.length > 3 ? ` +${list.length - 3} more` : ''}`
+}
+
+/**
+ * rankByMissing with a plan (idea-pantry-planner): proteins = only recipes that use at least one of them
+ * (a word inside the ingredient is enough; none chosen = any recipe); useUp = chips to use up first.
+ */
+export function rankPlan(rows, chips, { pantryKeys = [], proteins = [], useUp = [] } = {}) {
+  const ranked = rankByMissing(rows, chips, pantryKeys, useUp)
+  const terms = (proteins ?? []).map(norm).filter(Boolean)
+  if (terms.length === 0) return ranked
+  const withProtein = new Set()
+  for (const r of rows ?? []) {
+    const fields = [norm(r.canonical_name), norm(r.name)]
+    if (terms.some(t => fields.some(f => f.includes(t)))) withProtein.add(r.recipe_id)
+  }
+  return ranked.filter(r => withProtein.has(r.recipe_id))
+}
+
+/** "Uses up: spinach, milk"; up to three names, then "+N more"; null when none. */
+export function useUpLabel(used) {
+  const list = Array.isArray(used) ? used : []
+  if (list.length === 0) return null
+  return `Uses up: ${list.slice(0, 3).join(', ')}${list.length > 3 ? ` +${list.length - 3} more` : ''}`
 }
