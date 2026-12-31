@@ -1,14 +1,41 @@
 import { useState } from 'react'
 import { Sparkles, Loader2, ExternalLink } from 'lucide-react'
 import { useDishIdeas } from '@/hooks/useDishIdeas'
-import { sourceSearchUrl } from '@/lib/dishIdeas'
+import { sourceSearchUrl, CUISINE_OPTIONS, TIME_OPTIONS, DIET_OPTIONS } from '@/lib/dishIdeas'
 import { recipeCountText } from '@/lib/searchNotice'
 
 // Dish ideas (docs/adr/0038): Gemini names dishes from the chips; tapping one searches the catalogue, and each
-// source button opens a web search for it on that site. Asked only when the button is tapped.
+// source button opens a web search for it on that site. Asked only when the button is tapped. The cuisine, time and
+// diet rows above the button are optional (Any) and only steer the AI.
+function ChoiceRow({ label, options, value, onChange }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map(option => (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={`h-8 rounded-full border px-3 text-sm font-semibold transition-colors ${
+              value === option.value ? 'border-foreground bg-foreground text-background' : 'border-input hover:bg-accent'
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function DishIdeas({ chips, choices, recipeCount, onPick }) {
   const { dishes, sources, busy, error, ask } = useDishIdeas()
   const [picked, setPicked] = useState('')
+  const [cuisine, setCuisine] = useState(null)
+  const [maxMinutes, setMaxMinutes] = useState(null)
+  const [diet, setDiet] = useState(null)
 
   function pick(dish) {
     setPicked(dish)
@@ -17,11 +44,14 @@ export default function DishIdeas({ chips, choices, recipeCount, onPick }) {
 
   return (
     <div className="flex max-w-[760px] flex-col gap-3">
+      <ChoiceRow label="Cuisine" options={CUISINE_OPTIONS} value={cuisine} onChange={setCuisine} />
+      <ChoiceRow label="Time to cook" options={TIME_OPTIONS} value={maxMinutes} onChange={setMaxMinutes} />
+      <ChoiceRow label="Diet" options={DIET_OPTIONS} value={diet} onChange={setDiet} />
       <div>
         <button
           type="button"
           disabled={busy}
-          onClick={() => { setPicked(''); ask(chips, choices) }}
+          onClick={() => { setPicked(''); ask(chips, { ...choices, cuisine, maxMinutes, diet }) }}
           className="inline-flex h-9 items-center gap-2 rounded-full border border-input px-3.5 text-sm font-semibold hover:bg-accent disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
