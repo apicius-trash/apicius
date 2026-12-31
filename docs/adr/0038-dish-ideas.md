@@ -19,10 +19,11 @@ After a pantry photo the person has ingredient chips, a protein and items to use
 6. **Tapping a dish searches the catalogue.** The name goes into the search box (recipes by name and course), so the person sees what Apicius already has.
 7. **Source links.** Below the dishes, buttons for the five sources used most in Apicius. A source is the recipe's source name, else the host of its source link, counted over the recipes the person can see (no new table). A button opens a web search for the chosen dish limited to that site, in a new tab. The app never fetches those pages (as in ADR 0012); the person opens one and imports it with the link import (ADR 0009).
 8. **Built in two pull requests:** (a) this ADR, tested pure code (`supabase/functions/_shared/dishIdeas.ts`), the function and its two deploy lines, the privacy page and the record of processing; (b) the button, dish chips and source buttons on the Recipes tab.
+9. **Optional choices before asking** (added 31 Dec): a cuisine (Italian, Mexican, Asian, Indian, Mediterranean, American), a time limit (20, 40 or 60 minutes) and a diet (vegetarian, vegan), shown as chip rows next to the button, each defaulting to Any. They only steer the AI: they are added to the request and the prompt, and the recipe search is unchanged. The function ignores any value not on those lists. Built in two more pull requests: the function and tested code first, then the chip rows.
 
 ## Consequences
 
-- Google (Gemini) sees ingredient names, nothing else; the privacy policy and the record of processing say so.
+- Google (Gemini) sees ingredient names and the optional cuisine, time and diet choices, nothing else; the privacy policy and the record of processing say so.
 - A source button is only a search link: results are Google's, and the person leaves the app.
 - Dish names are suggestions, not recipes in Apicius. No AI-written recipes are created.
 - A daily limit bounds the cost.

@@ -1,6 +1,6 @@
 // Dish ideas (docs/adr/0038): dish names to search for, from the ingredients at home.
 //
-// POST { ingredients: ["chicken thighs", …], proteins?: […], useUp?: […] } → { dishes: ["chicken curry", …] }
+// POST { ingredients: ["chicken thighs", …], proteins?: […], useUp?: […], cuisine?, maxMinutes?, diet? } → { dishes: ["chicken curry", …] }
 //
 // Signed-in people only. Gemini gets only the ingredient names, the protein and the use-up choices with a fixed
 // prompt (nothing about the person, no photo, no place) and no web search. Nothing is stored. The names are cleaned
