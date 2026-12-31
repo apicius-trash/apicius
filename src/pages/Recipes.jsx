@@ -36,6 +36,7 @@ export default function Recipes() {
 
   // Pantry photo (docs/adr/0037): the food Gemini sees becomes chips, and the filter shows what I can cook with them.
   const [pantryBusy, setPantryBusy] = useState(false)
+  const [recipeCount, setRecipeCount] = useState(null)
   const chipsRef = useRef(selectedIngredients)
   chipsRef.current = selectedIngredients
   async function handlePantryPhotos(files) {
@@ -135,6 +136,7 @@ export default function Recipes() {
                 onModeChange={setIngredientMode}
                 onPantryPhotos={handlePantryPhotos}
                 pantryBusy={pantryBusy}
+                recipeCount={recipeCount}
               />
             </div>
           </section>
@@ -154,6 +156,7 @@ export default function Recipes() {
             ingredientRanks={ingredientRanks}
             ingredientTerms={selectedIngredients}
             searchText={ingredientQuery}
+            onCount={setRecipeCount}
           />
           </div>
 

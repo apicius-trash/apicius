@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, Loader2, X, Camera } from 'lucide-react'
+import { searchNotice } from '@/lib/searchNotice'
 
 export default function IngredientSearchBar({
   query,
@@ -13,6 +14,7 @@ export default function IngredientSearchBar({
   onModeChange,
   onPantryPhotos,
   pantryBusy = false,
+  recipeCount = null,
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef(null)
@@ -145,9 +147,33 @@ export default function IngredientSearchBar({
           </ul>
         )}
         {open && query.trim().length >= 2 && !loading && availableSuggestions.length === 0 && (
-          <div className="absolute z-10 mt-1 w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-md px-4 py-2.5 text-sm text-muted-foreground">
-            No matching ingredients (recipes are still filtered by name and course)
-          </div>
+          (() => {
+            const notice = searchNotice({ query, count: recipeCount })
+            if (!notice) {
+              return (
+                <div className="absolute z-10 mt-1 w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-md px-4 py-2.5 text-sm text-muted-foreground">
+                  No matching ingredients. Recipes are still filtered by name and course.
+                </div>
+              )
+            }
+            // Tapping the message closes the keyboard and scrolls to the recipes.
+            return (
+              <button
+                type="button"
+                disabled={recipeCount === 0}
+                onClick={() => {
+                  inputRef.current?.blur()
+                  setOpen(false)
+                  setTimeout(() => document.getElementById('recipe-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                }}
+                className={`absolute z-10 mt-1 w-full rounded-xl border px-4 py-3 text-left text-sm font-semibold shadow-md ${
+                  recipeCount > 0 ? 'border-primary bg-popover text-foreground' : 'border-border bg-popover text-muted-foreground'
+                }`}
+              >
+                {notice}{recipeCount > 0 ? ' ↓' : ''}
+              </button>
+            )
+          })()
         )}
       </div>
     </div>
