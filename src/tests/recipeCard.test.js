@@ -30,10 +30,10 @@ describe('catalogueHeading', () => {
     expect(catalogueHeading(0)).toBe('0 recipes')
   })
 
-  it('names the ingredients being searched for', () => {
-    expect(catalogueHeading(7, ['garlic'])).toBe('7 recipes with garlic')
-    expect(catalogueHeading(3, ['garlic', 'onion'])).toBe('3 recipes with garlic and onion')
-    expect(catalogueHeading(1, ['garlic', 'onion', 'rice'])).toBe('1 recipe with garlic, onion and rice')
+  it('is only the count, however many ingredients are being searched for (the chips are shown above)', () => {
+    expect(catalogueHeading(7, ['garlic'])).toBe('7 recipes')
+    expect(catalogueHeading(3, ['garlic', 'onion'])).toBe('3 recipes')
+    expect(catalogueHeading(1, ['pickles', 'milk', 'curry paste', 'tamarind paste', 'papaya', 'eggs'])).toBe('1 recipe')
   })
 })
 

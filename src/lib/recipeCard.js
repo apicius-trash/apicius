@@ -17,15 +17,10 @@ export function recipeCardMeta(recipe) {
   return parts
 }
 
-function joinTerms(terms) {
-  if (terms.length <= 1) return terms.join('')
-  return `${terms.slice(0, -1).join(', ')} and ${terms[terms.length - 1]}`
-}
-
-// "12 recipes", or "7 recipes with garlic and onion" while searching.
-export function catalogueHeading(count, terms = []) {
-  const noun = count === 1 ? 'recipe' : 'recipes'
-  return terms.length > 0 ? `${count} ${noun} with ${joinTerms(terms)}` : `${count} ${noun}`
+// "12 recipes". Only the count: the ingredient chips above the list already say what is searched for, and a
+// long list of names made a huge heading on phones.
+export function catalogueHeading(count) {
+  return `${count} ${count === 1 ? 'recipe' : 'recipes'}`
 }
 
 // "3 in this week's list", or null when none of the shown recipes are.
