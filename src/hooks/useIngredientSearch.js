@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { rankByMissing } from '@/lib/ingredientRank'
+import { rankPlan } from '@/lib/ingredientRank'
 
 const MAX_SUGGESTIONS = 8
 
@@ -70,14 +70,15 @@ async function fetchAllRows(makeQuery, pages = 6) {
  * Given a list of selected ingredient chips, finds recipes keyed by recipe id.
  * mode 'all' (default): recipes that contain EVERY chip (AND match).
  * mode 'have' (25 Dec 2026): the chips are what I have; recipes using ANY chip, ranked by fewest missing
- * ingredients (src/lib/ingredientRank.js); pantryKeys are the household's "always at home" ingredients.
- * Returns { matches, ranks, loading }; ranks is a Map(recipe id → { missing, missingCount, position }) in 'have' mode, else null.
+ * ingredients (src/lib/ingredientRank.js); pantryKeys are the household's "always at home" ingredients; proteins limits
+ * the recipes to those using one of them and useUp breaks ties (pantry planner, docs/adr/0037).
+ * Returns { matches, ranks, loading }; ranks is a Map(recipe id → { missing, missingCount, useUpUsed, position }) in 'have' mode, else null.
  */
-export function useIngredientFilter(selected, { mode = 'all', pantryKeys = [] } = {}) {
+export function useIngredientFilter(selected, { mode = 'all', pantryKeys = [], proteins = [], useUp = [] } = {}) {
   const [matches, setMatches] = useState(null)
   const [ranks, setRanks] = useState(null)
   const [loading, setLoading] = useState(false)
-  const key = `${mode}|${selected.join('|')}|${mode === 'have' ? pantryKeys.join('|') : ''}`
+  const key = `${mode}|${selected.join('|')}|${mode === 'have' ? `${pantryKeys.join('|')}|${proteins.join('|')}|${useUp.join('|')}` : ''}`
 
   useEffect(() => {
     if (selected.length === 0) {
@@ -140,9 +141,9 @@ export function useIngredientFilter(selected, { mode = 'all', pantryKeys = [] } 
           if (partError || !part) { setMatches(null); setRanks(null); setLoading(false); return }
           rows.push(...part)
         }
-        const ranked = rankByMissing(rows, selected, pantryKeys)
+        const ranked = rankPlan(rows, selected, { pantryKeys, proteins, useUp })
         setMatches(new Map(ranked.map(r => [r.recipe_id, r.have])))
-        setRanks(new Map(ranked.map((r, position) => [r.recipe_id, { missing: r.missing, missingCount: r.missingCount, position }])))
+        setRanks(new Map(ranked.map((r, position) => [r.recipe_id, { missing: r.missing, missingCount: r.missingCount, useUpUsed: r.useUpUsed, position }])))
         setLoading(false)
         return
       }

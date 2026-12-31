@@ -18,7 +18,7 @@ import { coursesInUse, filterByCourse } from '@/lib/courses'
 import { searchWords, matchesRecipeText } from '@/lib/recipeSearch'
 import { recipeCardMeta, catalogueHeading, weekListNote } from '@/lib/recipeCard'
 import { cookedCardLabel } from '@/lib/cookDetection'
-import { missingLabel } from '@/lib/ingredientRank'
+import { missingLabel, useUpLabel } from '@/lib/ingredientRank'
 import { reparseCheck } from '@/lib/recipeEdit'
 import { useCookStats } from '@/hooks/useCookStats'
 import { STATUS_POLL_MS, isInProgress, inProgressIdsToCheck, mergeStatusUpdates, recipeCardState } from '@/lib/recipeStatus'
@@ -953,6 +953,9 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                   <p className={`text-sm ${ingredientRanks.get(recipe.id).missingCount === 0 ? 'font-semibold text-secondary' : 'text-muted-foreground'}`}>
                     {missingLabel(ingredientRanks.get(recipe.id).missing)}
                   </p>
+                )}
+                {useUpLabel(ingredientRanks?.get(recipe.id)?.useUpUsed) && (
+                  <p className="text-sm font-semibold text-primary-text">{useUpLabel(ingredientRanks.get(recipe.id).useUpUsed)}</p>
                 )}
                 {isSelected && swappedIds.includes(recipe.id) && (
                   <span className="self-start rounded-full bg-primary/15 px-2 py-0.5 text-[12px] font-semibold text-primary-text">Swapped protein</span>

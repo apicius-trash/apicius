@@ -17,7 +17,7 @@ function base64Of(blob) {
   })
 }
 
-/** files (from a file input) → { items: [names] } or { message, code }. */
+/** files (from a file input) → { items: [names], details: [{ name, category, perishable }] } or { message, code }. */
 export async function readPantryPhotos(files) {
   const photos = []
   for (const file of [...(files ?? [])].slice(0, MAX_PICK)) {
@@ -33,7 +33,7 @@ export async function readPantryPhotos(files) {
   if (photos.length === 0) return { message: pantryErrorMessage('bad_request'), code: 'bad_request' }
 
   const { data, error } = await supabase.functions.invoke('pantry-photo', { body: { photos } })
-  if (!error) return { items: Array.isArray(data?.items) ? data.items : [] }
+  if (!error) return { items: Array.isArray(data?.items) ? data.items : [], details: Array.isArray(data?.details) ? data.details : [] }
   let code = ''
   try { code = (await error.context?.json?.())?.error ?? '' } catch { /* not JSON */ }
   return { message: pantryErrorMessage(code), code }
