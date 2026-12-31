@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { resultsLine } from '@/lib/searchNotice'
 import { Link } from 'react-router-dom'
 import { FileText, Trash2, RotateCcw, Loader2, RefreshCw, ShieldAlert, ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -678,9 +677,6 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
 
   return (
     <section id="recipe-results" className="flex scroll-mt-4 flex-col gap-5">
-      {(searching || ingredientTerms.length > 0) && (
-        <p className="text-base font-semibold" role="status">{resultsLine(readyRecipes.length)}</p>
-      )}
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Show recipes" className="flex flex-wrap items-center gap-2">
           {RECIPE_FILTERS.map(f => {
@@ -798,7 +794,7 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
 
       {ownerRecipes.length > 0 && (
         <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <h2 className="text-[28px] font-bold">{catalogueHeading(readyRecipes.length, ingredientTerms)}</h2>
+          <h2 className="text-[28px] font-bold">{catalogueHeading(readyRecipes.length)}</h2>
           {listNote && <span className="text-sm text-muted-foreground">{listNote}</span>}
         </div>
       )}

@@ -1,7 +1,7 @@
 // Wording for the Recipes search box when no ingredient matches what is typed (idea-no-match-notice):
 // it must say how many recipes match by name and course, not look like "no results".
 import { describe, it, expect } from 'vitest'
-import { recipeCountText, searchNotice, resultsLine } from '@/lib/searchNotice'
+import { recipeCountText, searchNotice } from '@/lib/searchNotice'
 
 describe('recipeCountText', () => {
   it('says 1 recipe or n recipes', () => {
@@ -30,13 +30,5 @@ describe('searchNotice', () => {
     expect(searchNotice({ query: '   ', count: 5 })).toBeNull()
     expect(searchNotice({ query: '', count: 5 })).toBeNull()
     expect(searchNotice({})).toBeNull()
-  })
-})
-
-describe('resultsLine', () => {
-  it('is the count above the list while a search or ingredient filter is on', () => {
-    expect(resultsLine(14)).toBe('14 recipes match')
-    expect(resultsLine(1)).toBe('1 recipe matches')
-    expect(resultsLine(0)).toBe('No recipes match')
   })
 })

@@ -15,9 +15,3 @@ export function searchNotice({ query, count } = {}) {
   if (count === 1) return `1 recipe matches "${text}". Tap to see it.`
   return `${count} recipes match "${text}". Tap to see them.`
 }
-
-/** The count line above the recipe list while a search or ingredient filter is on. */
-export function resultsLine(count) {
-  if (count === 0) return 'No recipes match'
-  return `${recipeCountText(count)} ${count === 1 ? 'matches' : 'match'}`
-}
