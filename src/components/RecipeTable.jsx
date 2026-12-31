@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import RecipeDeleteMenu from '@/components/RecipeDeleteMenu'
 import WeekListButton from '@/components/WeekListButton'
 import { RECIPE_TABLE_COLUMNS as COLUMNS, sortRecipes, formatRecipeCell, isEstimated } from '@/lib/recipeSort'
+import { proteinColor } from '@/lib/proteinColor'
 
 // Filled dots in the Difficulty pill (shape as well as colour, so it reads without colour vision).
 const DIFFICULTY_LEVELS = { easy: 1, medium: 2, hard: 3 }
@@ -132,7 +133,12 @@ export default function RecipeTable({
                   if (column.key === 'protein_source' && !cell.empty) {
                     return (
                       <td key={column.key} className={tdClass}>
-                        <span className="rounded-full bg-secondary/15 px-2.5 py-1 text-[13px] font-semibold text-secondary">{cell.text}</span>
+                        <span
+                          className="rounded-full px-2.5 py-1 text-[13px] font-semibold"
+                          style={{ backgroundColor: proteinColor(cell.text).bg, color: proteinColor(cell.text).fg }}
+                        >
+                          {cell.text}
+                        </span>
                       </td>
                     )
                   }
