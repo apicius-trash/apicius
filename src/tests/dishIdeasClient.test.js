@@ -1,7 +1,7 @@
 // Dish ideas on the Recipes tab (docs/adr/0038): the request, the sources used most in Apicius, the search link
 // for a dish on a source, and the messages. Pure; no I/O.
 import { describe, it, expect } from 'vitest'
-import { MAX_SOURCES, dishRequest, topSources, sourceSearchUrl, dishErrorMessage } from '@/lib/dishIdeas'
+import { MAX_SOURCES, CUISINE_OPTIONS, TIME_OPTIONS, DIET_OPTIONS, dishRequest, topSources, sourceSearchUrl, dishErrorMessage } from '@/lib/dishIdeas'
 
 describe('dishRequest', () => {
   it('sends the chips with the protein and use-up choices', () => {
@@ -74,5 +74,31 @@ describe('dishErrorMessage', () => {
     expect(dishErrorMessage('no_answer')).toBe('Something went wrong. Try again.')
     expect(dishErrorMessage(undefined)).toBe('Something went wrong. Try again.')
     expect(dishErrorMessage('')).toBe('Something went wrong. Try again.')
+  })
+})
+
+describe('dish preference options', () => {
+  it('each row starts with Any (no value), then the choices the function accepts', () => {
+    expect(CUISINE_OPTIONS.map(o => o.value)).toEqual([null, 'italian', 'mexican', 'asian', 'indian', 'mediterranean', 'american'])
+    expect(CUISINE_OPTIONS.map(o => o.label)).toEqual(['Any', 'Italian', 'Mexican', 'Asian', 'Indian', 'Mediterranean', 'American'])
+    expect(TIME_OPTIONS.map(o => o.value)).toEqual([null, 20, 40, 60])
+    expect(TIME_OPTIONS.map(o => o.label)).toEqual(['Any time', '20 min', '40 min', '1 hour'])
+    expect(DIET_OPTIONS.map(o => o.value)).toEqual([null, 'vegetarian', 'vegan'])
+    expect(DIET_OPTIONS.map(o => o.label)).toEqual(['Any', 'Vegetarian', 'Vegan'])
+  })
+})
+
+describe('dishRequest with preferences', () => {
+  it('adds the cuisine, time limit and diet that are chosen', () => {
+    expect(dishRequest(['rice'], { cuisine: 'indian', maxMinutes: 40, diet: 'vegan' }))
+      .toEqual({ ingredients: ['rice'], proteins: [], useUp: [], cuisine: 'indian', maxMinutes: 40, diet: 'vegan' })
+  })
+  it('leaves out Any (null, empty or missing) so the request stays as before', () => {
+    expect(dishRequest(['rice'], { cuisine: null, maxMinutes: null, diet: '' }))
+      .toEqual({ ingredients: ['rice'], proteins: [], useUp: [] })
+  })
+  it('leaves out values that are not on the lists', () => {
+    expect(dishRequest(['rice'], { cuisine: 'klingon', maxMinutes: 25, diet: 'keto' }))
+      .toEqual({ ingredients: ['rice'], proteins: [], useUp: [] })
   })
 })

@@ -9,9 +9,37 @@ const MAX_INGREDIENTS = 60
 // A recipe's source name that is also a website (PDFs from HelloFresh have a name and no link).
 const KNOWN_HOSTS = { hellofresh: 'hellofresh.com', 'hello fresh': 'hellofresh.com' }
 
-/** The body for suggest-dishes: the chips with the protein and use-up choices. */
-export function dishRequest(chips, { proteins = [], useUp = [] } = {}) {
-  return { ingredients: (chips ?? []).slice(0, MAX_INGREDIENTS), proteins, useUp }
+// What the person can choose before asking. null is Any. The values are the ones the function accepts.
+export const CUISINE_OPTIONS = [
+  { value: null, label: 'Any' },
+  { value: 'italian', label: 'Italian' },
+  { value: 'mexican', label: 'Mexican' },
+  { value: 'asian', label: 'Asian' },
+  { value: 'indian', label: 'Indian' },
+  { value: 'mediterranean', label: 'Mediterranean' },
+  { value: 'american', label: 'American' },
+]
+export const TIME_OPTIONS = [
+  { value: null, label: 'Any time' },
+  { value: 20, label: '20 min' },
+  { value: 40, label: '40 min' },
+  { value: 60, label: '1 hour' },
+]
+export const DIET_OPTIONS = [
+  { value: null, label: 'Any' },
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'vegan', label: 'Vegan' },
+]
+
+const isOption = (options, value) => value != null && options.some(o => o.value === value)
+
+/** The body for suggest-dishes: the chips with the protein and use-up choices, and the cuisine, time limit and diet when chosen. */
+export function dishRequest(chips, { proteins = [], useUp = [], cuisine = null, maxMinutes = null, diet = null } = {}) {
+  const request = { ingredients: (chips ?? []).slice(0, MAX_INGREDIENTS), proteins, useUp }
+  if (isOption(CUISINE_OPTIONS, cuisine)) request.cuisine = cuisine
+  if (isOption(TIME_OPTIONS, maxMinutes)) request.maxMinutes = maxMinutes
+  if (isOption(DIET_OPTIONS, diet)) request.diet = diet
+  return request
 }
 
 function hostOf(url) {
