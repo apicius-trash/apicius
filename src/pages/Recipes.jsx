@@ -15,6 +15,7 @@ import { readPantryPhotos } from '@/hooks/usePantryPhoto'
 import { MAX_PICK, mergeChips, pantrySummary } from '@/lib/pantryPhoto'
 import { mergeDetails, pruneChoices, planSummary } from '@/lib/pantryPlan'
 import PantryPlanSheet from '@/components/PantryPlanSheet'
+import DishIdeas from '@/components/DishIdeas'
 
 const segment = (active) =>
   `h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
@@ -186,6 +187,17 @@ export default function Recipes() {
                   </button>
                 )}
               </div>
+            )}
+            {tab !== 'week' && ingredientMode === 'have' && selectedIngredients.length > 0 && (
+              <DishIdeas
+                chips={selectedIngredients}
+                choices={choices}
+                recipeCount={recipeCount}
+                onPick={dish => {
+                  setIngredientQuery(dish)
+                  setTimeout(() => document.getElementById('recipe-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                }}
+              />
             )}
           </section>
 
