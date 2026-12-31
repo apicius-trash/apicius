@@ -21,6 +21,7 @@ import { missingLabel, useUpLabel } from '@/lib/ingredientRank'
 import { reparseCheck } from '@/lib/recipeEdit'
 import { useCookStats } from '@/hooks/useCookStats'
 import { STATUS_POLL_MS, isInProgress, inProgressIdsToCheck, mergeStatusUpdates, recipeCardState } from '@/lib/recipeStatus'
+import { proteinColor } from '@/lib/proteinColor'
 
 const VIEW_MODE_STORAGE_KEY = 'recipeCatalogueViewMode'
 const OWNER_FILTER_STORAGE_KEY = 'recipeCatalogueOwnerFilter'
@@ -899,7 +900,10 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
                   )}
                 </button>
                 {recipe.protein_source && (
-                  <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-secondary px-2 py-1 text-xs font-semibold text-secondary-foreground">
+                  <span
+                    className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md px-2 py-1 text-xs font-semibold"
+                    style={{ backgroundColor: proteinColor(recipe.protein_source).bg, color: proteinColor(recipe.protein_source).fg }}
+                  >
                     {recipe.protein_source}
                   </span>
                 )}
