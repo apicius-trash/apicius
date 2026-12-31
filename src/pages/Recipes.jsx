@@ -111,6 +111,10 @@ export default function Recipes() {
   const location = useLocation()
   const navigate = useNavigate()
   const [tab, setTab] = useState(location.state?.tab === 'week' ? 'week' : 'all')
+  // Cuisine, time and diet chosen on "Get dish ideas" (ADR 0038): they steer the AI and the web links; time and diet also filter the list.
+  const [dishPrefs, setDishPrefs] = useState({ cuisine: null, maxMinutes: null, diet: null })
+  const dishIdeasShown = tab !== 'week' && ingredientMode === 'have' && selectedIngredients.length > 0
+  const dishChoices = dishIdeasShown && (dishPrefs.maxMinutes != null || dishPrefs.diet) ? { maxMinutes: dishPrefs.maxMinutes, diet: dishPrefs.diet } : null
   const week = useWeekRecipes(refreshKey)
   const askedTab = location.state?.tab
   useEffect(() => {
@@ -188,10 +192,12 @@ export default function Recipes() {
                 )}
               </div>
             )}
-            {tab !== 'week' && ingredientMode === 'have' && selectedIngredients.length > 0 && (
+            {dishIdeasShown && (
               <DishIdeas
                 chips={selectedIngredients}
                 choices={choices}
+                prefs={dishPrefs}
+                onPrefsChange={setDishPrefs}
                 recipeCount={recipeCount}
                 onPick={dish => {
                   setIngredientQuery(dish)
@@ -227,6 +233,7 @@ export default function Recipes() {
             ingredientRanks={ingredientRanks}
             ingredientTerms={selectedIngredients}
             searchText={ingredientQuery}
+            dishChoices={dishChoices}
             onCount={setRecipeCount}
           />
           </div>

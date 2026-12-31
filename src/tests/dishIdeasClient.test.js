@@ -102,3 +102,23 @@ describe('dishRequest with preferences', () => {
       .toEqual({ ingredients: ['rice'], proteins: [], useUp: [] })
   })
 })
+
+describe('sourceSearchUrl with choices', () => {
+  const query = (url) => decodeURIComponent(new URL(url).searchParams.get('q'))
+  it('adds the cuisine, the diet and the time limit to the search, before the site', () => {
+    const url = sourceSearchUrl('chicken curry', { label: 'seriouseats.com', host: 'seriouseats.com' }, { cuisine: 'indian', diet: 'vegetarian', maxMinutes: 20 })
+    expect(query(url)).toBe('chicken curry recipe indian vegetarian under 20 minutes site:seriouseats.com')
+  })
+  it('adds only what is chosen', () => {
+    const url = sourceSearchUrl('pad thai', { label: 'x.com', host: 'x.com' }, { maxMinutes: 40 })
+    expect(query(url)).toBe('pad thai recipe under 40 minutes site:x.com')
+  })
+  it('puts the choices before the source name when it has no website', () => {
+    const url = sourceSearchUrl('pad thai', { label: "Grandma's book", host: null }, { diet: 'vegan' })
+    expect(query(url)).toBe('pad thai recipe vegan "Grandma\'s book"')
+  })
+  it('is the same as before when nothing is chosen', () => {
+    const source = { label: 'x.com', host: 'x.com' }
+    expect(sourceSearchUrl('pad thai', source, { cuisine: null, maxMinutes: null, diet: null })).toBe(sourceSearchUrl('pad thai', source))
+  })
+})
