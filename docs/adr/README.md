@@ -40,6 +40,7 @@ Short records of decisions that are expensive to reverse. One file per decision,
 | [0035](0035-food-photo-comments.md) | Food map: comments on photos (one flat list, edit, report, in-app alert) | Accepted |
 | [0036](0036-recipe-from-video.md) | Recipes from an uploaded cooking video: Gemini reads the video, guessed amounts show as estimates, the video is deleted after parsing | Accepted |
 | [0037](0037-pantry-photo.md) | Pantry photo: up to 5 photos of what is at home, never stored, Gemini lists the food and the names become editable ingredient chips for "What I have" | Proposed |
+| [0038](0038-dish-ideas.md) | Dish ideas: Gemini suggests dish names to search for from the ingredients at home, plus links to the sources used most in Apicius | Proposed |
 
 Design context: the AH Weekly Shop high-level design and the API spike findings in `spike/ah-api/FINDINGS.md`.
 
