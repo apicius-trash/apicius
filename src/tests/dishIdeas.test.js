@@ -2,7 +2,7 @@
 // Dish ideas (docs/adr/0038, idea-dish-ideas): Gemini suggests dish names to search for from the ingredients at home.
 import { describe, it, expect } from 'vitest'
 import {
-  MAX_DISHES, MAX_INGREDIENTS, PER_USER_PER_DAY, dishIdeasPrompt, checkDishRequest, cleanDishNames,
+  MAX_DISHES, MAX_INGREDIENTS, PER_USER_PER_DAY, CUISINES, COOK_TIMES, DIETS, dishIdeasPrompt, checkDishRequest, cleanDishNames,
 } from '../../supabase/functions/_shared/dishIdeas.ts'
 
 describe('limits', () => {
@@ -85,5 +85,51 @@ describe('cleanDishNames', () => {
     expect(cleanDishNames('pasta')).toEqual([])
     expect(cleanDishNames({ dishes: 'pasta' })).toEqual([])
     expect(cleanDishNames({})).toEqual([])
+  })
+})
+
+describe('dish preferences: cuisine, cooking time, diet', () => {
+  it('offers the same choices the app shows', () => {
+    expect(CUISINES).toEqual(['italian', 'mexican', 'asian', 'indian', 'mediterranean', 'american'])
+    expect(COOK_TIMES).toEqual([20, 40, 60])
+    expect(DIETS).toEqual(['vegetarian', 'vegan'])
+  })
+  it('accepts a cuisine, a time limit and a diet, with any capitals', () => {
+    expect(checkDishRequest({ ingredients: ['rice'], cuisine: 'Italian', maxMinutes: 40, diet: 'VEGAN' }))
+      .toEqual({ ingredients: ['rice'], proteins: [], useUp: [], cuisine: 'italian', maxMinutes: 40, diet: 'vegan' })
+  })
+  it('leaves them out when none is chosen, so older requests work the same', () => {
+    const req = checkDishRequest({ ingredients: ['rice'] })
+    expect(req).not.toHaveProperty('cuisine')
+    expect(req).not.toHaveProperty('maxMinutes')
+    expect(req).not.toHaveProperty('diet')
+  })
+  it('ignores values that are not on the lists (including Any and wrong types)', () => {
+    const req = checkDishRequest({ ingredients: ['rice'], cuisine: 'klingon', maxMinutes: 25, diet: 'keto' })
+    expect(req).toEqual({ ingredients: ['rice'], proteins: [], useUp: [] })
+    const other = checkDishRequest({ ingredients: ['rice'], cuisine: 'any', maxMinutes: '40', diet: 7 })
+    expect(other).toEqual({ ingredients: ['rice'], proteins: [], useUp: [] })
+  })
+  it('asks the AI for the chosen cuisine, time limit and diet', () => {
+    const prompt = dishIdeasPrompt({ ingredients: ['rice'], proteins: [], useUp: [], cuisine: 'indian', maxMinutes: 20, diet: 'vegetarian' })
+    expect(prompt).toMatch(/cuisine.*indian/i)
+    expect(prompt).toMatch(/20 minutes or less/i)
+    expect(prompt).toMatch(/vegetarian.*no meat or fish/i)
+  })
+  it('says no animal products for vegan', () => {
+    const prompt = dishIdeasPrompt({ ingredients: ['rice'], proteins: [], useUp: [], diet: 'vegan' })
+    expect(prompt).toMatch(/vegan.*no animal products/i)
+  })
+  it('leaves those lines out when nothing is chosen and still varies the cuisines', () => {
+    const prompt = dishIdeasPrompt({ ingredients: ['rice'], proteins: [], useUp: [] })
+    expect(prompt).not.toMatch(/cuisine:/i)
+    expect(prompt).not.toMatch(/minutes or less/i)
+    expect(prompt).not.toMatch(/no meat or fish|no animal products/i)
+    expect(prompt).toMatch(/vary the cuisines/i)
+  })
+  it('does not ask for varied cuisines when one is chosen', () => {
+    const prompt = dishIdeasPrompt({ ingredients: ['rice'], proteins: [], useUp: [], cuisine: 'mexican' })
+    expect(prompt).not.toMatch(/vary the cuisines/i)
+    expect(prompt).toMatch(/vary the kind of dish/i)
   })
 })
