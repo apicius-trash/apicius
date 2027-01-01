@@ -75,6 +75,7 @@ Deno.serve(async (req) => {
   await supabase.from('recipes').update({
     status: 'pending',
     name: null,
+    original_name: null,
     source_name: null,
     cook_time_minutes: null,
     prep_time_minutes: null,
