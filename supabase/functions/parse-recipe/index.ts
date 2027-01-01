@@ -326,6 +326,7 @@ const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the 
 {
   "name": "primary recipe title only, in English — the main heading (e.g. 'Korean Beef Bibimbap'), NOT the subtitle or ingredient description that follows. Title case, not all caps. See RECIPE NAMES below",
   "original_name": "the recipe's name in its own language and script, when the PDF prints one that is not English (e.g. '소고기 비빔밥', 'Seco de pollo'), null otherwise — see RECIPE NAMES below",
+  "title_in_dish_language": true or false — whether that printed title is in the language of the place the dish itself comes from, see RECIPE NAMES below; null when there is no such title,
   "source_name": "brand or publisher if identifiable (e.g. HelloFresh), null otherwise — keep as written, do not translate",
   "cook_time_minutes": integer or null,
   "prep_time_minutes": integer or null,
