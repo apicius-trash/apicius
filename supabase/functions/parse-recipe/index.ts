@@ -7,6 +7,7 @@ import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeO
 import {
   VIDEO_FIELDS_PROMPT, VIDEO_MAX_BYTES, VIDEO_PROMPT_PREFIX, captionPart, filesApiState, videoMimeType,
 } from '../_shared/videoImport.ts'
+import { RECIPE_NAME_RULES } from '../_shared/originalNames.ts'
 import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
 import { WEIGHT_RULES } from '../_shared/ingredientWeights.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
@@ -355,11 +356,7 @@ ${INGREDIENT_RULES}
 
 ${WEIGHT_RULES}
 
-RECIPE NAMES: "name" is always what an English speaker would call the dish; "original_name" is only the name in the other language, never translated, without brackets and without any English words that explain it.
-- The title gives both, in brackets, after a dash or on two lines: put the English one in "name" and the other one in "original_name". "Seco de pollo {Ecuadorian chicken stew}" → name: "Ecuadorian Chicken Stew", original_name: "Seco de pollo". Use the English words the title gives, even when they come second.
-- The title is only in another language: put a plain English name in "name" and the title as printed in "original_name". "Gehaktballen met jus" → name: "Meatballs with Gravy", original_name: "Gehaktballen met jus".
-- Dishes English speakers know by their own name keep it (tacos, risotto, pad thai, bibimbap): "Risotto ai funghi" → name: "Mushroom Risotto", original_name: "Risotto ai funghi".
-- The title is only in English: original_name is null. Never translate a title into another language or make one up.
+${RECIPE_NAME_RULES}
 
 DUAL-QUANTITY INGREDIENTS: Some recipes list quantities for multiple serving sizes in the same column, separated by a delimiter such as "|" or "/". Examples: "4 oz | 8 oz", "1 | 2", "2 Cloves | 4 Cloves", "¾ Cup | 1½ Cups". When you see this pattern:
 - Always extract the FIRST value as "quantity" and the FIRST unit as "unit" (e.g. "4 oz | 8 oz" → quantity: 4, unit: "oz"; "¾ Cup | 1½ Cups" → quantity: 0.75, unit: "Cup").
@@ -973,6 +970,8 @@ Deno.serve(async (req) => {
     const { error: updateError } = await supabase.from('recipes').update({
       name: parsed.name,
       original_name: parsed.original_name ?? null,
+      // Read with the rest of the recipe, so the backfill of original names skips it.
+      original_name_checked_at: new Date().toISOString(),
       source_name: parsed.source_name ?? null,
       cook_time_minutes: parsed.cook_time_minutes ?? null,
       prep_time_minutes: parsed.prep_time_minutes ?? null,
