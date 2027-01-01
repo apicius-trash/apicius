@@ -152,6 +152,7 @@ type NutritionKey = typeof NUTRITION_KEYS[number]
 
 interface ParsedRecipe {
   name: string
+  original_name?: string | null
   source_name: string | null
   cook_time_minutes: number | null
   prep_time_minutes: number | null
@@ -320,9 +321,10 @@ async function computeIngredientFingerprint(ingredients: Ingredient[]): Promise<
 
 
 // The extraction instructions, the same for PDFs and web pages.
-const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the recipe and translate every text field into English, regardless of the PDF's original language — the only exception is "source_name", which should be kept exactly as written if it is a brand or publisher name (e.g. HelloFresh stays HelloFresh, do not translate it). Return a JSON object with exactly these fields:
+const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the recipe and translate every text field into English, regardless of the PDF's original language — with two exceptions: "source_name", which should be kept exactly as written if it is a brand or publisher name (e.g. HelloFresh stays HelloFresh, do not translate it), and "original_name", which is never translated. Return a JSON object with exactly these fields:
 {
   "name": "primary recipe title only, in English — the main heading (e.g. 'Korean Beef Bibimbap'), NOT the subtitle or ingredient description that follows. Title case, not all caps.",
+  "original_name": "the recipe's title exactly as the PDF itself writes it, in its own language and script (e.g. '소고기 비빔밥', 'Pollo con salsa de cacahuate'), when that title is not in English. If the PDF gives the title in English and also in another language, use the other-language one. null when the PDF only gives an English title: never translate a title into another language or make one up",
   "source_name": "brand or publisher if identifiable (e.g. HelloFresh), null otherwise — keep as written, do not translate",
   "cook_time_minutes": integer or null,
   "prep_time_minutes": integer or null,
@@ -964,6 +966,7 @@ Deno.serve(async (req) => {
     console.log(`[${executionId}] updating recipe to ready`)
     const { error: updateError } = await supabase.from('recipes').update({
       name: parsed.name,
+      original_name: parsed.original_name ?? null,
       source_name: parsed.source_name ?? null,
       cook_time_minutes: parsed.cook_time_minutes ?? null,
       prep_time_minutes: parsed.prep_time_minutes ?? null,

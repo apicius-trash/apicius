@@ -5,6 +5,8 @@
 // cleanParsedRecipe(raw)        → { ok: true, recipe } with known fields only, within limits, with
 //                                 links, markup and invisible characters removed from every text
 //                                 field; or { ok: false, reason: 'gemini_invalid_schema' }.
+// cleanOriginalName(raw, name)  the title as the source wrote it, when it is in another language than the
+//                                 English name; null when there is none or it says the same.
 // cleanText(raw)                one text field cleaned the same way (cookbook titles, swaps, dishes).
 // tidyTyped(raw)                text people typed or pasted, with invisible characters silently removed.
 // isPlainText(text)             whether text people typed is free of links, markup and hidden
@@ -46,6 +48,7 @@ export interface CleanIngredient {
 
 export interface CleanRecipe {
   name: string
+  original_name: string | null
   source_name: string | null
   cook_time_minutes: number | null
   prep_time_minutes: number | null
@@ -171,6 +174,23 @@ function oneOf(raw: unknown, allowed: string[]): string | null {
   return allowed.find((v) => v.toLowerCase() === wanted) ?? null
 }
 
+// Capitals, accents, spaces and punctuation do not make two titles different; letters of any script do.
+function titleKey(text: string): string {
+  return text.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')
+}
+
+/**
+ * The recipe's title in the source's own language (소고기 비빔밥), shown under the English name. Null when there is
+ * none, when it says the same as the English name, or when it is longer than a name may be.
+ */
+export function cleanOriginalName(raw: unknown, name: string): string | null {
+  const text = shortText(typeof raw === 'string' ? raw.replace(/\*/g, '') : raw, RECIPE_LIMITS.name)
+  if (!text) return null
+  const key = titleKey(text)
+  if (!key || ['null', 'none', 'na'].includes(key) || key === titleKey(name)) return null
+  return text
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const invalid = { ok: false, reason: 'gemini_invalid_schema' } as const
 
@@ -228,6 +248,7 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
     ok: true,
     recipe: {
       name,
+      original_name: cleanOriginalName(raw.original_name, name),
       source_name: shortText(raw.source_name),
       cook_time_minutes: wholeNumber(raw.cook_time_minutes, 0, RECIPE_LIMITS.minutes),
       prep_time_minutes: wholeNumber(raw.prep_time_minutes, 0, RECIPE_LIMITS.minutes),
