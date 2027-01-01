@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Loader2, Star, X } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import StarRating from '@/components/StarRating'
 import { supabase } from '@/lib/supabase'
 import { checkInTitle, cooksToAsk } from '@/lib/cookDetection'
 import { COMMENT_MAX, checkComment, socialErrorMessage } from '@/lib/social'
@@ -71,14 +72,8 @@ export default function CookCheckIn() {
         </button>
       </div>
 
-      <div className="mt-3 flex items-center gap-1" role="radiogroup" aria-label="Rating (optional)">
-        {[1, 2, 3, 4, 5].map(n => (
-          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n === 1 ? '' : 's'}`}
-            onClick={() => setRating(r => (r === n ? 0 : n))} className="p-0.5">
-            <Star className={`h-6 w-6 ${n <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />
-          </button>
-        ))}
-        <span className="ml-2 text-xs text-muted-foreground">optional</span>
+      <div className="mt-3">
+        <StarRating value={rating} onChange={setRating} starClassName="h-6 w-6" disabled={busy} />
       </div>
 
       <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={COMMENT_MAX + 50}

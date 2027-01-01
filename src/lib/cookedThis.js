@@ -1,6 +1,7 @@
 // "I cooked this" (docs/adr/0022): the rules the button, its sheet and the "Cooked by" strip follow.
 // The database enforces the same limits; these keep the screen honest before anything is sent.
 import { COMMENT_MAX, checkComment, socialErrorMessage } from '@/lib/social'
+import { isRating, ratingText } from '@/lib/rating'
 
 export const COOK_LIMITS = { photosPerCook: 3, photosPerDay: 20 }
 
@@ -34,7 +35,7 @@ export function pickPhotoFiles(files, room) {
 
 /** → { ok: true, rating, comment } (rating and comment are null when left out) or { ok: false, message }. */
 export function checkCookInput({ rating = null, comment = '' } = {}) {
-  if (rating != null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) {
+  if (rating != null && !isRating(rating)) {
     return { ok: false, message: 'Pick 1 to 5 stars.' }
   }
   const text = typeof comment === 'string' ? comment.trim() : ''
@@ -48,7 +49,7 @@ export function checkCookInput({ rating = null, comment = '' } = {}) {
 export function cookSavedMessage({ rating = null, photos = 0, again = false } = {}) {
   if (again) return 'Updated today’s cook.'
   let text = 'Logged: you cooked this'
-  if (rating) text += ` and rated it ${rating} ${rating === 1 ? 'star' : 'stars'}`
+  if (rating) text += ` and rated it ${ratingText(rating)}`
   text += '.'
   if (photos > 0) {
     text += photos === 1
