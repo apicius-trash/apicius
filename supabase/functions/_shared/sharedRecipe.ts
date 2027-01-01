@@ -172,6 +172,7 @@ export function publicRecipeView(
     name: orNull(recipe.name),
     // The title as the source wrote it, when not in English; cleaned by parse-recipe like the name.
     original_name: orNull(recipe.original_name),
+    original_name_romanized: orNull(recipe.original_name_romanized),
     source_name: orNull(recipe.source_name),
     // A video recipe's creator, a plain name or handle (ADR 0036).
     video_creator: recipe.from_video ? orNull(recipe.video_creator) : null,

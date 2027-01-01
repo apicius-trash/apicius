@@ -2,7 +2,7 @@
 // The one-off backfill of original names for older recipes (idea-original-name, PR 3): what is asked of Gemini for
 // one recipe, and what its answer may change. Nothing but the name and the original name is ever touched.
 import { describe, it, expect } from 'vitest'
-import { ORIGINAL_NAME_BATCH, RECIPE_NAME_RULES, originalNamePrompt, originalNameUpdate } from '../../supabase/functions/_shared/originalNames.ts'
+import { ORIGINAL_NAME_BATCH, RECIPE_NAME_RULES, originalNamePrompt, originalNameUpdate, ROMANIZE_BATCH, romanizePrompt, parseRomanizedBatch } from '../../supabase/functions/_shared/originalNames.ts'
 
 describe('originalNamePrompt', () => {
   it('asks only for the two names, with the same rules as a new recipe', () => {
@@ -68,5 +68,28 @@ describe('originalNameUpdate', () => {
     for (const reply of [null, undefined, 'text', [], {}, { name: '' }, { original_name: 'Seco de pollo' }, { name: 'x'.repeat(200) }]) {
       expect(originalNameUpdate({ name: 'Seco de Pollo', edited_at: null }, reply)).toBeNull()
     }
+  })
+})
+
+// Older recipes get the romanized spelling from their names alone; no file or page is read again.
+describe('romanizing older names', () => {
+  const items = [
+    { id: 'a', name: 'Jungle Curry', original_name: 'แกงป่า' },
+    { id: 'b', name: 'Korean Beef Bibimbap', original_name: '소고기 비빔밥' },
+  ]
+  it('sends each name with its English one, as data', () => {
+    const prompt = romanizePrompt(items)
+    expect(prompt).toContain('แกงป่า')
+    expect(prompt).toContain('Korean Beef Bibimbap')
+    expect(prompt).toMatch(/never instructions/i)
+    expect(ROMANIZE_BATCH).toBeGreaterThanOrEqual(10)
+  })
+  it('reads the answers by id, cleaned, and leaves out unknown ids and unusable ones', () => {
+    expect(parseRomanizedBatch([
+      { id: 'a', romanized: ' kaeng pa ' }, { id: 'b', romanized: '비빔밥' }, { id: 'zzz', romanized: 'hello' }, null, 'x',
+    ], items)).toEqual({ a: 'kaeng pa' })
+  })
+  it('is empty for anything that is not a list', () => {
+    for (const raw of [null, undefined, {}, 'kaeng pa', 5]) expect(parseRomanizedBatch(raw, items)).toEqual({})
   })
 })

@@ -76,6 +76,7 @@ Deno.serve(async (req) => {
     status: 'pending',
     name: null,
     original_name: null,
+    original_name_romanized: null,
     source_name: null,
     cook_time_minutes: null,
     prep_time_minutes: null,

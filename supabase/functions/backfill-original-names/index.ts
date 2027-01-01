@@ -8,6 +8,8 @@
 // recipe carried the foreign one and nobody edited it; nothing else on the recipe changes. Private copies get the
 // original name too, never a new name. Recipes from a video are left out: the video was deleted after reading.
 //
+// How a name in another script sounds is filled in afterwards by backfill-romanized-names.
+//
 // Each recipe is done once (original_name_checked_at), also when its page is gone or cannot be read. A recipe that
 // failed for now (Gemini busy, storage error) stays unchecked and is listed in `failed`; the app sends those back as
 // `skip`, so they don't hold up the rest. Logs hold ids and counts, never recipe names.
@@ -167,7 +169,7 @@ async function doRecipe(db: Db, row: Row): Promise<Result> {
   if (!change) return 'failed'
 
   let result: Result = change.name ? 'renamed' : change.original_name ? 'found' : 'none'
-  let query = db.from('recipes').update({ ...change, ...checked }).eq('id', row.id).eq('status', 'ready')
+  let query = db.from('recipes').update({ ...change, original_name_romanized: null, ...checked }).eq('id', row.id).eq('status', 'ready')
   // Someone may have edited the recipe while Gemini was reading: then it keeps its name.
   if (change.name) query = query.is('edited_at', null)
   let { data: saved, error } = await query.select('id')

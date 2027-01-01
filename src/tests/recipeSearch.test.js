@@ -88,6 +88,12 @@ describe('matchesRecipeText', () => {
     expect(matchesRecipeText({ ...mole, original_name: null }, 'pollo')).toBe(false)
   })
 
+  it('matches how the original name sounds (idea-romanized-names)', () => {
+    const curry = { id: 'g', name: 'Jungle Curry', original_name: 'แกงป่า', original_name_romanized: 'kaeng pa' }
+    expect(matchesRecipeText(curry, 'kaeng pa')).toBe(true)
+    expect(matchesRecipeText({ ...curry, original_name_romanized: null }, 'kaeng')).toBe(false)
+  })
+
   it('copes with a recipe that has no name', () => {
     expect(matchesRecipeText({ id: 'x' }, 'soup')).toBe(false)
     expect(matchesRecipeText({ id: 'x', name: null, course: 'Soups' }, 'soup')).toBe(true)

@@ -7,6 +7,7 @@
 //                                 field; or { ok: false, reason: 'gemini_invalid_schema' }.
 // cleanOriginalName(raw, name)  the title as the source wrote it, when it is in another language than the
 //                                 English name; null when there is none or it says the same.
+// cleanRomanized(raw, original)  how an original name in another script sounds, in Latin letters.
 // cleanText(raw)                one text field cleaned the same way (cookbook titles, swaps, dishes).
 // tidyTyped(raw)                text people typed or pasted, with invisible characters silently removed.
 // isPlainText(text)             whether text people typed is free of links, markup and hidden
@@ -49,6 +50,7 @@ export interface CleanIngredient {
 export interface CleanRecipe {
   name: string
   original_name: string | null
+  original_name_romanized: string | null
   source_name: string | null
   cook_time_minutes: number | null
   prep_time_minutes: number | null
@@ -197,6 +199,22 @@ export function cleanOriginalName(raw: unknown, name: string): string | null {
   return text
 }
 
+// A letter of a script other than Latin (Thai, Korean, Chinese, Greek…); accented Latin letters don't count.
+const OTHER_SCRIPT = /(?!\p{Script=Latin})\p{L}/u
+
+/** True when a name has letters most readers of English can't sound out. */
+export function needsRomanized(name: string | null | undefined): boolean {
+  return OTHER_SCRIPT.test(name ?? '')
+}
+
+/** How the original name sounds, in Latin letters (แกงป่า → kaeng pa); null when it needs none or the text is unusable. */
+export function cleanRomanized(raw: unknown, original: string | null): string | null {
+  if (!needsRomanized(original)) return null
+  const text = shortText(raw, RECIPE_LIMITS.name)?.replace(/^\((.*)\)$/, '$1').trim()
+  if (!text || OTHER_SCRIPT.test(text) || ['', 'null', 'none', 'na'].includes(titleKey(text))) return null
+  return text
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const invalid = { ok: false, reason: 'gemini_invalid_schema' } as const
 
@@ -250,12 +268,14 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
   }
 
   const protein_source = oneOf(raw.protein_source, PROTEINS)
+  // Not when the recipe was only written in that language: a Dutch card for an Indian dish.
+  const original_name = raw.title_in_dish_language === false ? null : cleanOriginalName(raw.original_name, name)
   return {
     ok: true,
     recipe: {
       name,
-      // Not when the recipe was only written in that language: a Dutch card for an Indian dish.
-      original_name: raw.title_in_dish_language === false ? null : cleanOriginalName(raw.original_name, name),
+      original_name,
+      original_name_romanized: cleanRomanized(raw.original_name_romanized, original_name),
       source_name: shortText(raw.source_name),
       cook_time_minutes: wholeNumber(raw.cook_time_minutes, 0, RECIPE_LIMITS.minutes),
       prep_time_minutes: wholeNumber(raw.prep_time_minutes, 0, RECIPE_LIMITS.minutes),

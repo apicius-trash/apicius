@@ -7,7 +7,7 @@ import { cleanParsedRecipe, escapeLike, sameSiteImage } from '../_shared/recipeO
 import {
   VIDEO_FIELDS_PROMPT, VIDEO_MAX_BYTES, VIDEO_PROMPT_PREFIX, captionPart, filesApiState, videoMimeType,
 } from '../_shared/videoImport.ts'
-import { RECIPE_NAME_RULES } from '../_shared/originalNames.ts'
+import { RECIPE_NAME_RULES, ROMANIZE_RULE } from '../_shared/originalNames.ts'
 import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
 import { WEIGHT_RULES } from '../_shared/ingredientWeights.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
@@ -154,6 +154,7 @@ type NutritionKey = typeof NUTRITION_KEYS[number]
 interface ParsedRecipe {
   name: string
   original_name?: string | null
+  original_name_romanized?: string | null
   source_name: string | null
   cook_time_minutes: number | null
   prep_time_minutes: number | null
@@ -327,6 +328,7 @@ const EXTRACTION_PROMPT = `This PDF may be written in any language. Extract the 
   "name": "primary recipe title only, in English — the main heading (e.g. 'Korean Beef Bibimbap'), NOT the subtitle or ingredient description that follows. Title case, not all caps. See RECIPE NAMES below",
   "original_name": "the recipe's name in its own language and script, when the PDF prints one that is not English (e.g. '소고기 비빔밥', 'Seco de pollo'), null otherwise — see RECIPE NAMES below",
   "title_in_dish_language": true or false — whether that printed title is in the language of the place the dish itself comes from, see RECIPE NAMES below; null when there is no such title,
+  "original_name_romanized": "how original_name sounds, in Latin letters, or null — see RECIPE NAMES below",
   "source_name": "brand or publisher if identifiable (e.g. HelloFresh), null otherwise — keep as written, do not translate",
   "cook_time_minutes": integer or null,
   "prep_time_minutes": integer or null,
@@ -358,6 +360,7 @@ ${INGREDIENT_RULES}
 ${WEIGHT_RULES}
 
 ${RECIPE_NAME_RULES}
+- "original_name_romanized": ${ROMANIZE_RULE} null when original_name is null or already in Latin letters.
 
 DUAL-QUANTITY INGREDIENTS: Some recipes list quantities for multiple serving sizes in the same column, separated by a delimiter such as "|" or "/". Examples: "4 oz | 8 oz", "1 | 2", "2 Cloves | 4 Cloves", "¾ Cup | 1½ Cups". When you see this pattern:
 - Always extract the FIRST value as "quantity" and the FIRST unit as "unit" (e.g. "4 oz | 8 oz" → quantity: 4, unit: "oz"; "¾ Cup | 1½ Cups" → quantity: 0.75, unit: "Cup").
@@ -971,6 +974,7 @@ Deno.serve(async (req) => {
     const { error: updateError } = await supabase.from('recipes').update({
       name: parsed.name,
       original_name: parsed.original_name ?? null,
+      original_name_romanized: parsed.original_name_romanized ?? null,
       // Read with the rest of the recipe, so the backfill of original names skips it.
       original_name_checked_at: new Date().toISOString(),
       source_name: parsed.source_name ?? null,

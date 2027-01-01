@@ -147,13 +147,16 @@ describe('publicRecipeView', () => {
     }
     expect(Object.keys(v).sort()).toEqual([
       'cook_time_minutes', 'cover_url', 'cuisine', 'diet', 'difficulty', 'ingredients', 'name', 'nutrition',
-      'original_name',
+      'original_name', 'original_name_romanized',
       'prep_time_minutes', 'protein_source', 'servings', 'source_name', 'steps', 'swaps', 'tags', 'video_creator',
     ])
   })
   it('sends the original name when there is one (idea-original-name)', () => {
     expect(publicRecipeView({ ...recipe, original_name: '소고기 비빔밥' }, ingredients, null).original_name).toBe('소고기 비빔밥')
     expect(publicRecipeView(recipe, ingredients, null).original_name).toBeNull()
+  })
+  it('sends how the original name sounds', () => {
+    expect(publicRecipeView({ ...recipe, original_name: 'แกงป่า', original_name_romanized: 'kaeng pa' }, ingredients, null).original_name_romanized).toBe('kaeng pa')
   })
   it('copes with a bare recipe', () => {
     const v = publicRecipeView({ name: 'X' }, undefined, undefined)
