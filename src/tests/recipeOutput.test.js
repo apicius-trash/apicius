@@ -3,7 +3,7 @@
 // the reply comes from reading an uploaded PDF or page, so it is treated like user input.
 import { describe, it, expect } from 'vitest'
 import {
-  RECIPE_LIMITS, cleanParsedRecipe, cleanOriginalName, cleanText, isPlainText, tidyTyped, escapeLike, sameSiteImage,
+  RECIPE_LIMITS, cleanParsedRecipe, cleanOriginalName, cleanRomanized, cleanText, isPlainText, tidyTyped, escapeLike, sameSiteImage,
 } from '../../supabase/functions/_shared/recipeOutput.ts'
 
 const ingredient = (over = {}) => ({
@@ -31,7 +31,7 @@ describe('cleanParsedRecipe', () => {
   it('keeps a normal recipe as it is', () => {
     const result = clean()
     expect(result.ok).toBe(true)
-    expect(result.recipe).toEqual({ ...reply(), original_name: null, course: null, diet: 'meat' })
+    expect(result.recipe).toEqual({ ...reply(), original_name: null, original_name_romanized: null, course: null, diet: 'meat' })
   })
 
   it('refuses a reply that is not an object', () => {
@@ -457,5 +457,32 @@ describe('cleanOriginalName', () => {
     expect(clean({ original_name: ' 소고기  비빔밥 ' }).recipe.original_name).toBe('소고기 비빔밥')
     expect(clean({ original_name: 'korean beef bibimbap' }).recipe.original_name).toBeNull()
     expect(clean({ original_name: 'x'.repeat(500) })).toMatchObject({ ok: true, recipe: { original_name: null } })
+  })
+})
+
+// How an original name sounds, in Latin letters, shown next to it: (แกงป่า, kaeng pa) (idea-romanized-names).
+describe('cleanRomanized', () => {
+  it('keeps the spelling for a name in another script', () => {
+    expect(cleanRomanized('kaeng pa', 'แกงป่า')).toBe('kaeng pa')
+    expect(cleanRomanized(' (Sogogi  bibimbap) ', '소고기 비빔밥')).toBe('Sogogi bibimbap')
+    expect(cleanRomanized('mápó dòufu', '麻婆豆腐')).toBe('mápó dòufu')
+  })
+  it('is null for a name already in Latin letters, accents included, or when there is no name', () => {
+    expect(cleanRomanized('seco de pollo', 'Seco de pollo')).toBeNull()
+    expect(cleanRomanized('pho bo', 'Phở bò')).toBeNull()
+    expect(cleanRomanized('kaeng pa', null)).toBeNull()
+  })
+  it('is null when it is missing, still in the other script, or longer than a name may be', () => {
+    for (const raw of [undefined, null, '', 42, 'null', 'N/A', 'แกงป่า', 'kaeng ป่า', 'a'.repeat(RECIPE_LIMITS.name + 1)]) {
+      expect(cleanRomanized(raw, 'แกงป่า')).toBeNull()
+    }
+  })
+  it('loses links and markup', () => {
+    expect(cleanRomanized('<b>kaeng pa</b> https://spam.example', 'แกงป่า')).toBe('kaeng pa')
+  })
+  it('is part of the cleaned recipe, and goes when the original name goes', () => {
+    const thai = { name: 'Jungle Curry', original_name: 'แกงป่า', original_name_romanized: 'kaeng pa' }
+    expect(clean(thai).recipe.original_name_romanized).toBe('kaeng pa')
+    expect(clean({ ...thai, title_in_dish_language: false }).recipe.original_name_romanized).toBeNull()
   })
 })

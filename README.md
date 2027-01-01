@@ -10,7 +10,7 @@ Apicius is a web app for collecting your recipes, planning the week and building
 
 ## What it does
 
-- **Add recipes** from a HelloFresh PDF, a link to a recipe page, photos of a cookbook page, or a cooking video you saved (up to 2 minutes and 50 MB; amounts Gemini has to guess are marked `~`; the video is deleted once the recipe is made; you can pick a still from it as the cover photo). Gemini reads each one into a name, ingredients, steps and nutrition, in English; a title in another language is kept and shown in brackets under the English one, and search finds it too. It also turns away anything that isn't a recipe and holds back anything inappropriate for an admin to review before anyone else sees it. Food photos and link-import images get the same check.
+- **Add recipes** from a HelloFresh PDF, a link to a recipe page, photos of a cookbook page, or a cooking video you saved (up to 2 minutes and 50 MB; amounts Gemini has to guess are marked `~`; the video is deleted once the recipe is made; you can pick a still from it as the cover photo). Gemini reads each one into a name, ingredients, steps and nutrition, in English; a title in another language is kept and shown in brackets under the English one (with how it sounds when it is in another script), and search finds it too. It also turns away anything that isn't a recipe and holds back anything inappropriate for an admin to review before anyone else sees it. Food photos and link-import images get the same check.
 - **Find recipes** by ingredient, equipment, course (mains, desserts, soups…), or whose they are (all, mine, friends'). **Clear search** resets all of these in one tap.
 - **Cook** with scaling by servings or ingredient, °C/°F and metric/US units, protein swaps (meat, vegetarian or vegan, for everyone or any two half and half), ingredient names in the steps colored by type (tap one for its amount), and an optional switch that shows an estimated weight ("~120 g") beside each ingredient.
 - **Say you cooked it** with an "I cooked this" button: a star rating, a comment and up to 3 photos of the result, shown to anyone who can see the recipe. Cooked counts and average ratings come from these taps and from a check-in after a recipe stayed open while cooking.
@@ -51,7 +51,7 @@ api/                 # Vercel functions for link previews: /r/<token> and /m/<to
 
 supabase/
 ├── migrations/      # schema changes, deployed by CI. Never run them by hand
-├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-* (suggest-dishes: dish ideas from the ingredients), pantry-photo, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, backfill-ingredient-weights, backfill-recipe-diet, backfill-original-names, shared-recipe, shared-menu and invite-from-link (public, no login), …)
+├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-* (suggest-dishes: dish ideas from the ingredients), pantry-photo, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, backfill-ingredient-weights, backfill-recipe-diet, backfill-original-names, backfill-romanized-names, shared-recipe, shared-menu and invite-from-link (public, no login), …)
 │   └── _shared/     # code shared between functions, incl. the retailer adapter and the email, moderation and suspension logic
 └── seed.sql         # seed template (no real emails)
 

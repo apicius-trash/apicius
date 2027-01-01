@@ -24,7 +24,7 @@ export function searchWords(query) {
 export function matchesRecipeText(recipe, query) {
   const words = searchWords(query)
   if (words.length === 0) return true
-  const haystack = normalizeSearchText(`${recipe?.name ?? ''} ${recipe?.original_name ?? ''} ${recipe?.course ?? ''}`)
+  const haystack = normalizeSearchText(`${recipe?.name ?? ''} ${recipe?.original_name ?? ''} ${recipe?.original_name_romanized ?? ''} ${recipe?.course ?? ''}`)
   return words.every(word => haystack.includes(word))
 }
 
