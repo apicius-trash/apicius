@@ -254,7 +254,8 @@ export function cleanParsedRecipe(raw: unknown): CleanResult {
     ok: true,
     recipe: {
       name,
-      original_name: cleanOriginalName(raw.original_name, name),
+      // Not when the recipe was only written in that language: a Dutch card for an Indian dish.
+      original_name: raw.title_in_dish_language === false ? null : cleanOriginalName(raw.original_name, name),
       source_name: shortText(raw.source_name),
       cook_time_minutes: wholeNumber(raw.cook_time_minutes, 0, RECIPE_LIMITS.minutes),
       prep_time_minutes: wholeNumber(raw.prep_time_minutes, 0, RECIPE_LIMITS.minutes),

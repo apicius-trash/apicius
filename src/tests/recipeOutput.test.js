@@ -447,6 +447,12 @@ describe('cleanOriginalName', () => {
     expect(cleanOriginalName('(Seco de pollo)', name)).toBe('Seco de pollo')
     expect(cleanOriginalName('Ecuadorian chicken stew {ECUADORIAN CHICKEN STEW}', name)).toBeNull()
   })
+  it('is left out of a recipe whose title is not in the language of the dish (fix-original-name-language)', () => {
+    const dutch = { name: 'Chicken Tikka Masala', original_name: 'Kip tikka masala' }
+    expect(clean({ ...dutch, title_in_dish_language: false }).recipe.original_name).toBeNull()
+    expect(clean({ ...dutch, title_in_dish_language: true }).recipe.original_name).toBe('Kip tikka masala')
+    expect(clean({ ...dutch, title_in_dish_language: false }).recipe).not.toHaveProperty('title_in_dish_language')
+  })
   it('is part of the cleaned recipe, and a bad one never refuses the recipe', () => {
     expect(clean({ original_name: ' 소고기  비빔밥 ' }).recipe.original_name).toBe('소고기 비빔밥')
     expect(clean({ original_name: 'korean beef bibimbap' }).recipe.original_name).toBeNull()
