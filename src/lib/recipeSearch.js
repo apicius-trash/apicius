@@ -1,5 +1,5 @@
 // Searching the Recipes tab by recipe name and course (idea-recipe-search, 15 Dec 2026).
-// One typed phrase: every word must appear in the recipe's name or course, partial words ok,
+// One typed phrase: every word must appear in the recipe's name, original name or course, partial words ok,
 // accents, apostrophes and letter case ignored. Pure: no I/O; tested in src/tests/recipeSearch.test.js.
 
 /** Lowercase, no accents or apostrophes, single spaces: "Jalapeño 'N' Cheese" → "jalapeno n cheese". */
@@ -20,11 +20,11 @@ export function searchWords(query) {
   return text ? text.split(' ') : []
 }
 
-/** True when every word of the phrase is part of the recipe's name or course; a blank phrase matches all. */
+/** True when every word of the phrase is part of the recipe's name, original name or course; a blank phrase matches all. */
 export function matchesRecipeText(recipe, query) {
   const words = searchWords(query)
   if (words.length === 0) return true
-  const haystack = normalizeSearchText(`${recipe?.name ?? ''} ${recipe?.course ?? ''}`)
+  const haystack = normalizeSearchText(`${recipe?.name ?? ''} ${recipe?.original_name ?? ''} ${recipe?.course ?? ''}`)
   return words.every(word => haystack.includes(word))
 }
 
