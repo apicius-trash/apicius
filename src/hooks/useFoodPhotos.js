@@ -10,7 +10,7 @@ const BUCKET = 'food-photos'
 
 // Food photos (docs/adr/0012, F1d/F1e): my photos with signed thumbnail links, my default
 // visibility (Settings), place search through the place-search Edge Function, change and delete.
-// Adding is done by FoodPhotosCard (it needs the browser-only shrinking).
+// Adding is done by useAddFoodPhotos (it needs the browser-only shrinking).
 export function useFoodPhotos() {
   const { session } = useAuth()
   const me = session?.user?.id
@@ -68,6 +68,12 @@ export function useFoodPhotos() {
   }, [load])
 
   return { me, photos, loading, error, reload: load, remove, update }
+}
+
+/** How many food photos I have; 0 when it can't be read (the database keeps the limit anyway). */
+export async function countMyFoodPhotos(me) {
+  const { count } = await supabase.from('food_photos').select('id', { count: 'exact', head: true }).eq('owner_id', me)
+  return count ?? 0
 }
 
 /** A signed link to a photo file (1 hour), or null. */

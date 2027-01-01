@@ -2,8 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   cellKey, lookupCells, foodPhotoPaths, addPhotoArgs, foodPhotoErrorMessage, visibilityLabel, VISIBILITY_DEFAULTS,
-  updatePhotoArgs, visibilityChoices, choiceFor, parseVisibilityChoice,
-} from '@/lib/foodPhotoUpload'
+  updatePhotoArgs, visibilityChoices, choiceFor, parseVisibilityChoice, addedPhotosText } from '@/lib/foodPhotoUpload'
 
 const at = (lat, lon) => ({ exif: { gps: { lat, lon }, takenOn: null } })
 const none = { exif: { gps: null, takenOn: '2025-01-01' } }
@@ -131,5 +130,25 @@ describe('visibility choices', () => {
     expect(choiceFor({ visibility: 'friends', group_id: null })).toBe('friends')
     expect(parseVisibilityChoice('group:g1')).toEqual({ visibility: 'group', groupId: 'g1' })
     expect(parseVisibilityChoice('only_me')).toEqual({ visibility: 'only_me', groupId: null })
+  })
+})
+
+// The message after adding food photos; the map page also says which ones can't be on the map (idea-map-add-photos).
+describe('addedPhotosText', () => {
+  it('says how many were added', () => {
+    expect(addedPhotosText({ added: 1, withoutPlace: 0 })).toBe('Added 1 photo.')
+    expect(addedPhotosText({ added: 12, withoutPlace: 0 })).toBe('Added 12 photos.')
+  })
+  it('does not mention the map on the Social tab', () => {
+    expect(addedPhotosText({ added: 3, withoutPlace: 2 })).toBe('Added 3 photos.')
+  })
+  it('on the map page, says which ones have no place and where to add one', () => {
+    expect(addedPhotosText({ added: 3, withoutPlace: 1, onMap: true }))
+      .toBe('Added 3 photos. 1 has no place, so it is not on the map. You can add a place on the Social tab.')
+    expect(addedPhotosText({ added: 3, withoutPlace: 2, onMap: true }))
+      .toBe('Added 3 photos. 2 have no place, so they are not on the map. You can add a place on the Social tab.')
+    expect(addedPhotosText({ added: 1, withoutPlace: 1, onMap: true }))
+      .toBe('Added 1 photo. It has no place, so it is not on the map. You can add a place on the Social tab.')
+    expect(addedPhotosText({ added: 3, withoutPlace: 0, onMap: true })).toBe('Added 3 photos.')
   })
 })
