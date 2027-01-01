@@ -78,6 +78,16 @@ describe('matchesRecipeText', () => {
     expect(matchesRecipeText(brownies, null)).toBe(true)
   })
 
+  it('matches the original name too, in any script, with or without accents (idea-original-name)', () => {
+    const bibimbap = { id: 'e', name: 'Beef and Rice Bowl', original_name: '소고기 비빔밥', course: 'Mains' }
+    const mole = { id: 'f', name: 'Chicken in Chili Chocolate Sauce', original_name: 'Pollo en mole de jalapeño' }
+    expect(matchesRecipeText(bibimbap, '비빔밥')).toBe(true)
+    expect(matchesRecipeText(bibimbap, 'rice 소고기')).toBe(true)
+    expect(matchesRecipeText(mole, 'POLLO jalapeno')).toBe(true)
+    expect(matchesRecipeText(mole, 'carne')).toBe(false)
+    expect(matchesRecipeText({ ...mole, original_name: null }, 'pollo')).toBe(false)
+  })
+
   it('copes with a recipe that has no name', () => {
     expect(matchesRecipeText({ id: 'x' }, 'soup')).toBe(false)
     expect(matchesRecipeText({ id: 'x', name: null, course: 'Soups' }, 'soup')).toBe(true)

@@ -104,6 +104,7 @@ export default function RecipeTable({
                           </span>
                           <span className="flex flex-col gap-0.5">
                             <span className="text-[15px] font-semibold">{recipe.name ?? recipe.filename}</span>
+                            {recipe.original_name && <span className="text-[13px] text-muted-foreground">{recipe.original_name}</span>}
                             {by && <span className="text-[13px] text-muted-foreground">by {by}</span>}
                           </span>
                         </span>

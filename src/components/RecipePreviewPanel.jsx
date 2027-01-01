@@ -552,6 +552,7 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
           <div className="flex flex-col gap-2">
             {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{eyebrow}</p>}
             <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05] tracking-[-0.01em]">{name}</h1>
+            {recipe.original_name && <p className="text-xl text-muted-foreground">{recipe.original_name}</p>}
             {recipe.from_video && videoCreatorLabel(recipe.video_creator) && (
               <p className="text-[15px] text-muted-foreground">{videoCreatorLabel(recipe.video_creator)}</p>
             )}
