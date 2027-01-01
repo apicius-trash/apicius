@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { originalNameLabel } from '@/lib/originalName'
 import { FileText, RefreshCw, Loader2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import RecipeDeleteMenu from '@/components/RecipeDeleteMenu'
@@ -104,7 +105,7 @@ export default function RecipeTable({
                           </span>
                           <span className="flex flex-col gap-0.5">
                             <span className="text-[15px] font-semibold">{recipe.name ?? recipe.filename}</span>
-                            {recipe.original_name && <span className="text-[13px] text-muted-foreground">{recipe.original_name}</span>}
+                            {originalNameLabel(recipe) && <span className="text-[13px] text-muted-foreground">{originalNameLabel(recipe)}</span>}
                             {by && <span className="text-[13px] text-muted-foreground">by {by}</span>}
                           </span>
                         </span>

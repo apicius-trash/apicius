@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { originalNameLabel } from '@/lib/originalName'
 import { Link, useParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -133,7 +134,7 @@ export function RecipeView({ recipe, daysLeft, token, servings = null, sharedBy 
       )}
       <div>
         <h1 className="text-[28px] font-bold leading-tight">{recipe.name}</h1>
-        {recipe.original_name && <p className="mt-1 text-lg text-muted-foreground">{recipe.original_name}</p>}
+        {originalNameLabel(recipe) && <p className="mt-1 text-lg text-muted-foreground">{originalNameLabel(recipe)}</p>}
         {recipe.source_name && <p className="mt-1 text-sm text-muted-foreground">From {recipe.source_name}</p>}
         {videoCreatorLabel(recipe.video_creator) && <p className="mt-1 text-sm text-muted-foreground">{videoCreatorLabel(recipe.video_creator)}</p>}
         {facts.length > 0 && <p className="mt-2 text-sm">{facts.join(' · ')}</p>}

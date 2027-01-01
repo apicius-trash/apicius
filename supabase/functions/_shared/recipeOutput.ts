@@ -179,12 +179,18 @@ function titleKey(text: string): string {
   return text.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 }
 
+// A title that gives both names, one of them in brackets at the end: "Seco de pollo {Ecuadorian chicken stew}".
+const BRACKETED = /^(.*?)\s*[({\[]([^(){}\[\]]+)[)}\]]$/
+
 /**
  * The recipe's title in the source's own language (소고기 비빔밥), shown under the English name. Null when there is
- * none, when it says the same as the English name, or when it is longer than a name may be.
+ * none, when it says the same as the English name, or when it is longer than a name may be. Of a title that gives both
+ * names, only the part that is not the English name is kept, without the brackets.
  */
 export function cleanOriginalName(raw: unknown, name: string): string | null {
-  const text = shortText(typeof raw === 'string' ? raw.replace(/\*/g, '') : raw, RECIPE_LIMITS.name)
+  let text = shortText(typeof raw === 'string' ? raw.replace(/\*/g, '') : raw, RECIPE_LIMITS.name)
+  const both = text?.match(BRACKETED)
+  if (both) text = (!both[1] || titleKey(both[1]) === titleKey(name) ? both[2] : both[1]).trim()
   if (!text) return null
   const key = titleKey(text)
   if (!key || ['null', 'none', 'na'].includes(key) || key === titleKey(name)) return null
