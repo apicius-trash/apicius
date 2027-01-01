@@ -1,5 +1,5 @@
 // Upload review for photos without a place: group them by day, select several, and act on the
-// selection. Pure; the screen is FoodPhotosCard. Tested in src/tests/photoBatch.test.js.
+// selection. Pure; the screen is AddFoodPhotos. Tested in src/tests/photoBatch.test.js.
 //
 // An item is { id, exif: { takenOn: 'YYYY-MM-DD' | null }, place, fromPhoto, ... }.
 

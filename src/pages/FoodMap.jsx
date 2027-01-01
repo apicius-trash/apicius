@@ -15,6 +15,8 @@ import DishLines from '@/components/DishLines'
 import FindRecipesSection from '@/components/FindRecipesSection'
 import PhotoComments from '@/components/PhotoComments'
 import { photoRecipes } from '@/hooks/useFoodPhotos'
+import { useAddFoodPhotos } from '@/hooks/useAddFoodPhotos'
+import { AddPhotosButton, AddPhotosSteps } from '@/components/AddFoodPhotos'
 
 // The food map (docs/adr/0012, F2): food photos with a place that I may see, on a world map.
 // Map: MapLibre GL with Protomaps tiles (hosted API, key in VITE_PROTOMAPS_KEY, restricted
@@ -131,6 +133,7 @@ function PhotoSheet({ photo, onClose, mine = false, onChanged, me }) {
 
 export default function FoodMap() {
   const { me, photos, loading, error, reload } = useFoodMap()
+  const adder = useAddFoodPhotos({ me, onAdded: reload, onMap: true })
   const { groups } = useGroups()
   const { friends } = useSocial()
   const { theme } = useTheme()
@@ -237,7 +240,10 @@ export default function FoodMap() {
             </ul>
           </div>
         </details>
+        {adder.step === 'idle' && <AddPhotosButton adder={adder} />}
       </div>
+
+      <AddPhotosSteps adder={adder} />
 
       {!KEY ? (
         <p className="rounded-[14px] border border-dashed border-input p-6 text-center text-sm text-muted-foreground">The map isn&apos;t set up yet (no map key).</p>

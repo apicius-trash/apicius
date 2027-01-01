@@ -1,5 +1,5 @@
 // Food photos, phase F1d (docs/adr/0012): the pure steps of adding photos, between reading
-// them (foodPhotos.js) and the upload screen (FoodPhotosCard). No network here.
+// them (foodPhotos.js) and the upload screen (useAddFoodPhotos). No network here.
 
 import { coarsen } from './foodPhotos'
 
@@ -121,4 +121,13 @@ export function parseVisibilityChoice(value) {
   return value?.startsWith('group:')
     ? { visibility: 'group', groupId: value.slice(6) }
     : { visibility: value, groupId: null }
+}
+
+/** The message after adding photos; on the map page it also says which ones can't be on the map. */
+export function addedPhotosText({ added, withoutPlace, onMap = false }) {
+  const text = `Added ${added} ${added === 1 ? 'photo' : 'photos'}.`
+  if (!onMap || !withoutPlace) return text
+  const who = added === 1 ? 'It has' : withoutPlace === 1 ? '1 has' : `${withoutPlace} have`
+  const it = withoutPlace === 1 ? 'it is' : 'they are'
+  return `${text} ${who} no place, so ${it} not on the map. You can add a place on the Social tab.`
 }
