@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import { originalNameLabel } from '@/lib/originalName'
 import { Link } from 'react-router-dom'
 import { FileText, Trash2, RotateCcw, Loader2, RefreshCw, ShieldAlert, ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -932,7 +933,7 @@ export default function RecipeCatalogue({ filters, refreshKey, onSelect, onDelet
               </div>
               <button type="button" onClick={() => onSelect(recipe)} className="flex flex-col gap-1 text-left">
                 <h3 className="text-[17px] font-semibold leading-snug line-clamp-2">{name}</h3>
-                {recipe.original_name && <p className="text-[15px] leading-snug text-muted-foreground line-clamp-1">{recipe.original_name}</p>}
+                {originalNameLabel(recipe) && <p className="text-[15px] leading-snug text-muted-foreground line-clamp-1">{originalNameLabel(recipe)}</p>}
                 {by && <p className="text-sm text-muted-foreground">by {by}</p>}
                 {recipe.is_copy && <span className="self-start rounded-full bg-secondary/15 px-2 py-0.5 text-[12px] font-semibold text-secondary">Edited copy</span>}
                 {cooked && <p className="text-sm text-muted-foreground">{cooked}</p>}

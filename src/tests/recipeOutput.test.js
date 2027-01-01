@@ -439,6 +439,14 @@ describe('cleanOriginalName', () => {
     expect(cleanOriginalName('é'.repeat(RECIPE_LIMITS.name), 'Stew')).toHaveLength(RECIPE_LIMITS.name)
     expect(cleanOriginalName('é'.repeat(RECIPE_LIMITS.name + 1), 'Stew')).toBeNull()
   })
+  it('keeps only the foreign part of a title that gives both names, whatever the brackets', () => {
+    const name = 'Ecuadorian Chicken Stew'
+    expect(cleanOriginalName('Seco de pollo {Ecuadorian chicken stew}', name)).toBe('Seco de pollo')
+    expect(cleanOriginalName('Seco de pollo [Ecuadorian chicken or hen stew]', name)).toBe('Seco de pollo')
+    expect(cleanOriginalName('Ecuadorian chicken stew (Seco de pollo)', name)).toBe('Seco de pollo')
+    expect(cleanOriginalName('(Seco de pollo)', name)).toBe('Seco de pollo')
+    expect(cleanOriginalName('Ecuadorian chicken stew {ECUADORIAN CHICKEN STEW}', name)).toBeNull()
+  })
   it('is part of the cleaned recipe, and a bad one never refuses the recipe', () => {
     expect(clean({ original_name: ' 소고기  비빔밥 ' }).recipe.original_name).toBe('소고기 비빔밥')
     expect(clean({ original_name: 'korean beef bibimbap' }).recipe.original_name).toBeNull()
