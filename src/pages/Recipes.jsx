@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { X } from 'lucide-react'
 import RecipeCatalogue from '@/components/RecipeCatalogue'
 import RecipePreviewPanel from '@/components/RecipePreviewPanel'
 import { useIngredientSuggestions, useIngredientFilter } from '@/hooks/useIngredientSearch'
@@ -16,6 +17,8 @@ import { MAX_PICK, mergeChips, pantrySummary } from '@/lib/pantryPhoto'
 import { mergeDetails, pruneChoices, planSummary } from '@/lib/pantryPlan'
 import PantryPlanSheet from '@/components/PantryPlanSheet'
 import DishIdeas from '@/components/DishIdeas'
+import { useCatalogueFilters } from '@/hooks/useCatalogueFilters'
+import { hasActiveSearch } from '@/lib/clearSearch'
 
 const segment = (active) =>
   `h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
@@ -115,6 +118,21 @@ export default function Recipes() {
   const [dishPrefs, setDishPrefs] = useState({ cuisine: null, maxMinutes: null, diet: null })
   const dishIdeasShown = tab !== 'week' && ingredientMode === 'have' && selectedIngredients.length > 0
   const dishChoices = dishIdeasShown && (dishPrefs.maxMinutes != null || dishPrefs.diet) ? { maxMinutes: dishPrefs.maxMinutes, diet: dishPrefs.diet } : null
+  const catalogueFilters = useCatalogueFilters()
+  const canClear = hasActiveSearch({
+    query: ingredientQuery, ingredients: selectedIngredients, owner: catalogueFilters.ownerFilter,
+    equipment: catalogueFilters.equipmentFilter, courses: catalogueFilters.courseFilter,
+  })
+  // Clear search: back to every recipe. The gallery/list view and the recipes picked for shopping stay.
+  function clearSearch() {
+    setIngredientQuery('')
+    setSelectedIngredients([])
+    setIngredientMode('all')
+    setPantryDetails([])
+    setPlan(null)
+    setDishPrefs({ cuisine: null, maxMinutes: null, diet: null })
+    catalogueFilters.reset()
+  }
   const week = useWeekRecipes(refreshKey)
   const askedTab = location.state?.tab
   useEffect(() => {
@@ -181,6 +199,16 @@ export default function Recipes() {
                 pantryBusy={pantryBusy}
                 recipeCount={recipeCount}
               />
+              {canClear && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  className="mt-2.5 inline-flex h-9 items-center gap-2 rounded-full border border-input px-3.5 text-sm font-semibold hover:bg-accent"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  Clear search
+                </button>
+              )}
             </div>
             {tab !== 'week' && ingredientMode === 'have' && (planSummary(choices) || sheetItems.length > 0) && (
               <div className="flex max-w-[760px] flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -223,6 +251,7 @@ export default function Recipes() {
           {/* Stays mounted on the week tab (hidden), so its filters and scroll survive. */}
           <div className={tab === 'week' ? 'hidden' : 'contents'}>
           <RecipeCatalogue
+            filters={catalogueFilters}
             refreshKey={refreshKey}
             onSelect={openFromCatalogue}
             onDelete={handleDelete}
