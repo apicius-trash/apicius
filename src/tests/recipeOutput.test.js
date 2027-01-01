@@ -3,7 +3,7 @@
 // the reply comes from reading an uploaded PDF or page, so it is treated like user input.
 import { describe, it, expect } from 'vitest'
 import {
-  RECIPE_LIMITS, cleanParsedRecipe, cleanText, isPlainText, tidyTyped, escapeLike, sameSiteImage,
+  RECIPE_LIMITS, cleanParsedRecipe, cleanOriginalName, cleanText, isPlainText, tidyTyped, escapeLike, sameSiteImage,
 } from '../../supabase/functions/_shared/recipeOutput.ts'
 
 const ingredient = (over = {}) => ({
@@ -31,7 +31,7 @@ describe('cleanParsedRecipe', () => {
   it('keeps a normal recipe as it is', () => {
     const result = clean()
     expect(result.ok).toBe(true)
-    expect(result.recipe).toEqual({ ...reply(), course: null, diet: 'meat' })
+    expect(result.recipe).toEqual({ ...reply(), original_name: null, course: null, diet: 'meat' })
   })
 
   it('refuses a reply that is not an object', () => {
@@ -411,5 +411,37 @@ describe('cleanParsedRecipe diet (docs/adr/0027)', () => {
 
   it('no protein means no diet', () => {
     expect(clean({ protein_source: null, diet: 'vegan' }).recipe.diet).toBeNull()
+  })
+})
+
+// The title as the source wrote it, shown under the English name when it is in another language (idea-original-name).
+describe('cleanOriginalName', () => {
+  it('keeps a title in another language, in its own script and accents', () => {
+    expect(cleanOriginalName('소고기 비빔밥', 'Korean Beef Bibimbap')).toBe('소고기 비빔밥')
+    expect(cleanOriginalName('Pollo con salsa de cacahuate', 'Chicken in Peanut Sauce')).toBe('Pollo con salsa de cacahuate')
+    expect(cleanOriginalName('Gehaktballen met jus', 'Meatballs with Gravy')).toBe('Gehaktballen met jus')
+  })
+  it('is null when it says the same as the English name, whatever the capitals, accents or punctuation', () => {
+    expect(cleanOriginalName('CHICKEN TIKKA MASALA', 'Chicken Tikka Masala')).toBeNull()
+    expect(cleanOriginalName('Crème brûlée', 'Creme Brulee')).toBeNull()
+    expect(cleanOriginalName('Stir-fry!', 'Stir Fry')).toBeNull()
+  })
+  it('does not mistake two titles in another script for the same one', () => {
+    expect(cleanOriginalName('비빔밥', '김치찌개')).toBe('비빔밥')
+  })
+  it('is null when there is none', () => {
+    for (const raw of [undefined, null, '', '   ', 42, {}, 'null', 'None', 'N/A', '---']) {
+      expect(cleanOriginalName(raw, 'Beef Stew')).toBeNull()
+    }
+  })
+  it('loses links, markup and asterisks, and is null when longer than a name may be', () => {
+    expect(cleanOriginalName('**<b>비빔밥</b>** https://spam.example', 'Bibimbap')).toBe('비빔밥')
+    expect(cleanOriginalName('é'.repeat(RECIPE_LIMITS.name), 'Stew')).toHaveLength(RECIPE_LIMITS.name)
+    expect(cleanOriginalName('é'.repeat(RECIPE_LIMITS.name + 1), 'Stew')).toBeNull()
+  })
+  it('is part of the cleaned recipe, and a bad one never refuses the recipe', () => {
+    expect(clean({ original_name: ' 소고기  비빔밥 ' }).recipe.original_name).toBe('소고기 비빔밥')
+    expect(clean({ original_name: 'korean beef bibimbap' }).recipe.original_name).toBeNull()
+    expect(clean({ original_name: 'x'.repeat(500) })).toMatchObject({ ok: true, recipe: { original_name: null } })
   })
 })
