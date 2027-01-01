@@ -51,7 +51,7 @@ api/                 # Vercel functions for link previews: /r/<token> and /m/<to
 
 supabase/
 ├── migrations/      # schema changes, deployed by CI. Never run them by hand
-├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-* (suggest-dishes: dish ideas from the ingredients), pantry-photo, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, backfill-ingredient-weights, backfill-recipe-diet, shared-recipe, shared-menu and invite-from-link (public, no login), …)
+├── functions/       # Edge Functions (parse-recipe, retailer-*, suggest-* (suggest-dishes: dish ideas from the ingredients), pantry-photo, notify-report, send-invite-email, suspend-user, check-cook-photo, backfill-courses, backfill-ingredient-order, backfill-ingredient-weights, backfill-recipe-diet, backfill-original-names, shared-recipe, shared-menu and invite-from-link (public, no login), …)
 │   └── _shared/     # code shared between functions, incl. the retailer adapter and the email, moderation and suspension logic
 └── seed.sql         # seed template (no real emails)
 

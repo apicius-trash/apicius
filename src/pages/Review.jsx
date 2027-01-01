@@ -14,6 +14,7 @@ import { backfillCourses } from '@/hooks/backfillCourses'
 import { backfillIngredientOrder } from '@/hooks/backfillIngredientOrder'
 import { backfillIngredientWeights } from '@/hooks/backfillIngredientWeights'
 import { backfillRecipeDiet } from '@/hooks/backfillRecipeDiet'
+import { backfillOriginalNames } from '@/hooks/backfillOriginalNames'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
 // Admins only (docs/adr/0017-moderating-uploads.md): the uploads Gemini flagged, and those an
@@ -817,6 +818,51 @@ function RecipeDietBackfill() {
   )
 }
 
+// Finds the original foreign-language name of older recipes, a few at a time, each recipe once. Admins only; the
+// function checks it too.
+function OriginalNameBackfill() {
+  const [missing, setMissing] = useState(null)
+  const [running, setRunning] = useState(false)
+
+  const count = useCallback(async () => {
+    const { count: n, error } = await supabase.from('recipes').select('id', { count: 'exact', head: true })
+      .eq('status', 'ready').eq('is_copy', false).eq('from_video', false).is('original_name_checked_at', null)
+    setMissing(error ? 'error' : (n ?? 0))
+  }, [])
+  useEffect(() => { count() }, [count])
+
+  async function run() {
+    setRunning(true)
+    const toastId = toast.loading('Looking for original names…')
+    const result = await backfillOriginalNames(({ remaining }) => toast.loading(`Looking for original names… ${remaining} left`, { id: toastId }))
+    setRunning(false)
+    if (result.error) toast.error(result.error, { id: toastId })
+    else {
+      const done = `${result.found} original name${result.found === 1 ? '' : 's'} added, ${result.renamed} recipe${result.renamed === 1 ? '' : 's'} renamed to English.`
+      toast.success(result.remaining > 0 ? `${done} ${result.remaining} could not be read for now.` : done, { id: toastId, duration: 15000 })
+    }
+    count()
+  }
+
+  if (missing === null) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (missing === 'error') return <p className="text-sm text-muted-foreground">Couldn&apos;t load the count. Try reloading the page.</p>
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-muted-foreground flex-1 min-w-[12rem]">
+          {missing === 0 ? 'Every recipe has been checked.' : `${missing} recipe${missing === 1 ? ' has' : 's have'} not been checked. Keep this page open while it runs.`}
+        </p>
+        {missing > 0 && (
+          <Button variant="outline" size="sm" className="rounded-full" disabled={running} onClick={run}>
+            {running ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+            Find with Gemini
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function Review() {
   const { isAdmin } = useAuth()
   const [suspendedKey, setSuspendedKey] = useState(0)
@@ -910,6 +956,15 @@ export default function Review() {
         </p>
       </div>
       <RecipeDietBackfill />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Original names</h2>
+        <p className="text-sm text-muted-foreground">
+          A recipe from a source in another language shows its original name under the English one. Recipes added earlier can be checked here.
+          Gemini reads each recipe&apos;s PDF, page or photos once. A foreign recipe name becomes the English one, unless someone edited the recipe.
+          Recipes from videos can&apos;t be checked.
+        </p>
+      </div>
+      <OriginalNameBackfill />
     </div>
   )
 }

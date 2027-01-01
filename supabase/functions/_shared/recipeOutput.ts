@@ -175,7 +175,7 @@ function oneOf(raw: unknown, allowed: string[]): string | null {
 }
 
 // Capitals, accents, spaces and punctuation do not make two titles different; letters of any script do.
-function titleKey(text: string): string {
+export function titleKey(text: string): string {
   return text.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 }
 
