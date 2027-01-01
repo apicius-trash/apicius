@@ -10,7 +10,7 @@ import RecipeTable from '@/components/RecipeTable'
 import { useFriendIds } from '@/hooks/useSocial'
 import RecipeDeleteMenu from '@/components/RecipeDeleteMenu'
 import WeekListButton from '@/components/WeekListButton'
-import { RECIPE_FILTERS, normalizeRecipeFilter, filterRecipes, groupFilterKey, groupIdOf } from '@/lib/recipeFilter'
+import { RECIPE_FILTERS, filterRecipes, groupFilterKey, groupIdOf } from '@/lib/recipeFilter'
 import { useGroups } from '@/hooks/useGroups'
 import { equipmentInUse, filterByEquipment } from '@/lib/equipment'
 import { coursesInUse, filterByCourse } from '@/lib/courses'
@@ -25,15 +25,6 @@ import { proteinColor } from '@/lib/proteinColor'
 import { fitsDishChoices } from '@/lib/dishFilter'
 
 const VIEW_MODE_STORAGE_KEY = 'recipeCatalogueViewMode'
-const OWNER_FILTER_STORAGE_KEY = 'recipeCatalogueOwnerFilter'
-
-function loadOwnerFilter() {
-  try {
-    return normalizeRecipeFilter(localStorage.getItem(OWNER_FILTER_STORAGE_KEY))
-  } catch {
-    return 'all'
-  }
-}
 
 function loadViewMode() {
   try {
@@ -204,7 +195,7 @@ function ReviewCard({ recipe, canDecide, held }) {
   )
 }
 
-export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientRanks = null, ingredientTerms = [], searchText = '', dishChoices = null, onCount }) {
+export default function RecipeCatalogue({ filters, refreshKey, onSelect, onDelete, selectedIds = [], swappedIds = [], onToggle, ingredientMatches = null, ingredientRanks = null, ingredientTerms = [], searchText = '', dishChoices = null, onCount }) {
   const { session, adminMode } = useAuth()
   const [recipes, setRecipes] = useState([])
   const [profiles, setProfiles] = useState({})
@@ -219,20 +210,10 @@ export default function RecipeCatalogue({ refreshKey, onSelect, onDelete, select
   const [backfilling, setBackfilling] = useState(false)
   const [redoingCover, setRedoingCover] = useState(null)
   const [viewMode, setViewModeRaw] = useState(loadViewMode)
-  const [ownerFilter, setOwnerFilterRaw] = useState(loadOwnerFilter)
+  // Whose recipes, equipment and course chips: held by the page (useCatalogueFilters), so Clear search can reset them.
+  const { ownerFilter, setOwnerFilter, equipmentFilter, setEquipmentFilter, courseFilter, setCourseFilter } = filters
   const friendIds = useFriendIds()
   const { groups, loading: groupsLoading } = useGroups()
-  const [equipmentFilter, setEquipmentFilter] = useState([]) // equipment chips chosen (AND)
-  const [courseFilter, setCourseFilter] = useState([]) // course chips chosen (any of them)
-
-  function setOwnerFilter(filter) {
-    setOwnerFilterRaw(filter)
-    try {
-      localStorage.setItem(OWNER_FILTER_STORAGE_KEY, filter)
-    } catch {
-      // Same as the view mode: remembered per device when storage allows.
-    }
-  }
 
   function setViewMode(mode) {
     setViewModeRaw(mode)
