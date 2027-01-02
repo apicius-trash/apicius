@@ -5,7 +5,7 @@
 // one request at a time. Nothing about a person is sent, and logs hold counts only.
 
 import {
-  articleUrl, dishPrompt, historyPrompt, originPassage, parseDishes, parseHistory, readArticle,
+  articleUrl, dishPrompt, historyDish, historyPrompt, originPassage, parseDishes, parseHistory, readArticle,
   type Article, type Dish, type DishHistory, type DishItem,
 } from './dishHistory.ts'
 
@@ -85,24 +85,31 @@ async function fetchArticle(title: string, deadline: number): Promise<Article | 
   }
 }
 
-/** The history another recipe already has for this article. */
-async function storedHistory(db: Db, title: string): Promise<DishHistory | null> {
-  const { data } = await db.from('recipes').select('dish_history').eq('dish_history->>title', title).limit(1)
+/** The history another recipe already has for this article and region. */
+async function storedHistory(db: Db, title: string, region: string): Promise<DishHistory | null> {
+  const { data } = await db.from('recipes').select('dish_history')
+    .eq('dish_history->>title', title).eq('dish_history->>region', region).limit(1)
   return data?.[0]?.dish_history ?? null
 }
 
 /** The history of one dish, null when there is none to tell, undefined when the lookup failed and should run again. */
-async function findHistory(db: Db, { dish, article: asked }: Dish, opts: Options): Promise<DishHistory | null | undefined> {
-  const known = await storedHistory(db, asked)
+async function findHistory(db: Db, wanted: Dish, opts: Options): Promise<DishHistory | null | undefined> {
+  const region = wanted.region ?? ''
+  const known = await storedHistory(db, wanted.article, region)
   if (known) return known
-  const article = await fetchArticle(asked, opts.deadline)
+  let article = await fetchArticle(wanted.article, opts.deadline)
+  // Gemini may name a page that does not exist ("Bulgarian lentil soup"); the dish's own name often does.
+  if (article === null && wanted.dish.toLowerCase() !== wanted.article.toLowerCase()) article = await fetchArticle(wanted.dish, opts.deadline)
   if (!article) return article
   // Wikipedia may send "Tacos" on to "Taco".
-  const same = article.title === asked ? null : await storedHistory(db, article.title)
+  const same = article.title === wanted.article ? null : await storedHistory(db, article.title, region)
   if (same) return same
   const passage = originPassage(article.text)
-  const { value, answered } = await askGemini(historyPrompt(dish, passage), (reply) => parseHistory(reply, passage), opts)
-  if (value) return { dish, text: value, title: article.title, url: article.url }
+  const { value, answered } = await askGemini(historyPrompt(wanted, passage), (reply) => {
+    const text = parseHistory(reply, passage)
+    return text ? { text, dish: historyDish(wanted, reply) } : text
+  }, opts)
+  if (value) return { ...value, title: article.title, url: article.url, region }
   // Nothing to tell, or both models wrote something the checks refuse: leave it empty.
   return value === null || answered ? null : undefined
 }
@@ -121,9 +128,9 @@ export async function addDishHistories(db: Db, items: DishItem[], opts: Options)
     if (dish && Date.now() >= opts.deadline) break
     const history = dish ? await findHistory(db, dish, opts) : null
     if (history === undefined) continue
-    // Only if the recipe still has the name that was sent.
+    // Only if the recipe still has the name that was sent. Finding nothing leaves an earlier history in place.
     const { data: saved, error } = await db.from('recipes')
-      .update({ dish_history: history, dish_history_checked_at: new Date().toISOString() })
+      .update({ ...(history ? { dish_history: history } : {}), dish_history_checked_at: new Date().toISOString() })
       .eq('id', item.id).eq('name', item.name).select('id')
     if (error) { console.error('dish history: update failed', error.message); continue }
     if (!saved?.length) continue

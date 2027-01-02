@@ -920,16 +920,17 @@ function DishHistoryBackfill() {
       supabase.from('recipes').select('name, dish_history').eq('status', 'ready').not('dish_history', 'is', null).order('name').limit(1000),
     ])
     if (missing.error || found.error) { setState('error'); return }
-    // Recipes with the same dish share one history.
-    const byTitle = new Map()
+    // Recipes with the same dish share one history; a country's version can have its own.
+    const byText = new Map()
     for (const { name, dish_history: history } of found.data) {
-      const entry = byTitle.get(history.title) ?? { ...history, recipes: [] }
+      const key = `${history.title}|${history.text}`
+      const entry = byText.get(key) ?? { ...history, key, recipes: [] }
       entry.recipes.push(name)
-      byTitle.set(history.title, entry)
+      byText.set(key, entry)
     }
     setState({
       missing: missing.count ?? 0,
-      histories: [...byTitle.values()].sort((a, b) => a.title.localeCompare(b.title)),
+      histories: [...byText.values()].sort((a, b) => a.title.localeCompare(b.title)),
       recipes: found.data.length,
     })
   }, [])
@@ -946,10 +947,11 @@ function DishHistoryBackfill() {
     load()
   }
 
-  async function remove(title, count) {
-    if (!window.confirm(`Remove the history of ${title} from ${count} recipe${count === 1 ? '' : 's'}?`)) return
+  async function remove(history) {
+    const count = history.recipes.length
+    if (!window.confirm(`Remove the history of ${history.dish} from ${count} recipe${count === 1 ? '' : 's'}?`)) return
     setBusy(true)
-    const error = await removeDishHistory(title)
+    const error = await removeDishHistory(history)
     setBusy(false)
     if (error) toast.error(error)
     else toast.success('History removed.')
@@ -980,7 +982,7 @@ function DishHistoryBackfill() {
             </summary>
             <ul className="mt-3 flex flex-col gap-4">
               {histories.map(h => (
-                <li key={h.title} className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
+                <li key={h.key} className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
                   <p className="font-semibold">About {h.dish}</p>
                   <p>{h.text}</p>
                   <p className="text-muted-foreground">On: {h.recipes.join(', ')}</p>
@@ -988,7 +990,7 @@ function DishHistoryBackfill() {
                     <a href={h.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-text underline">
                       Wikipedia: {h.title} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                    <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => remove(h.title, h.recipes.length)}>
+                    <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => remove(h)}>
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove
                     </Button>
                   </div>
