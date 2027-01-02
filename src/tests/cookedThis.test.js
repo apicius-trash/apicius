@@ -83,10 +83,14 @@ describe('checkCookInput', () => {
   it('treats a blank comment as none', () => {
     expect(checkCookInput({ rating: 5, comment: '   ' })).toEqual({ ok: true, rating: 5, comment: null })
   })
-  it('refuses a rating outside 1 to 5', () => {
+  it('accepts a rating in tenths of a star', () => {
+    expect(checkCookInput({ rating: 4.3 })).toEqual({ ok: true, rating: 4.3, comment: null })
+  })
+  it('refuses a rating outside 1 to 5, or finer than a tenth', () => {
     expect(checkCookInput({ rating: 0 }).ok).toBe(false)
     expect(checkCookInput({ rating: 6 }).ok).toBe(false)
-    expect(checkCookInput({ rating: 2.5 }).ok).toBe(false)
+    expect(checkCookInput({ rating: 5.1 }).ok).toBe(false)
+    expect(checkCookInput({ rating: 2.55 }).ok).toBe(false)
   })
   it('refuses a comment over 500 characters', () => {
     const r = checkCookInput({ comment: 'x'.repeat(501) })
@@ -100,6 +104,7 @@ describe('cookSavedMessage', () => {
     expect(cookSavedMessage({})).toBe('Logged: you cooked this.')
     expect(cookSavedMessage({ rating: 4 })).toBe('Logged: you cooked this and rated it 4 stars.')
     expect(cookSavedMessage({ rating: 1 })).toBe('Logged: you cooked this and rated it 1 star.')
+    expect(cookSavedMessage({ rating: 4.3 })).toBe('Logged: you cooked this and rated it 4.3 stars.')
   })
   it('mentions photos waiting for their check', () => {
     expect(cookSavedMessage({ photos: 2 })).toBe('Logged: you cooked this. Your 2 photos show to others once they are checked.')

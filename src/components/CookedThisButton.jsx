@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, ChefHat, Loader2, Star, X } from 'lucide-react'
+import { Camera, ChefHat, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import StarRating from '@/components/StarRating'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useAuth } from '@/context/AuthContext'
 import { useCookedThis } from '@/hooks/useCookedThis'
@@ -101,15 +102,7 @@ export default function CookedThisButton({ recipe, onLogged }) {
             </SheetDescription>
           </SheetHeader>
           <div className="space-y-4 px-4 pb-6">
-            <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating (optional)">
-              {[1, 2, 3, 4, 5].map(n => (
-                <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n === 1 ? '' : 's'}`}
-                  onClick={() => setRating(r => (r === n ? 0 : n))} className="p-0.5">
-                  <Star className={`h-8 w-8 ${n <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />
-                </button>
-              ))}
-              <span className="ml-2 text-xs text-muted-foreground">optional</span>
-            </div>
+            <StarRating value={rating} onChange={setRating} disabled={busy} />
             <textarea rows={4} value={text} onChange={(e) => { setText(e.target.value); setMessage('') }} maxLength={COMMENT_MAX + 50}
               placeholder="Add a comment for everyone (optional)…" aria-label="Comment (optional)"
               className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
