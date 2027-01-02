@@ -12,6 +12,7 @@ import { INGREDIENT_RULES } from '../_shared/ingredientOrder.ts'
 import { WEIGHT_RULES } from '../_shared/ingredientWeights.ts'
 import { COURSE_PROMPT } from '../_shared/courses.ts'
 import { DIET_PROMPT } from '../_shared/diets.ts'
+import { addDishHistories } from '../_shared/dishHistoryLookup.ts'
 import {
   IMAGE_CHECK_PROMPT, batchImages, blockedVerdict, combineVerdicts, imageAction, moderationVerdict, photoVerdict, safetySettings, PERSONAL_DATA_PROMPT,
   type PhotoVerdict,
@@ -431,6 +432,10 @@ const PAGE_TYPES = ['text/html', 'application/xhtml+xml']
 const IMAGE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 // Link recipes' step photos and "Photos from the page": at most this long in all, 2 MB each.
 const LINK_PHOTOS_BUDGET_MS = 25_000
+// The dish's history (ADR 0039) is looked up after the recipe is ready, only if this much time is left before the
+// function has to stop. Otherwise the admin backfill does it.
+const DISH_HISTORY_MIN_MS = 15_000
+const FUNCTION_STOP_MS = 140_000
 const LINK_PHOTO_MAX_BYTES = 2 * 1024 * 1024
 const MAX_STEP_PHOTOS = 20
 
@@ -1037,6 +1042,18 @@ Deno.serve(async (req) => {
 
     await dropVideo()
     console.log(`[${executionId}] done — recipe is ready`)
+
+    // Best effort: people can already open the recipe, and a failure changes nothing on it.
+    const stopAt = startedAt + FUNCTION_STOP_MS
+    if (!imagesFlagged && stopAt - Date.now() > DISH_HISTORY_MIN_MS) {
+      try {
+        const item = { id: recipeId, name: parsed.name, original_name: parsed.original_name ?? null, cuisine: parsed.cuisine ?? null }
+        const { found } = await addDishHistories(supabase, [item], { apiKey: GEMINI_API_KEY, deadline: stopAt })
+        log(`dish history: ${found ? 'added' : 'none'}`)
+      } catch (err) {
+        log(`dish history failed (${(err as Error)?.name})`)
+      }
+    }
     return new Response('OK', { status: 200 })
   } catch (err) {
     console.log(`[${executionId}] unexpected error: ${(err as Error).message}`)

@@ -60,6 +60,7 @@ jobs:
           supabase functions deploy backfill-recipe-diet --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy backfill-original-names --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy backfill-romanized-names --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
+          supabase functions deploy backfill-dish-history --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy shared-recipe --no-verify-jwt --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy invite-from-link --no-verify-jwt --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase functions deploy shared-menu --no-verify-jwt --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
