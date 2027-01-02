@@ -176,12 +176,13 @@ export default function Recipes() {
         <div className="mx-auto flex max-w-[1200px] flex-col gap-10 lg:gap-12 px-4 py-8 lg:px-6 lg:py-12">
           <section className="flex flex-col gap-5">
             <Greeting />
-            <div role="tablist" aria-label="Recipes" className="flex flex-wrap gap-1 self-start rounded-full border border-border bg-card p-1">
+            <div role="tablist" aria-label="Recipes" className="flex flex-wrap gap-1 self-start rounded-[25px] border border-border bg-card p-1">
               <button type="button" role="tab" aria-selected={tab === 'all'} className={segment(tab === 'all')} onClick={() => setTab('all')}>All recipes</button>
               <button type="button" role="tab" aria-selected={tab === 'week'} className={segment(tab === 'week')} onClick={() => { setTab('week'); week.reload() }}>
                 This week&apos;s recipes{week.rows.length ? ` · ${week.rows.length}` : ''}
               </button>
               <Link to="/menus" className={segment(false)} style={{ display: 'inline-flex', alignItems: 'center' }}>Menus</Link>
+              <Link to="/techniques" className={segment(false)} style={{ display: 'inline-flex', alignItems: 'center' }}>Techniques</Link>
             </div>
             <div className={`max-w-[760px] ${tab === 'week' ? 'hidden' : ''}`}>
               <IngredientSearchBar
