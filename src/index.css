@@ -160,6 +160,17 @@
   text-underline-offset: 3px;
   text-decoration-thickness: 2px;
 }
+/* Technique words in a step (docs/adr/0040): a thin plain line, so they differ from the colored, dotted ingredients. */
+.step-technique {
+  cursor: pointer;
+  border-radius: 2px;
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.step-technique:hover { text-decoration-thickness: 2px; }
+.step-technique:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .step-ingredient[data-kind='produce'] { --ing-color: var(--ing-produce); }
 .step-ingredient[data-kind='meat'] { --ing-color: var(--ing-meat); }
 .step-ingredient[data-kind='dairy'] { --ing-color: var(--ing-dairy); }

@@ -18,7 +18,7 @@ Recipes say "dice", "simmer" or "deglaze" as if everyone knows what that means. 
 5. **Tapping a word opens a small panel** with the picture, the meaning and how to do it, and a link to the full page. The reader keeps their place in the recipe. A switch above the steps turns the links off, remembered on the device.
 6. **A Techniques page,** reached with a button next to Menus on the Recipes page, groups all of them and puts look-alikes side by side.
 7. **Simple drawings in the app's own style,** some animated where movement explains something, drawn as SVG in the code to the sizes and temperatures in the sources.
-8. **Three pull requests:** (a) this ADR, the texts, the word finder and its tests; (b) the Techniques page with the drawings; (c) the links and the panel in the steps, also on share and menu links.
+8. **Three pull requests:** (a) this ADR, the texts, the word finder and its tests; (b) the Techniques page with the drawings; (c) the links and the panel in the steps, also on share and menu links. Not on the Cook this menu page: tapping a step there ticks it off, so a link in it would be hit by mistake.
 
 ## Consequences
 

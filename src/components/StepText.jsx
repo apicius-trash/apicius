@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { markIngredients, ingredientColorKey } from '@/lib/stepIngredients'
+import { ingredientColorKey } from '@/lib/stepIngredients'
+import { stepPieces } from '@/lib/stepPieces'
 
 /**
- * One step with its ingredient names colored by type and underlined (docs/adr/0025).
- * Tapping a name opens a small note with the amount: amountFor(ingredient) gives its text.
+ * One step with its ingredient names colored by type and underlined (docs/adr/0025), and its technique words linked
+ * (docs/adr/0040). Tapping a name opens a small note with the amount: amountFor(ingredient) gives its text. Tapping a
+ * technique calls onTechnique(id); without it, no words are linked.
  * `ingredients` are the ones as shown (scaled, in the viewer's units).
  */
-export default function StepText({ text, ingredients, amountFor, enabled = true }) {
+export default function StepText({ text, ingredients, amountFor, enabled = true, onTechnique = null }) {
   const [openAt, setOpenAt] = useState(null)
 
   useEffect(() => {
@@ -21,10 +23,17 @@ export default function StepText({ text, ingredients, amountFor, enabled = true 
     }
   }, [openAt])
 
-  if (!enabled) return text
-  const pieces = markIngredients(text, ingredients)
+  if (!enabled && !onTechnique) return text
+  const pieces = stepPieces(text, ingredients, { colors: enabled, techniques: Boolean(onTechnique) })
 
   return pieces.map((piece, i) => {
+    if (piece.technique) {
+      return (
+        <button key={i} type="button" onClick={() => onTechnique(piece.technique)} aria-haspopup="dialog" className="step-technique">
+          {piece.text}
+        </button>
+      )
+    }
     const kind = piece.ingredient ? ingredientColorKey(piece.ingredient.name) : null
     if (!kind) return piece.text
     return (
@@ -54,8 +63,8 @@ export default function StepText({ text, ingredients, amountFor, enabled = true 
   })
 }
 
-/** The switch above the steps. */
-export function StepColorSwitch({ on, onChange }) {
+/** A switch above the steps. */
+function StepSwitch({ on, onChange, children }) {
   return (
     <button
       type="button"
@@ -65,7 +74,15 @@ export function StepColorSwitch({ on, onChange }) {
         on ? 'border-foreground bg-foreground text-background' : 'border-input bg-card text-foreground hover:bg-accent'
       }`}
     >
-      Color ingredients
+      {children}
     </button>
   )
+}
+
+export function StepColorSwitch(props) {
+  return <StepSwitch {...props}>Color ingredients</StepSwitch>
+}
+
+export function StepTechniqueSwitch(props) {
+  return <StepSwitch {...props}>Explain techniques</StepSwitch>
 }

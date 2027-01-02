@@ -32,7 +32,9 @@ import { useAuth } from '@/context/AuthContext'
 import { convertIngredientUnit, formatTemperatureText } from '@/lib/units'
 import { measureParts } from '@/lib/fractions'
 import { estimateText, videoCreatorLabel } from '../../supabase/functions/_shared/videoImport.ts'
-import StepText, { StepColorSwitch } from '@/components/StepText'
+import StepText, { StepColorSwitch, StepTechniqueSwitch } from '@/components/StepText'
+import TechniquePanel from '@/components/TechniquePanel'
+import { useTechniqueLinks } from '@/hooks/useTechniqueLinks'
 import { useStepColors } from '@/hooks/useStepColors'
 import { useWeights } from '@/hooks/useWeights'
 import { WeightSwitch, WeightNote, hasWeights } from '@/components/IngredientWeights'
@@ -86,6 +88,8 @@ function PagePhotos({ paths }) {
 function InstructionsView({ recipe, swap = null, pick = null, onServings, inList = false }) {
   const { unitPrefs } = useAuth()
   const [stepColors, setStepColors] = useStepColors()
+  const [techniqueLinks, setTechniqueLinks] = useTechniqueLinks()
+  const [technique, setTechnique] = useState(null)
   const [showWeights, setShowWeights] = useWeights()
   const { ingredients: originalIngredients, loading } = useRecipeIngredients(recipe.id)
   const originalSteps = recipe.steps ?? []
@@ -170,7 +174,12 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[28px] font-bold">Steps</h2>
-          {steps.length > 0 && displayIngredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
+          {steps.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {displayIngredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
+              <StepTechniqueSwitch on={techniqueLinks} onChange={setTechniqueLinks} />
+            </div>
+          )}
         </div>
         {steps.length === 0 && (
           <p className="text-sm text-muted-foreground">No instructions recorded for this recipe.</p>
@@ -197,6 +206,7 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
                       text={formatTemperatureText(scaleStepText(step, scaleFactor, unitPrefs), unitPrefs.temperature_unit)}
                       ingredients={displayIngredients}
                       enabled={stepColors}
+                      onTechnique={techniqueLinks ? setTechnique : null}
                       amountFor={(ing) => { const { amount, name } = ingredientParts(ing, unitPrefs); return [amount, name].filter(Boolean).join(' ') }}
                     />
                   </p>
@@ -205,6 +215,7 @@ function InstructionsView({ recipe, swap = null, pick = null, onServings, inList
             ))}
           </ol>
         )}
+        <TechniquePanel id={technique} onChange={setTechnique} />
       </section>
 
       {recipe.source_url && <PagePhotos paths={recipe.page_images} />}

@@ -12,7 +12,9 @@ import { initialScaleState } from '@/lib/listServings'
 import { scaleFactorFromState } from '@/lib/scaleState'
 import { scaleIngredients, scaleStepText } from '@/lib/scaling'
 import { formatTemperatureText } from '@/lib/units'
-import StepText, { StepColorSwitch } from '@/components/StepText'
+import StepText, { StepColorSwitch, StepTechniqueSwitch } from '@/components/StepText'
+import TechniquePanel from '@/components/TechniquePanel'
+import { useTechniqueLinks } from '@/hooks/useTechniqueLinks'
 import { useStepColors } from '@/hooks/useStepColors'
 import { useWeights } from '@/hooks/useWeights'
 import { WeightSwitch, WeightNote, hasWeights } from '@/components/IngredientWeights'
@@ -120,6 +122,8 @@ export function RecipeView({ recipe, daysLeft, token, servings = null, sharedBy 
   const steps = swapped.steps
   const [scaleState, setScaleStateRaw] = useState(() => initialScaleState(recipe, servings ? { servings } : null))
   const [stepColors, setStepColors] = useStepColors()
+  const [techniqueLinks, setTechniqueLinks] = useTechniqueLinks()
+  const [technique, setTechnique] = useState(null)
   const [showWeights, setShowWeights] = useWeights()
   const [system, setSystem] = useState(() => unitSystemFor(typeof navigator === 'undefined' ? undefined : navigator.language))
   const setScaleState = (patch) => setScaleStateRaw(prev => ({ ...prev, ...patch }))
@@ -179,7 +183,10 @@ export function RecipeView({ recipe, daysLeft, token, servings = null, sharedBy 
         <section>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">Steps</h2>
-            {ingredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
+            <div className="flex flex-wrap gap-2">
+              {ingredients.length > 0 && <StepColorSwitch on={stepColors} onChange={setStepColors} />}
+              <StepTechniqueSwitch on={techniqueLinks} onChange={setTechniqueLinks} />
+            </div>
           </div>
           <ol className="list-decimal space-y-3 pl-5">
             {steps.map((step, i) => (
@@ -188,11 +195,13 @@ export function RecipeView({ recipe, daysLeft, token, servings = null, sharedBy 
                   text={formatTemperatureText(scaleStepText(step, scaleFactor, prefs), prefs.temperature_unit)}
                   ingredients={shown}
                   enabled={stepColors}
+                  onTechnique={techniqueLinks ? setTechnique : null}
                   amountFor={(ingredient) => sharedIngredientLine(ingredient, prefs)}
                 />
               </li>
             ))}
           </ol>
+          <TechniquePanel id={technique} onChange={setTechnique} />
         </section>
       )}
 
