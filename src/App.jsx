@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'sonner'
-import { AuthProvider } from '@/context/AuthContext'
+import { AuthProvider, useAuth } from '@/context/AuthContext'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import AppShell from '@/components/AppShell'
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -23,6 +23,14 @@ const Review = lazyPage(() => import('./pages/Review'))
 const Profile = lazyPage(() => import('./pages/Profile'))
 const SharedRecipe = lazyPage(() => import('./pages/SharedRecipe'))
 const SharedMenu = lazyPage(() => import('./pages/SharedMenu'))
+const Techniques = lazyPage(() => import('./pages/Techniques'))
+
+// A page for everyone: with the header and tabs for people who are signed in, on its own for visitors of a share link.
+function OpenShell() {
+  const { session } = useAuth()
+  if (session === undefined) return null
+  return session ? <AppShell /> : <div className="min-h-screen bg-background"><Outlet /></div>
+}
 
 export default function App() {
   useNewVersionNotice()
@@ -55,6 +63,10 @@ export default function App() {
               <Route path="/people/:id" element={<Profile />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/admin/review" element={<Review />} />
+            </Route>
+            {/* Cooking techniques (docs/adr/0040): share links point here too, so no login needed. */}
+            <Route element={<OpenShell />}>
+              <Route path="/techniques" element={<Techniques />} />
             </Route>
             {/* Old address of the Recipes page (bookmarks, the installed app). */}
             <Route path="/home" element={<Navigate to="/recipes" replace />} />

@@ -166,3 +166,28 @@
 .step-ingredient[data-kind='bakery'] { --ing-color: var(--ing-bakery); }
 .step-ingredient[data-kind='pantry'] { --ing-color: var(--ing-pantry); }
 .step-ingredient[data-kind='spice'] { --ing-color: var(--ing-spice); }
+
+/* Cooking technique drawings (TechniqueDrawing.jsx, docs/adr/0040). Only the movement that explains something. */
+@keyframes tech-rise {
+  0% { transform: translateY(var(--tech-from)); opacity: 0; }
+  15%, 85% { opacity: 0.9; }
+  100% { transform: translateY(var(--tech-to)); opacity: 0; }
+}
+@keyframes tech-cling { 0%, 100% { transform: scale(0.7); } 50% { transform: scale(1.1); } }
+@keyframes tech-wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes tech-cut { 0%, 20%, 100% { transform: translateY(0); } 45%, 60% { transform: translateY(28px); } }
+@keyframes tech-steam { 0%, 100% { opacity: 0.25; transform: translateY(3px); } 50% { opacity: 0.9; transform: translateY(-4px); } }
+@keyframes tech-toss { 0%, 100% { transform: translateY(26px); } 45%, 55% { transform: translateY(0); } }
+@keyframes tech-scrape { 0%, 100% { transform: translateX(8px); } 50% { transform: translateX(-28px); } }
+@keyframes tech-path { to { stroke-dashoffset: -36; } }
+.tech-rise { animation: tech-rise 2s linear infinite; }
+.tech-cling { animation: tech-cling 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.tech-wave { animation: tech-wave 0.5s ease-in-out infinite; }
+.tech-cut { animation: tech-cut 1.8s ease-in-out infinite; }
+.tech-steam { animation: tech-steam 2.2s ease-in-out infinite; }
+.tech-toss { animation: tech-toss 1.3s ease-in-out infinite; }
+.tech-scrape { animation: tech-scrape 2s ease-in-out infinite; }
+.tech-path { animation: tech-path 1.6s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  [class*='tech-'] { animation: none; }
+}
