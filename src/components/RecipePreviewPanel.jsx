@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { originalNameLabel } from '@/lib/originalName'
 import { ArrowLeft, Check, ExternalLink, FileText, ImagePlus, Trash2, Pencil, Plus, Share2, Sun } from 'lucide-react'
+import { toast } from 'sonner'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
@@ -10,6 +11,7 @@ import { canOpenOriginalPdf } from '@/lib/recipeAccess'
 import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
 import FriendButton from '@/components/FriendButton'
+import DishHistory from '@/components/DishHistory'
 import PersonLink from '@/components/PersonLink'
 import ReportRecipe from '@/components/ReportRecipe'
 import SharePanel from '@/components/SharePanel'
@@ -554,6 +556,8 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
             {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{eyebrow}</p>}
             <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05] tracking-[-0.01em]">{name}</h1>
             {originalNameLabel(recipe) && <p className="text-xl text-muted-foreground">{originalNameLabel(recipe)}</p>}
+            {/* A new recipe or dish starts folded again. */}
+            <DishHistory key={recipe.id} recipe={recipe} />
             {recipe.from_video && videoCreatorLabel(recipe.video_creator) && (
               <p className="text-[15px] text-muted-foreground">{videoCreatorLabel(recipe.video_creator)}</p>
             )}

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSharedRecipe, joinFromLink } from '@/hooks/useSharedRecipe'
 import { checkInviteEmail } from '@/lib/social'
+import DishHistory from '@/components/DishHistory'
 import ScaleControls, { segment } from '@/components/ScaleControls'
 import { initialScaleState } from '@/lib/listServings'
 import { scaleFactorFromState } from '@/lib/scaleState'
@@ -135,6 +136,7 @@ export function RecipeView({ recipe, daysLeft, token, servings = null, sharedBy 
       <div>
         <h1 className="text-[28px] font-bold leading-tight">{recipe.name}</h1>
         {originalNameLabel(recipe) && <p className="mt-1 text-lg text-muted-foreground">{originalNameLabel(recipe)}</p>}
+        <DishHistory recipe={recipe} />
         {recipe.source_name && <p className="mt-1 text-sm text-muted-foreground">From {recipe.source_name}</p>}
         {videoCreatorLabel(recipe.video_creator) && <p className="mt-1 text-sm text-muted-foreground">{videoCreatorLabel(recipe.video_creator)}</p>}
         {facts.length > 0 && <p className="mt-2 text-sm">{facts.join(' · ')}</p>}
