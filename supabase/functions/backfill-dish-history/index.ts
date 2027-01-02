@@ -1,7 +1,7 @@
 // Adds the history of the dish to older recipes (docs/adr/0039). Admins only.
 //
 // POST {}                     → { updated, found, remaining }
-// POST { remove: "<title>" }  → { removed }   takes a wrong history off every recipe that has it
+// POST { remove: { title, text } } → { removed }   takes a wrong history off every recipe that has it
 //
 // Takes up to DISH_BATCH ready recipes nobody looked up yet. Each is done once (dish_history_checked_at), also when
 // there is no known dish or nothing to tell. One Google or Wikipedia could not answer stays for the next call, so
@@ -43,9 +43,13 @@ Deno.serve(async (req) => {
 
   const { remove } = await req.json().catch(() => ({})) ?? {}
   if (remove !== undefined) {
-    if (typeof remove !== 'string' || !remove || remove.length > HISTORY_LIMITS.article * 2) return json(400, { error: 'bad_request' })
+    const { title, text } = (remove ?? {}) as { title?: unknown; text?: unknown }
+    if (typeof title !== 'string' || !title || title.length > 300 || typeof text !== 'string' || !text || text.length > HISTORY_LIMITS.max) {
+      return json(400, { error: 'bad_request' })
+    }
     // The recipes stay marked as looked up, so the next run does not bring it back.
-    const { data, error } = await db.from('recipes').update({ dish_history: null }).eq('dish_history->>title', remove).select('id')
+    const { data, error } = await db.from('recipes').update({ dish_history: null })
+      .eq('dish_history->>title', title).eq('dish_history->>text', text).select('id')
     if (error) { console.error('backfill-dish-history remove failed', error.message); return json(502, { error: 'failed' }) }
     return json(200, { removed: data?.length ?? 0 })
   }

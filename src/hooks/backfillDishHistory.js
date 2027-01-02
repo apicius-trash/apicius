@@ -18,7 +18,7 @@ export async function backfillDishHistory(onProgress = () => {}) {
 }
 
 // Takes a wrong history off every recipe that has it. Resolves an error message, or null.
-export async function removeDishHistory(title) {
-  const { data, error } = await supabase.functions.invoke('backfill-dish-history', { body: { remove: title } })
+export async function removeDishHistory({ title, text }) {
+  const { data, error } = await supabase.functions.invoke('backfill-dish-history', { body: { remove: { title, text } } })
   return error || typeof data?.removed !== 'number' ? "Couldn't remove it. Try again." : null
 }

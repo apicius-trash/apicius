@@ -7,6 +7,7 @@ import { useCookDetection } from '@/hooks/useCookDetection'
 import { useCookStats } from '@/hooks/useCookStats'
 import { canAddCover, canChangeCover, coverPhotoPath, ownCoverFile } from '@/lib/recipeCover'
 import { copyLabel, withOriginalFiles } from '@/lib/recipeEdit'
+import { proteinColor } from '@/lib/proteinColor'
 import { canOpenOriginalPdf } from '@/lib/recipeAccess'
 import { shrinkTo } from '@/lib/photoShrink'
 import { cookedLabel, householdCookedLabel } from '@/lib/cookDetection'
@@ -493,7 +494,6 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const eyebrow = [recipe.cuisine, recipe.protein_source].filter(Boolean).join(' · ')
   const facts = [
     recipe.prep_time_minutes != null && `Prep ${recipe.prep_time_minutes} min`,
     recipe.cook_time_minutes != null && `Cook ${recipe.cook_time_minutes} min`,
@@ -553,7 +553,18 @@ function RecipeView({ recipe, original, onClose, inList = false, onToggle, pick 
           <RecipePhotoStrip recipeId={recipe.is_copy && recipe.copied_from ? recipe.copied_from : recipe.id} />
           <CookPhotoStrip recipeId={recipe.id} refresh={cookTick} />
           <div className="flex flex-col gap-2">
-            {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{eyebrow}</p>}
+            {/* The protein is the colored tag of the recipe cards, so "Turkey" can't be read as a country. */}
+            {(recipe.cuisine || recipe.protein_source) && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {recipe.cuisine && <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-secondary">{recipe.cuisine}</p>}
+                {recipe.protein_source && (
+                  <span className="rounded-md px-2 py-1 text-xs font-semibold"
+                    style={{ backgroundColor: proteinColor(recipe.protein_source).bg, color: proteinColor(recipe.protein_source).fg }}>
+                    {recipe.protein_source}
+                  </span>
+                )}
+              </div>
+            )}
             <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05] tracking-[-0.01em]">{name}</h1>
             {originalNameLabel(recipe) && <p className="text-xl text-muted-foreground">{originalNameLabel(recipe)}</p>}
             {/* A new recipe or dish starts folded again. */}
