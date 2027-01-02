@@ -17,6 +17,7 @@ import { MAX_PICK, mergeChips, pantrySummary } from '@/lib/pantryPhoto'
 import { mergeDetails, pruneChoices, planSummary } from '@/lib/pantryPlan'
 import PantryPlanSheet from '@/components/PantryPlanSheet'
 import DishIdeas from '@/components/DishIdeas'
+import Greeting from '@/components/Greeting'
 import { useCatalogueFilters } from '@/hooks/useCatalogueFilters'
 import { hasActiveSearch } from '@/lib/clearSearch'
 
@@ -174,9 +175,7 @@ export default function Recipes() {
       >
         <div className="mx-auto flex max-w-[1200px] flex-col gap-10 lg:gap-12 px-4 py-8 lg:px-6 lg:py-12">
           <section className="flex flex-col gap-5">
-            <h1 className="max-w-[760px] text-4xl sm:text-5xl lg:text-[56px] font-bold leading-[1.02] tracking-[-0.02em]">
-              What are you cooking tonight?
-            </h1>
+            <Greeting />
             <div role="tablist" aria-label="Recipes" className="flex flex-wrap gap-1 self-start rounded-full border border-border bg-card p-1">
               <button type="button" role="tab" aria-selected={tab === 'all'} className={segment(tab === 'all')} onClick={() => setTab('all')}>All recipes</button>
               <button type="button" role="tab" aria-selected={tab === 'week'} className={segment(tab === 'week')} onClick={() => { setTab('week'); week.reload() }}>
