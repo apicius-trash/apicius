@@ -146,7 +146,7 @@ describe('publicRecipeView', () => {
       expect(text).not.toContain(secret)
     }
     expect(Object.keys(v).sort()).toEqual([
-      'cook_time_minutes', 'cover_url', 'cuisine', 'diet', 'difficulty', 'ingredients', 'name', 'nutrition',
+      'cook_time_minutes', 'cover_url', 'cuisine', 'diet', 'difficulty', 'dish_history', 'ingredients', 'name', 'nutrition',
       'original_name', 'original_name_romanized',
       'prep_time_minutes', 'protein_source', 'servings', 'source_name', 'steps', 'swaps', 'tags', 'video_creator',
     ])
@@ -157,6 +157,11 @@ describe('publicRecipeView', () => {
   })
   it('sends how the original name sounds', () => {
     expect(publicRecipeView({ ...recipe, original_name: 'แกงป่า', original_name_romanized: 'kaeng pa' }, ingredients, null).original_name_romanized).toBe('kaeng pa')
+  })
+  it('shows the history of the dish, and only its four parts', () => {
+    const dish_history = { dish: 'tacos', text: 'Tacos are old.', title: 'Taco', url: 'https://en.wikipedia.org/wiki/Taco' }
+    expect(publicRecipeView({ ...recipe, dish_history: { ...dish_history, secret: 'x' } }, ingredients, null).dish_history).toEqual(dish_history)
+    expect(publicRecipeView(recipe, ingredients, null).dish_history).toBeNull()
   })
   it('copes with a bare recipe', () => {
     const v = publicRecipeView({ name: 'X' }, undefined, undefined)

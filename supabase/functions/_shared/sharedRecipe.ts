@@ -139,6 +139,14 @@ export function publicSwapOptions(rows: unknown): Record<string, any>[] {
   return publicSwapEntries(rows).map((entry) => entry.option)
 }
 
+/** The dish's history (docs/adr/0039): public Wikipedia-based text, only its four known parts. */
+function publicDishHistory(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== 'object') return null
+  const { dish, text, title, url } = raw as Record<string, unknown>
+  if (![dish, text, title, url].every((part) => typeof part === 'string' && part)) return null
+  return { dish, text, title, url } as Record<string, string>
+}
+
 // The only thing the public page ever receives. A whitelist: new recipe columns stay private
 // until they are added here on purpose. No ids, files, uploader or any other person.
 export function publicRecipeView(
@@ -173,6 +181,7 @@ export function publicRecipeView(
     // The title as the source wrote it, when not in English; cleaned by parse-recipe like the name.
     original_name: orNull(recipe.original_name),
     original_name_romanized: orNull(recipe.original_name_romanized),
+    dish_history: publicDishHistory(recipe.dish_history),
     source_name: orNull(recipe.source_name),
     // A video recipe's creator, a plain name or handle (ADR 0036).
     video_creator: recipe.from_video ? orNull(recipe.video_creator) : null,
