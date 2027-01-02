@@ -54,8 +54,11 @@ const WORDS = [
   },
 ].map((w) => ({ ...w, pattern: new RegExp(`(?<![a-z0-9])(?:${w.forms})(?![a-z0-9\\u0300-\\u036f])`, 'g') }))
 
-/** The techniques named in a step, each once, at its first place: [{ id, start, end }] from first to last. */
-export function findTechniques(text) {
+/**
+ * The techniques named in a step, each once, at its first place: [{ id, start, end }] from first to last.
+ * `taken`: places ({ start, end }) that are something else, like the recipe's own ingredient names.
+ */
+export function findTechniques(text, taken = []) {
   if (typeof text !== 'string' || text === '') return []
   const flat = plain(text)
   const found = []
@@ -63,6 +66,7 @@ export function findTechniques(text) {
     for (const match of flat.matchAll(pattern)) {
       const start = match.index
       const end = start + match[0].length
+      if (taken.some((t) => start < t.end && t.start < end)) continue
       if (not?.(match[0], flat.slice(0, start), flat.slice(end))) continue
       found.push({ id, start, end })
       break
