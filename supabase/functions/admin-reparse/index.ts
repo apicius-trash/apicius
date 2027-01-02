@@ -77,6 +77,8 @@ Deno.serve(async (req) => {
     name: null,
     original_name: null,
     original_name_romanized: null,
+    dish_history: null,
+    dish_history_checked_at: null,
     source_name: null,
     cook_time_minutes: null,
     prep_time_minutes: null,

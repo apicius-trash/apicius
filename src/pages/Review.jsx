@@ -16,6 +16,7 @@ import { backfillIngredientWeights } from '@/hooks/backfillIngredientWeights'
 import { backfillRecipeDiet } from '@/hooks/backfillRecipeDiet'
 import { backfillOriginalNames } from '@/hooks/backfillOriginalNames'
 import { backfillRomanizedNames } from '@/hooks/backfillRomanizedNames'
+import { backfillDishHistory, removeDishHistory } from '@/hooks/backfillDishHistory'
 import { needsRomanized } from '@/lib/originalName'
 import { cleanReviewNote } from '../../supabase/functions/_shared/moderation.ts'
 
@@ -907,6 +908,100 @@ function RomanizedNameBackfill() {
   )
 }
 
+// Looks up the history of the dish behind older recipes (docs/adr/0039), and lists the ones found so an admin can read
+// them and take out a wrong one. Admins only; the function checks it too.
+function DishHistoryBackfill() {
+  const [state, setState] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    const [missing, found] = await Promise.all([
+      supabase.from('recipes').select('id', { count: 'exact', head: true }).eq('status', 'ready').is('dish_history_checked_at', null),
+      supabase.from('recipes').select('name, dish_history').eq('status', 'ready').not('dish_history', 'is', null).order('name').limit(1000),
+    ])
+    if (missing.error || found.error) { setState('error'); return }
+    // Recipes with the same dish share one history.
+    const byTitle = new Map()
+    for (const { name, dish_history: history } of found.data) {
+      const entry = byTitle.get(history.title) ?? { ...history, recipes: [] }
+      entry.recipes.push(name)
+      byTitle.set(history.title, entry)
+    }
+    setState({
+      missing: missing.count ?? 0,
+      histories: [...byTitle.values()].sort((a, b) => a.title.localeCompare(b.title)),
+      recipes: found.data.length,
+    })
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  async function run() {
+    setBusy(true)
+    const toastId = toast.loading('Looking up dish histories…')
+    const result = await backfillDishHistory(({ remaining }) => toast.loading(`Looking up dish histories… ${remaining} left`, { id: toastId }))
+    setBusy(false)
+    if (result.error) toast.error(result.error, { id: toastId })
+    else if (result.remaining > 0) toast.success(`Done for now: ${result.found} found, ${result.remaining} still to do. Try those again later.`, { id: toastId })
+    else toast.success(`Done: ${result.found} recipes got a history.`, { id: toastId })
+    load()
+  }
+
+  async function remove(title, count) {
+    if (!window.confirm(`Remove the history of ${title} from ${count} recipe${count === 1 ? '' : 's'}?`)) return
+    setBusy(true)
+    const error = await removeDishHistory(title)
+    setBusy(false)
+    if (error) toast.error(error)
+    else toast.success('History removed.')
+    load()
+  }
+
+  if (state === null) return <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-label="Loading" />
+  if (state === 'error') return <p className="text-sm text-muted-foreground">Couldn&apos;t load the count. Try reloading the page.</p>
+  const { missing, histories, recipes } = state
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-muted-foreground flex-1 min-w-[12rem]">
+            {missing === 0 ? 'Every recipe has been looked up.' : `${missing} recipe${missing === 1 ? ' has' : 's have'} not been looked up yet.`}
+          </p>
+          {missing > 0 && (
+            <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={run}>
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+              Look up histories
+            </Button>
+          )}
+        </div>
+        {histories.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">
+              Read the histories ({histories.length} dish{histories.length === 1 ? '' : 'es'}, {recipes} recipe{recipes === 1 ? '' : 's'})
+            </summary>
+            <ul className="mt-3 flex flex-col gap-4">
+              {histories.map(h => (
+                <li key={h.title} className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
+                  <p className="font-semibold">About {h.dish}</p>
+                  <p>{h.text}</p>
+                  <p className="text-muted-foreground">On: {h.recipes.join(', ')}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <a href={h.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-text underline">
+                      Wikipedia: {h.title} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                    <Button variant="outline" size="sm" className="rounded-full" disabled={busy} onClick={() => remove(h.title, h.recipes.length)}>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function Review() {
   const { isAdmin } = useAuth()
   const [suspendedKey, setSuspendedKey] = useState(0)
@@ -1017,6 +1112,14 @@ export default function Review() {
         </p>
       </div>
       <RomanizedNameBackfill />
+      <div className="space-y-1 pt-2">
+        <h2 className="text-xl font-semibold">Dish histories</h2>
+        <p className="text-sm text-muted-foreground">
+          A short history of the dish behind a recipe, from Wikipedia. New recipes are looked up when they are read; recipes added earlier can be done here.
+          Gemini sees only each recipe&apos;s name, original name and cuisine, and the Wikipedia article. Recipes that are not a known dish get none.
+        </p>
+      </div>
+      <DishHistoryBackfill />
     </div>
   )
 }
